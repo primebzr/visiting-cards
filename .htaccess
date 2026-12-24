@@ -17,6 +17,8 @@ RewriteRule ^(frontend|setup|\.runtime)/ - [F,L]
 
 # fast loading: send the gzip copy of JS / CSS (made by the build, see frontend/scripts/compress.mjs) to browsers that accept it
 <IfModule mod_headers.c>
+  # not on the live host: its server and CDN compress by themselves, and a second gzip breaks the files
+  RewriteCond %{HTTP_HOST} !^visiting\.primebzr\.com$ [NC]
   RewriteCond %{HTTP:Accept-Encoding} gzip
   RewriteCond %{REQUEST_FILENAME}.gz -f
   RewriteRule ^(dist/assets/.+.(js|css))$ $1.gz [L]
