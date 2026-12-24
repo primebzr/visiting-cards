@@ -34,6 +34,21 @@ export default function Home() {
         </button>
       </div></header>
 
+      <section className="s-hero"><div className="wrap s-hero-in">
+        <span className="kicker">NFC &amp; QR digital visiting cards</span>
+        <h1 className="s-hero-h">{APP.h1 || 'Smart NFC & QR Digital Visiting Cards'}</h1>
+        <p className="s-hero-p">One tap on your card opens your business on any phone: call, WhatsApp, location, services and reviews. No app needed.</p>
+        <div className="s-hero-acts">
+          <button className="btn big" onClick={() => nav('/create-my-card')}><F.FaIdCard /> Create My Card</button>
+          <a className="btn big light" href="#designs"><F.FaEye /> See live cards</a>
+        </div>
+        <ul className="s-hero-pts">
+          <li><F.FaMobileScreen /> Works on every smartphone</li>
+          <li><F.FaQrcode /> NFC chip + QR code</li>
+          <li><F.FaPenToSquare /> Update details anytime</li>
+        </ul>
+      </div></section>
+
       <CustomerCards />
 
       <section id="how" className="s-sec"><div className="wrap">

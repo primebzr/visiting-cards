@@ -1,6 +1,14 @@
 <?php
-session_start();
-date_default_timezone_set('Asia/Kolkata'); // India time for dates (blog schedule, activity log)
+// Query values are always plain text (an array like ?sort[]=x would break the code that reads them).
+foreach($_GET as $k => $v) if(!is_string($v)) unset($_GET[$k]);
+ini_set('display_errors', '0'); // errors go to the server log, never onto a page
+// A session only where it is needed (the API, or a visitor who already has one, e.g. admin): plain pages stay cacheable.
+if(PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE && (defined('NEED_SESSION') || isset($_COOKIE[session_name()]))){
+  ini_set('session.use_strict_mode', '1');
+  session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
+    'secure' => ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https']);
+  session_start();
+}date_default_timezone_set('Asia/Kolkata'); // India time for dates (blog schedule, activity log)
 // ===== Settings =====
 // Your own values (admin login, database, SMTP, WhatsApp...) go in api/config.local.php, which is NOT in git.
 // Copy api/config.local.sample.php to api/config.local.php and fill it in. Anything not set there uses the default below.
@@ -9,6 +17,7 @@ foreach ([
   'ADMIN_USER' => 'admin@gmail.com', // admin login email
   'ADMIN_PASS' => '',                // used until you set a new password from the admin panel; empty = no login until set
   'SITE_NAME' => 'Tip-Top-NFC',
+  'SITE_URL' => '',                 // e.g. 'https://visiting.primebzr.com' - fixed address for links in emails, canonicals and the sitemap
   'BASE_DOMAIN' => '',               // e.g. 'tiptopnfc.com' => cards open at slug.tiptopnfc.com (needs wildcard DNS + vhost)
   'SITE_WHATSAPP' => '',             // YOUR WhatsApp number with country code, digits only - used by the floating chat button
   // Email for form notifications. Gmail: SMTP_USER = Gmail address, SMTP_PASS = a 16-letter "App Password".
@@ -18,7 +27,7 @@ foreach ([
 ] as $k => $v) { defined($k) || define($k, $v); }
 // ====================
 
-const SCHEMA = 12; // bump when migrate() gets new steps
+const SCHEMA = 13; // bump when migrate() gets new steps
 
 function db(){
   static $db;
@@ -80,6 +89,8 @@ function migrate($db){
     INDEX st_pub(status, published), INDEX cat(category)) CHARACTER SET utf8mb4");
   // links a card used before (printed NFC / QR cards keep working) - card_id 0 = card deleted, link never given to another card
   $db->exec("CREATE TABLE IF NOT EXISTS slug_history(slug VARCHAR(190) PRIMARY KEY, card_id INT NOT NULL, created TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4");
+  // rate limits per visitor IP (login, forms): a new browser session does not reset them
+  $db->exec("CREATE TABLE IF NOT EXISTS hits(k VARCHAR(40) NOT NULL, ip VARBINARY(16) NOT NULL, t INT NOT NULL, INDEX k_ip_t(k, ip, t), INDEX t(t))");
   $db->prepare("REPLACE INTO settings VALUES('schema', ?)")->execute([SCHEMA]);
 }
 
@@ -92,6 +103,7 @@ function basePath(){
   return rtrim(str_replace('\\', '/', $d), '/').'/';
 }
 function origin(){
+  if(SITE_URL && preg_match('#^https?://[^/]+#', SITE_URL, $m)) return $m[0];
   $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
   return ($https ? 'https' : 'http').'://'.($_SERVER['HTTP_HOST'] ?? 'localhost');
 }

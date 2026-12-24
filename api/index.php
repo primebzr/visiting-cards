@@ -1,4 +1,5 @@
 <?php
+const NEED_SESSION = 1;
 require __DIR__.'/config.php';
 require __DIR__.'/mail.php';
 
@@ -31,11 +32,14 @@ function inviteCard($token){
   $q = db()->prepare('SELECT * FROM cards WHERE invite=?'); $q->execute([$token]);
   return $q->fetch() ?: fail('This link is not valid any more', 404);
 }
-// simple per-session limiter: max $n actions of $key per hour
-function throttle($key, $n){
-  $_SESSION['rl'][$key] = array_filter($_SESSION['rl'][$key] ?? [], fn($t) => $t > time() - 3600);
-  if(count($_SESSION['rl'][$key]) >= $n) fail('Too many attempts, please try again later', 429);
-  $_SESSION['rl'][$key][] = time();
+// limiter: max $n actions of $key per hour from one visitor IP (stored in the DB, so dropping the cookie does not reset it)
+function throttle($key, $n, $win = 3600){
+  $ip = @inet_pton($_SERVER['REMOTE_ADDR'] ?? '') ?: "\0";
+  $db = db();
+  if(random_int(1, 50) === 1) $db->prepare('DELETE FROM hits WHERE t < ?')->execute([time() - 86400]);
+  $q = $db->prepare('SELECT COUNT(*) FROM hits WHERE k=? AND ip=? AND t>?'); $q->execute([$key, $ip, time() - $win]);
+  if($q->fetchColumn() >= $n) fail('Too many attempts, please try again later', 429);
+  $db->prepare('INSERT INTO hits(k, ip, t) VALUES(?,?,?)')->execute([$key, $ip, time()]);
 }
 
 function cleanData($in){
@@ -216,6 +220,7 @@ function uniqueSlug($base, $exceptId = 0, $city = ''){
 }
 // remembers a card's previous link so printed cards with it still open this card
 function keepOldSlug($old, $new, $cardId){
+  db()->prepare('DELETE FROM slug_history WHERE slug=? AND card_id=?')->execute([$new, $cardId]); // back to an old link: it is the current one again
   if($old && $old !== $new) db()->prepare('REPLACE INTO slug_history(slug, card_id) VALUES(?, ?)')->execute([$old, $cardId]);
 }
 
@@ -225,7 +230,8 @@ function cardOut($row){
 }
 function postedData(){ return cleanData(json_decode($_POST['data'] ?? '', true) ?: []); }
 
-if($_SERVER['REQUEST_METHOD'] === 'POST' && !hash_equals(csrf(), $_SERVER['HTTP_X_CSRF'] ?? '')) fail('Session expired, please reload the page', 419);
+// enqAct is a signed link from an email (its own key, no browser session)
+if($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['r'] ?? '') !== 'enqAct' && !hash_equals(csrf(), $_SERVER['HTTP_X_CSRF'] ?? '')) fail('Session expired, please reload the page', 419);
 $in = json_decode(file_get_contents('php://input'), true) ?: [];
 
 try {
@@ -350,6 +356,7 @@ case 'testimonial':
 case 'helpful': // one "helpful" vote per review per visitor session
   $id = (int)($in['id'] ?? 0);
   if(empty($_SESSION['helpful'][$id])){
+    throttle('helpful', 60);
     db()->prepare("UPDATE testimonials SET helpful=helpful+1 WHERE id=? AND status='approved'")->execute([$id]);
     $_SESSION['helpful'][$id] = 1;
   }
@@ -421,16 +428,26 @@ case 'enquiry': // public form on a card: booking / message / call back
 case 'enqAct': // from the owner's email: Confirmed / Done / Cancelled
   $id = (int)($_GET['id'] ?? 0); $st = (string)($_GET['s'] ?? '');
   $ok = in_array($st, ['confirmed', 'done', 'cancelled']) && hash_equals(hash_hmac('sha256', "enq$id", appSecret()), (string)($_GET['k'] ?? ''));
-  if($ok){
-    $q = db()->prepare('SELECT card_id, name FROM enquiries WHERE id=?'); $q->execute([$id]); $row = $q->fetch();
-    if(!$row) $ok = false;
-    else { db()->prepare('UPDATE enquiries SET status=? WHERE id=?')->execute([$st, $id]); logAct('enquiry', "Owner marked the request from {$row['name']} as $st", $row['card_id'], $id); }
+  $row = null;
+  if($ok){ $q = db()->prepare('SELECT card_id, name, status FROM enquiries WHERE id=?'); $q->execute([$id]); $row = $q->fetch() ?: null; $ok = (bool)$row; }
+  $done = false;
+  if($ok && $_SERVER['REQUEST_METHOD'] === 'POST'){
+    db()->prepare('UPDATE enquiries SET status=? WHERE id=?')->execute([$st, $id]);
+    logAct('enquiry', "Owner marked the request from {$row['name']} as $st", $row['card_id'], $id);
+    $done = true;
   }
+  if(!$ok) http_response_code(403);
   header('Content-Type: text/html; charset=utf-8');
-  echo '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.SITE_NAME.'</title><body style="font-family:Arial,sans-serif;display:grid;place-items:center;min-height:90vh;background:#f6f2ea;margin:0">'
+  header('Cache-Control: no-store');
+  header('X-Robots-Tag: noindex');
+  $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+  $col = ['confirmed' => '#16a34a', 'done' => '#475569', 'cancelled' => '#b91c1c'][$st] ?? '#475569';
+  echo '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>'.$h(SITE_NAME).'</title><body style="font-family:Arial,sans-serif;display:grid;place-items:center;min-height:90vh;background:#f6f2ea;margin:0">'
     .'<div style="background:#fff;padding:28px 24px;border-radius:16px;text-align:center;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,.08)">'
-    .($ok ? '<div style="font-size:44px">&#9989;</div><h2>Marked as '.ucfirst($st).'</h2><p style="color:#555">Your customer can see this on your card.</p>'
-          : '<h2>Link not valid</h2><p style="color:#555">This link is old or broken.</p>').'</div>';
+    .(!$ok ? '<h2>Link not valid</h2><p style="color:#555">This link is old or broken.</p>'
+      : ($done ? '<div style="font-size:44px">&#9989;</div><h2>Marked as '.ucfirst($st).'</h2><p style="color:#555">Your customer can see this on your card.</p>'
+        : '<h2>Request from '.$h($row['name']).'</h2><p style="color:#555">Now: <b>'.$h(ucfirst($row['status'])).'</b>. Your customer sees the status on your card.</p>'
+          .'<form method="post"><button style="margin-top:8px;padding:12px 20px;border:0;border-radius:10px;background:'.$col.';color:#fff;font-weight:bold;font-size:15px;cursor:pointer">Mark as '.ucfirst($st).'</button></form>')).'</div>';
   exit;
 
 case 'track': // a customer's own requests on one card: ?slug=..&keys=id.token,id.token (keys saved on their phone)
@@ -537,6 +554,7 @@ case 'manifest': // a card (?slug=), the admin panel (?app=admin) or the website
 
 // ---------- admin ----------
 case 'logout':
+  if($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Use POST', 405);
   $_SESSION = []; session_regenerate_id(true);
   out(['ok' => 1, 'csrf' => csrf()]);
 
@@ -544,6 +562,9 @@ case 'list':
   needAdmin();
   $w = []; $a = [];
   if(in_array($_GET['f'] ?? '', CARD_STATUSES)){ $w[] = 'status=?'; $a[] = $_GET['f']; }
+  // customers only (default), sample cards only, or both
+  if(($_GET['s'] ?? 'real') === 'real') $w[] = 'data NOT LIKE '.db()->quote('%"sample":true%');
+  elseif(($_GET['s'] ?? '') === 'sample') $w[] = 'data LIKE '.db()->quote('%"sample":true%');
   if(($q = trim($_GET['q'] ?? '')) !== ''){ $w[] = '(slug LIKE ? OR data LIKE ?)'; array_push($a, "%$q%", "%$q%"); }
   $W = $w ? 'WHERE '.implode(' AND ', $w) : '';
   $pp = 20; $pg = max(1, (int)($_GET['p'] ?? 1));
@@ -574,8 +595,8 @@ case 'save':
   if($status !== 'draft' && ($d['name'] === '' || $d['phone'] === '')) fail('Name and phone are required (or keep it as Draft and send the owner the link)');
   $slug = slugify($_POST['slug'] ?? '');
   $slug = $slug ? uniqueSlug($slug, $id) : uniqueSlug($d['business'] ?: $d['name'] ?: 'card', $id, cityOf($d['address']));
-  if($id) keepOldSlug($row['slug'], $slug, $id); // old printed NFC / QR cards keep opening this card
   saveUploads($d, $old);
+  if($id) keepOldSlug($row['slug'], $slug, $id); // old printed NFC / QR cards keep opening this card
   $json = json_encode($d, JSON_UNESCAPED_UNICODE);
   if($id){ db()->prepare('UPDATE cards SET slug=?, status=?, data=? WHERE id=?')->execute([$slug, $status, $json, $id]); logAct('card', 'Card saved ('.$status.')', $id); }
   else { db()->prepare('INSERT INTO cards(slug,status,data) VALUES(?,?,?)')->execute([$slug, $status, $json]); $id = (int)db()->lastInsertId(); logAct('card', 'Card created', $id); }
@@ -598,6 +619,7 @@ case 'bulk':
       $r = db()->prepare('SELECT photos FROM testimonials WHERE card_id=?'); $r->execute([$id]);
       foreach($r->fetchAll(PDO::FETCH_COLUMN) as $p) foreach(json_decode($p ?? '[]', true) ?: [] as $f) delFile($f);
       db()->prepare('DELETE FROM testimonials WHERE card_id=?')->execute([$id]);
+      db()->prepare('DELETE FROM enquiries WHERE card_id=?')->execute([$id]); // customers' details go with the card
     } elseif(in_array($act, CARD_STATUSES)){ db()->prepare('UPDATE cards SET status=? WHERE id=?')->execute([$act, $id]); logAct('card', $act === 'approved' ? 'Card made live' : "Status set to $act", $id); }
   }
   out(['ok' => 1, 'count' => count($ids)]);
@@ -643,7 +665,7 @@ case 'postSave': // multipart: post = JSON fields, cover = image file, removeCov
   if(!empty($_POST['removeCover'])){ delFile($cover); $cover = ''; }
   if(!empty($_FILES['cover']) && $_FILES['cover']['error'] !== UPLOAD_ERR_NO_FILE){ $new = uploadOne($_FILES['cover']); delFile($cover); $cover = $new; }
   // publish date: chosen by admin (a future date = scheduled), else the first time it was published, else now
-  $at = preg_match('/^d{4}-d{2}-d{2}[T ]d{2}:d{2}/', (string)($in2['publishAt'] ?? '')) ? date('Y-m-d H:i:s', strtotime($in2['publishAt'])) : null;
+  $at = preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/', (string)($in2['publishAt'] ?? '')) ? date('Y-m-d H:i:s', strtotime($in2['publishAt'])) : null;
   $published = $status === 'published' ? ($at ?: (($old['published'] ?? null) ?: date('Y-m-d H:i:s'))) : ($at ?: ($old['published'] ?? null));
   $vals = [$slug, $title, $str('excerpt', 400), $body, $cover, $str('category', 60), $str('tags', 300), $str('seoTitle', 120), $str('seoDesc', 320), $status, $published];
   if($id) db()->prepare('UPDATE posts SET slug=?, title=?, excerpt=?, body=?, cover=?, category=?, tags=?, seoTitle=?, seoDesc=?, status=?, published=? WHERE id=?')->execute([...$vals, $id]);
@@ -684,7 +706,10 @@ case 'seoSave':
 
 case 'password':
   needAdmin();
-  if(strlen($in['np'] ?? '') < 8) fail('Password must be at least 8 characters');
+  throttle('password', 10);
+  $h = setting('admin_hash'); $cp = (string)($in['cp'] ?? '');
+  if(!($h ? password_verify($cp, $h) : (ADMIN_PASS !== '' && hash_equals(ADMIN_PASS, $cp)))) fail('Your current password is not right');
+  if(strlen((string)($in['np'] ?? '')) < 8) fail('Password must be at least 8 characters');
   db()->prepare("REPLACE INTO settings VALUES('admin_hash', ?)")->execute([password_hash($in['np'], PASSWORD_DEFAULT)]);
   out(['ok' => 1]);
 
@@ -713,6 +738,8 @@ case 'csv':
 default:
   fail('Unknown request', 404);
 }
-} catch(PDOException $e){
-  fail('Database error: is MySQL running? '.$e->getMessage(), 500);
+} catch(Throwable $e){
+  error_log('[visiting api] '.$e->getMessage().' in '.$e->getFile().':'.$e->getLine());
+  if($e instanceof PDOException && ($e->errorInfo[0] ?? '') === '23000') fail('Someone else just saved this at the same moment. Please try again.', 409);
+  fail('Something went wrong on our side. Please try again.', 500);
 }

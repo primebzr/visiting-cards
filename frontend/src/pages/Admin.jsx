@@ -41,7 +41,7 @@ export default function Admin() {
   const [st, setSt] = useState({ loading: true })
   const [dash, setDash] = useState(null)
   useEffect(() => { loadConfig().then(c => setSt({ admin: c.admin })).catch(e => setSt({ error: e.message })) }, [])
-  const loadDash = useCallback(() => api.get('dash').then(setDash).catch(() => {}), [])
+  const loadDash = useCallback(() => api.get('dash').then(setDash).catch(e => setDash(v => v && !v.error ? v : { error: e.message })), [])
   useEffect(() => {
     if (!st.admin) return
     loadDash()
@@ -49,14 +49,15 @@ export default function Admin() {
     return () => clearInterval(t)
   }, [st.admin, loc.pathname, loadDash])
 
-  const todo = dash ? (dash.cards.request || 0) + (dash.cards.pending || 0) : 0
+  const todo = dash?.cards ? (dash.cards.request || 0) + (dash.cards.pending || 0) : 0
+  const page = loc.pathname.split('/admin')[1]?.split('/')[1] || ''
+  useEffect(() => { document.title = `${TITLES[page] ?? 'Admin'} · ${APP.siteName} Admin` }, [page])
   useEffect(() => { navigator.setAppBadge?.(todo).catch(() => {}) }, [todo]) // number on the installed app icon: owner requests to handle
 
   if (st.loading) return <div className="center-screen"><div className="spinner" /></div>
   if (st.error) return <div className="center-screen"><div className="box narrow"><h2>Server problem</h2><p>{st.error}</p></div></div>
   if (!st.admin) return <Navigate to="/login" replace />
 
-  const page = loc.pathname.split('/admin')[1]?.split('/')[1] || ''
   const logout = () => api.post('logout', {}).then(() => nav('/'))
   const reqTab = page === 'cards' && loc.search.includes('f=request')
   const badge = n => n > 0 && <span className="adm-badge">{n > 99 ? '99+' : n}</span>
@@ -112,7 +113,7 @@ export default function Admin() {
         <NavLink to="/admin" end><F.FaGaugeHigh /><span>Home</span></NavLink>
         <Link to="/admin/cards" className={page === 'cards' && !reqTab ? 'active' : ''}><F.FaIdCard /><span>Cards</span></Link>
         <NavLink to="/admin/new" className="adm-plus"><F.FaPlus /><span>New</span></NavLink>
-        <Link to="/admin/cards?f=request" className={reqTab ? 'active' : ''}><F.FaUserPlus /><span>Requests</span>{badge(dash?.cards.request || 0)}</Link>
+        <Link to="/admin/cards?f=request" className={reqTab ? 'active' : ''}><F.FaUserPlus /><span>Requests</span>{badge(dash?.cards?.request || 0)}</Link>
         <NavLink to="/admin/settings"><F.FaBars /><span>More</span></NavLink>
       </nav>
     </div>
@@ -138,10 +139,17 @@ function CopyBtn({ text, label = 'Copy', className = 'btn sm light' }) {
     {ok ? <><F.FaCheck /> Copied</> : <><F.FaCopy /> {label}</>}</button>
 }
 
+// a request failed: say so, with a way to try again (never an endless spinner)
+export function Failed({ msg, retry }) {
+  return <div className="box narrow adm-failed"><p><F.FaTriangleExclamation /> {msg || 'Could not load. Check the internet connection.'}</p>
+    <button className="btn sm" onClick={retry || (() => location.reload())}><F.FaRotateRight /> Try again</button></div>
+}
+
 // ---------- dashboard ----------
 function Dashboard({ d }) {
   const [copied, setCopied] = useState(false)
   if (!d) return <div className="spinner" />
+  if (d.error) return <Failed msg={d.error} />
   const copy = () => navigator.clipboard?.writeText(createLink()).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })
   const c = d.cards
   const total = Object.values(c).reduce((a, b) => a + b, 0)
@@ -208,30 +216,32 @@ function Dashboard({ d }) {
 // ---------- cards ----------
 function Cards({ onChange }) {
   const [sp, setSp] = useSearchParams()
-  const q = { f: sp.get('f') || '', q: sp.get('q') || '', p: +(sp.get('p') || 1) }
-  const setQ = v => setSp(Object.fromEntries(Object.entries({ ...q, ...v }).filter(([, x]) => x && x !== 1)))
+  const q = { f: sp.get('f') || '', q: sp.get('q') || '', p: +(sp.get('p') || 1), s: sp.get('s') || 'real' }
+  const setQ = v => setSp(Object.fromEntries(Object.entries({ ...q, ...v }).filter(([k, x]) => x && x !== 1 && !(k === 's' && x === 'real'))))
   const [search, setSearch] = useState(q.q)
   const [d, setD] = useState(null)
   const [sel, setSel] = useState([])
   const [msg, setMsg] = useState('')
   const [bulk, setBulk] = useState('approved')
 
-  const load = useCallback(() => api.get('list', { f: q.f, q: q.q, p: q.p }).then(r => { setD(r); setSel([]) }).catch(e => setMsg(e.message)), [q.f, q.q, q.p])
+  const load = useCallback(() => api.get('list', { f: q.f, q: q.q, p: q.p, s: q.s }).then(r => { setD(r); setSel([]) }).catch(e => setMsg(e.message)), [q.f, q.q, q.p, q.s])
   useEffect(() => { load() }, [load])
   useEffect(() => { setSearch(q.q) }, [q.q])
 
   async function act(ids, action) {
     if (action === 'delete' && !window.confirm(`Delete ${ids.length} card(s) permanently?`)) return
-    const r = await api.post('bulk', { ids, action })
-    setMsg(`${r.count} card(s) updated`); load(); onChange()
+    try { const r = await api.post('bulk', { ids, action }); setMsg(`${r.count} card(s) updated`); load(); onChange() } catch (x) { setMsg(x.message) }
   }
-  if (!d) return <div className="spinner" />
+  if (!d) return msg ? <Failed msg={msg} retry={load} /> : <div className="spinner" />
   const s = d.stats
   const count = k => k ? s[k] || 0 : ['request', 'draft', 'pending', 'approved', 'rejected'].reduce((a, x) => a + (s[x] || 0), 0)
 
   return <>
     <div className="adm-chips">
       {[['', 'All'], ...Object.entries(CARD_STATUS)].map(([k, l]) => <button key={k} className={q.f === k ? 'on' : ''} onClick={() => setQ({ f: k, p: 1 })}>{l}<em>{count(k)}</em></button>)}
+    </div>
+    <div className="adm-chips adm-chips-sm" aria-label="Which cards">
+      {[['real', 'Customers'], ['sample', 'Sample cards'], ['all', 'Both']].map(([k, l]) => <button key={k} className={q.s === k ? 'on' : ''} onClick={() => setQ({ s: k, p: 1 })}>{l}</button>)}
     </div>
     <div className="adm-tools">
       <form className="search" onSubmit={e => { e.preventDefault(); setQ({ q: search, p: 1 }) }}>
@@ -372,7 +382,7 @@ function Edit({ onSaved }) {
   }
   async function review(rid, action) {
     if (action === 'delete' && !window.confirm('Delete this review?')) return
-    await api.post('tSet', { id: rid, action })
+    try { await api.post('tSet', { id: rid, action }) } catch (x) { setMsg({ err: x.message }) }
     load()
   }
 
@@ -497,8 +507,9 @@ const actText = a => a.type === 'enquiry' && ENQ_TYPE[a.text] ? `New ${ENQ_TYPE[
 function Activity() {
   const [q, setQ] = useState({ f: '', p: 1 })
   const [d, setD] = useState(null)
-  useEffect(() => { api.get('activity', q).then(setD) }, [q])
+  useEffect(() => { api.get('activity', q).then(setD).catch(e => setD({ error: e.message })) }, [q])
   if (!d) return <div className="spinner" />
+  if (d.error) return <Failed msg={d.error} retry={() => setQ({ ...q })} />
   const total = Object.values(d.counts).reduce((a, b) => a + b, 0)
   return <>
     <p className="hint">Customer bookings, messages, call backs and orders go straight to the card owner's email (with buttons to mark them Confirmed / Done) - they are listed here only for your records.</p>
@@ -529,14 +540,15 @@ function Activity() {
 function Reviews() {
   const [q, setQ] = useState({ f: '', p: 1 })
   const [d, setD] = useState(null)
-  const load = useCallback(() => api.get('tList', q).then(setD), [q])
+  const load = useCallback(() => api.get('tList', q).then(setD).catch(e => setD({ error: e.message })), [q])
   useEffect(() => { load() }, [load])
   async function act(id, action) {
     if (action === 'delete' && !window.confirm('Delete this review?')) return
-    await api.post('tSet', { id, action })
+    try { await api.post('tSet', { id, action }) } catch (x) { window.alert(x.message) }
     load()
   }
   if (!d) return <div className="spinner" />
+  if (d.error) return <Failed msg={d.error} retry={load} />
   return <>
     <p className="hint">New reviews go live straight away - use Hide or Delete to remove one.</p>
     <div className="adm-chips">
@@ -545,7 +557,7 @@ function Reviews() {
     </div>
     <div className="adm-list">
       {d.items.map(t => <div key={t.id} className="adm-row rvw">
-        <span className="av" style={{ background: '#a57d18' }}>{t.photo ? <img src={uploadUrl(t.photo)} alt="" /> : t.name[0]}</span>
+        <span className="av" style={{ background: '#a57d18' }}>{t.photo ? <img src={uploadUrl(t.photo)} alt="" /> : (t.name || '?')[0]}</span>
         <div className="who"><span>
           <b>{t.name} <Stars value={t.rating} size={12} /></b>
           <small>{t.business && `${t.business} · `}{t.card ? `Card /${t.card}` : 'Website'} · <span className={`tag t-${t.status}`}>{STATUS[t.status]}</span></small>
@@ -567,10 +579,11 @@ function Reviews() {
 // ---------- settings ----------
 function Settings({ logout }) {
   const [pw, setPw] = useState('')
+  const [cp, setCp] = useState('')
   const [msg, setMsg] = useState(null)
   async function changePw(e) {
     e.preventDefault()
-    try { await api.post('password', { np: pw }); setPw(''); setMsg({ ok: 'Password changed' }) } catch (x) { setMsg({ err: x.message }) }
+    try { await api.post('password', { cp, np: pw }); setPw(''); setCp(''); setMsg({ ok: 'Password changed' }) } catch (x) { setMsg({ err: x.message }) }
   }
   return <div className="set-grid">
     <section className="panel">
@@ -607,9 +620,15 @@ function Settings({ logout }) {
       <p className="hint">Download all cards with their contact details as a spreadsheet (CSV).</p>
       <a className="btn sm light" href={apiUrl('csv')}><F.FaDownload /> Download CSV</a>
     </section>
+    <section className="panel">
+      <h3><F.FaClockRotateLeft /> Activity log</h3>
+      <p className="hint">Every request, review, owner update, card change and login.</p>
+      <Link className="btn sm light" to="/admin/activity">Open activity log</Link>
+    </section>
     <form className="panel" onSubmit={changePw}>
       <h3><F.FaKey /> Change password</h3>
-      <label className="f"><span>New password (8+ characters)</span><input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /></label>
+      <label className="f"><span>Current password</span><input type="password" autoComplete="current-password" required value={cp} onChange={e => setCp(e.target.value)} /></label>
+      <label className="f"><span>New password (8+ characters)</span><input type="password" autoComplete="new-password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)} /></label>
       {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
       <button className="btn sm">Update password</button>
     </form>
@@ -630,12 +649,13 @@ function Print() {
   const [qr, setQr] = useState('')
   const [busy, setBusy] = useState('')
   const front = useRef(), back = useRef()
-  useEffect(() => { api.get('get', { id }).then(d => setCard({ ...emptyCard(d.card.theme), ...d.card })) }, [id])
+  const [err, setErr] = useState('')
+  useEffect(() => { api.get('get', { id }).then(d => setCard({ ...emptyCard(d.card.theme), ...d.card })).catch(e => setErr(e.message)) }, [id])
   async function save(side) {
     setBusy(side)
     try { await downloadCard((side === 'front' ? front : back).current.firstChild, `${card.slug}-card-${side}.png`) } finally { setBusy('') }
   }
-  if (!card) return <div className="spinner" />
+  if (!card) return err ? <Failed msg={err} /> : <div className="spinner" />
   return (
     <div className="print-page">
       <p className="no-print"><Link to={`/admin/edit/${id}`}>&larr; Back to edit</Link></p>

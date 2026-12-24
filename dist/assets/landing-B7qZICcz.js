@@ -1,1 +1,0 @@
-import{j as s,N as a,A as e}from"./index-pnsfvBgH.js";function r(){return s.jsxs(a,{to:"/",className:"brand",children:[s.jsx("img",{src:"brand/emblem-sm.png",width:"36",height:"36",alt:"",className:"brand-emb"}),s.jsx("span",{className:"gold-text",children:e.siteName})]})}export{r as B};

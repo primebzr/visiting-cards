@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { APP } from './api'
 import CardPage from './pages/CardPage'
 import OfflineBar from './components/OfflineBar'
+import Lost from './components/Lost'
 import './styles.css'
 import './fx.css'
 import { startFx } from './fx'
@@ -28,7 +29,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register(APP.base + 'sw.js', { scope: APP.base }).catch(() => {})
 }
 
-const NotFound = () => <div className="center-screen"><div className="box narrow"><h2>Page not found</h2><Link to="/">Go home</Link></div></div>
+const NotFound = () => <Lost />
 const Loading = () => <div className="center-screen"><div className="spinner" /></div>
 
 createRoot(document.getElementById('root')).render(

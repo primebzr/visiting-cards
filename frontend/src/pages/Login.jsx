@@ -28,7 +28,7 @@ export default function Login() {
         <form className="auth auth-page" onSubmit={go}>
           <div className="auth-head">
             <img src="brand/logo-dark.webp" alt={APP.siteName} className="auth-logo" />
-            <h2>Admin login</h2>
+            <h1 className="auth-h1">Admin login</h1>
             <p>Manage cards, reviews and requests</p>
           </div>
           <label className="f"><span>Email</span><input required type="email" autoComplete="username" value={f.login} onChange={e => setF({ ...f, login: e.target.value })} /></label>

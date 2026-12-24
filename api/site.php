@@ -26,7 +26,7 @@ function siteHead(array $m){
 
 function siteHeader(){
   $site = origin().basePath(); $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
-  echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
+  echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'" aria-label="'.$e(SITE_NAME).' home"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
     .'<nav><a class="hide-s" href="'.$e($site).'">Home</a><a class="hide-s" href="'.$e($site).'cards">Cards</a><a href="'.$e($site).'blog">Blog</a>'
     .'<a class="btn" href="'.$e($site).'create-my-card">Create My Card</a></nav></div></header>';
 }

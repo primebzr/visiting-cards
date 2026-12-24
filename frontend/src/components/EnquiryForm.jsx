@@ -61,7 +61,7 @@ export default function EnquiryForm({ type, card, preview, preset = {}, onClose,
       {type !== 'callback' && <label><span>{{ message: 'Your message *', order: 'Delivery address *' }[type] || 'Note (optional)'}</span>
         <textarea required={type === 'message' || type === 'order'} rows={3} maxLength={1000} value={f.message} onChange={set('message')} /></label>}
       {state.err && <div className="cf-err">{state.err}</div>}
-      <button className="cv-pop-go" disabled={state.busy}>{state.busy ? 'Sending...' : <><I /> {cfg.btn}</>}</button>
+      <button className="cv-pop-go" disabled={state.busy || (type === 'order' && !f.items)}>{state.busy ? 'Sending...' : <><I /> {cfg.btn}</>}</button>
     </form>
   )
 }

@@ -69,7 +69,7 @@ a{color:inherit;text-decoration:none}
 .slider{position:relative;padding:20px 0 10px}
 .track{display:flex;gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:14px 16px 30px;scrollbar-width:none}
 .track::-webkit-scrollbar{display:none}
-.slide{flex:0 0 280px;scroll-snap-align:center;background:#fff;border-radius:26px;overflow:hidden;box-shadow:0 12px 30px rgba(20,33,61,.12);transition:transform .25s,box-shadow .25s;display:flex;flex-direction:column}
+.slide{flex:0 0 280px;scroll-snap-align:start;background:#fff;border-radius:26px;overflow:hidden;box-shadow:0 12px 30px rgba(20,33,61,.12);transition:transform .25s,box-shadow .25s;display:flex;flex-direction:column}
 .slide:hover{transform:translateY(-6px);box-shadow:0 20px 40px rgba(20,33,61,.2)}
 .s-top{position:relative;height:150px;background:linear-gradient(150deg,var(--dk),var(--p));border-radius:0 0 50% 50%/0 0 30px 30px;padding:14px 16px;color:#fff}
 .s-top.dark{background:linear-gradient(150deg,var(--h1),var(--dk));box-shadow:0 4px 0 var(--p)}
@@ -92,7 +92,8 @@ a{color:inherit;text-decoration:none}
 .arrow svg{width:22px;height:22px}
 .arrow.prev{left:-12px}.arrow.next{right:-12px}
 .dots{display:flex;justify-content:center;gap:8px}
-.dots button{width:9px;height:9px;border-radius:99px;border:0;background:#cbd5e1;padding:0;cursor:pointer;transition:width .25s}
+.dots button{width:9px;height:9px;border-radius:99px;border:0;background:#cbd5e1;padding:0;cursor:pointer;transition:width .25s;position:relative}
+.dots button::after{content:"";position:absolute;inset:-10px}
 .dots button.on{width:26px;background:#0b3a8f}
 
 .how{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:46px auto}
@@ -210,7 +211,7 @@ body{background:#f5ecd9;color:#262626;font-family:Inter,system-ui,sans-serif}
   <div class="cta">
     <h2>Want a card like these?</h2>
     <p>Create your smart digital card in a few minutes.</p>
-    <a class="btn" href="<?= $e($base) ?>create-my-card?tab=signup">Create Your Card &rarr;</a>
+    <a class="btn" href="<?= $e($base) ?>create-my-card">Create Your Card &rarr;</a>
   </div>
 </section>
 <?= siteFooterHtml() ?>
@@ -219,8 +220,9 @@ body{background:#f5ecd9;color:#262626;font-family:Inter,system-ui,sans-serif}
   const track = document.getElementById('track'); if (!track) return
   const slides = [...track.children], dots = document.getElementById('dots')
   const step = () => slides[0].offsetWidth + 22
-  const go = i => track.scrollTo({ left: i * step() })
+  const go = i => track.scrollTo({ left: Math.max(0, i) * step() })
   const current = () => Math.round(track.scrollLeft / step())
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   slides.forEach((_, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', 'Card ' + (i + 1)); b.onclick = () => go(i); dots.append(b) })
   const mark = () => [...dots.children].forEach((d, i) => d.classList.toggle('on', i === Math.min(current(), slides.length - 1)))
   track.addEventListener('scroll', () => requestAnimationFrame(mark)); mark()
@@ -232,7 +234,7 @@ body{background:#f5ecd9;color:#262626;font-family:Inter,system-ui,sans-serif}
   const area = track.parentElement
   area.addEventListener('mouseenter', () => paused = true); area.addEventListener('mouseleave', () => paused = false)
   area.addEventListener('touchstart', () => paused = true, { passive: true })
-  setInterval(() => { if (!paused && !document.hidden) atEnd() ? go(0) : go(current() + 1) }, 3500)
+  if (!calm) setInterval(() => { if (!paused && !document.hidden) atEnd() ? go(0) : go(current() + 1) }, 3500)
 })()
 </script>
 </body>

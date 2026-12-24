@@ -68,7 +68,7 @@ if($post){
   $title = $post['seoTitle'] ?: $post['title'].' | '.SITE_NAME;
   $desc = $post['seoDesc'] ?: ($post['excerpt'] ?: mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($post['body']))), 0, 158));
   $canon = postUrl($post['slug']);
-  $share = $img($post['cover']);
+  $share = $img($post['cover']) ?: ($seo['ogImage'] ? $img($seo['ogImage']) : $site.'dist/brand/app-icon.png');
   if($post['category']) $crumbs[] = [$post['category'], $site.'blog?c='.rawurlencode($post['category'])];
   $crumbs[] = [$post['title'], $canon];
   $ld[] = array_filter(['@context' => 'https://schema.org', '@type' => 'BlogPosting', 'headline' => $post['title'], 'description' => $desc, 'image' => $share ?: null,
@@ -88,6 +88,7 @@ if($post){
   $pg = min(max(1, (int)($_GET['p'] ?? 1)), $pages);
   $posts = latestPosts($per, ($pg - 1) * $per, $cat);
   $cats = db()->query("SELECT category, COUNT(*) n FROM posts WHERE status='published' AND published <= NOW() AND category<>'' GROUP BY category ORDER BY n DESC")->fetchAll(PDO::FETCH_KEY_PAIR);
+  if($cat !== '' && !isset($cats[$cat])){ http_response_code(404); $missing = true; } // made-up ?c= values are not pages
   $pgSeo = $seo['pages']['blog'];
   $title = $missing ? 'Post not found | '.SITE_NAME : ($cat !== '' ? "$cat - ".$pgSeo['title'] : $pgSeo['title']).($pg > 1 ? " - Page $pg" : '');
   $desc = $pgSeo['description'];

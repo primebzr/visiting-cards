@@ -88,7 +88,8 @@ export default function Start() {
       if (!last) { setBusy(false); return go(step + 1) }
       const who = { name: f.name, phone: f.phone, business: f.business }
       clearDraft(); setF(EMPTY); setSent(who); scrollTo(0, 0)
-      location.href = waLink(who) // tell us on WhatsApp too
+      // phones: open WhatsApp with the message ready (back in the browser they see the thank-you screen); computers stay on it
+      if (window.matchMedia('(pointer: coarse)').matches) location.href = waLink(who)
     } catch (x) { setErr(x.message) }
     setBusy(false)
   }
@@ -157,7 +158,7 @@ export default function Start() {
             {last ? <button className="btn big st-wa" disabled={busy}>{busy ? 'Sending...' : <><F.FaWhatsapp /> Submit on WhatsApp</>}</button>
               : <button className="btn big" disabled={busy}>{busy ? 'Saving...' : <>Next <F.FaArrowRight /></>}</button>}
           </div>
-          <p className="sf-saved"><F.FaFloppyDisk /> Your details are saved as you go.</p>
+          <p className="sf-saved"><F.FaFloppyDisk /> What you type is sent to our team as you go, so we can help you set up your card. See our <Link to="/privacy-policy">privacy policy</Link>.</p>
         </form>}
 
         <section className="start-info">

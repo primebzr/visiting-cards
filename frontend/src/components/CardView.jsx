@@ -26,7 +26,7 @@ const ext = href => /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(href || '') 
 
 const TABS = ['home', 'about', 'services', 'reviews', 'contact', 'cart']
 const FORM_HASH = { book: 'booking', message: 'message', callback: 'callback', order: 'order' }
-const BAR_PAUSE = 15 * 60 * 1000 // install popup returns 15 minutes after it was closed
+const BAR_PAUSE = 7 * 24 * 3600 * 1000 // install popup stays away for 7 days after it was closed
 const EXTRA_SCROLL = 190         // Home tab may scroll at most ~2 inches; beyond that it shrinks to fit
 const MIN_FIT = 0.78             // ...but never smaller than this
 // phones dial "tel:" links; on laptops that link is often grabbed by the WhatsApp desktop app, so show the number instead
@@ -73,7 +73,7 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
   // install popup: hidden for 15 minutes after the visitor closes it
   const [hideBar, setHideBar] = useState(() => { try { return Date.now() - +(localStorage.getItem('installBarClosed') || 0) < BAR_PAUSE } catch { return false } })
   const [popReady, setPopReady] = useState(false) // popup appears a moment after the card opens
-  useEffect(() => { const t = setTimeout(() => setPopReady(true), 2500); return () => clearTimeout(t) }, [])
+  useEffect(() => { const t = setTimeout(() => setPopReady(true), 20000); return () => clearTimeout(t) }, []) // only after the visitor has looked at the card for a while
   const closeBar = () => { setHideBar(true); try { localStorage.setItem('installBarClosed', String(Date.now())) } catch { /* ignore */ } }
   useEffect(() => { // bring it back when the 15 minutes are over, even if the page stays open
     if (!hideBar) return
@@ -110,8 +110,9 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
   const cartCount = Object.values(shop.cart).reduce((a, b) => a + b, 0)
   const shareUrl = url || (typeof location !== 'undefined' ? location.href.split('#')[0] : '')
   const vcf = card.slug && !preview ? apiUrl('vcf', { slug: card.slug }) : ''
-  const rating = +card.rating || stats.avg || 0
-  const count = card.reviewCount || stats.count || ''
+  // stars only from real reviews on this card (never a typed-in number)
+  const rating = stats.count > 0 ? stats.avg : 0
+  const count = stats.count || ''
 
   // Home tab: may scroll a little (about 2 inches); if it is longer than that, shrink everything together until it fits
   useLayoutEffect(() => {
@@ -134,7 +135,7 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
     const imgs = [...el.querySelectorAll('img')]
     imgs.forEach(i => i.addEventListener('load', resize))
     return () => { ro.disconnect(); imgs.forEach(i => i.removeEventListener('load', resize)) }
-  })
+  }, [tab, card])
 
   // short message at the bottom; `action` = 'cart' adds a "View Cart" button
   const toastTimer = useRef()
@@ -178,6 +179,7 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
       : card.ctaType === 'call' && L.tel ? callProps
         : formLink('booking')
   const ctaLabel = card.ctaLabel || 'Contact Now'
+  const CtaIcon = { call: F.FaPhone, email: F.FaEnvelope, link: F.FaArrowUpRightFromSquare }[card.ctaType] || F.FaCalendarCheck
 
   // [icon, label, link props, shown?] - a button whose detail was not filled in is not shown
   const ACT = {
@@ -228,7 +230,7 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
     </div>
 
     <div className="cv-id">
-      <h1>{name}</h1>
+      {preview ? <h2 className="cv-nm">{name}</h2> : <h1 className="cv-nm">{name}</h1>}
       {card.title && <div className="cv-line">{card.title}</div>}
       {card.qualification && <small>{card.qualification}</small>}
       {card.headline && <em>{card.headline}</em>}
@@ -247,7 +249,7 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
       <span><b>{offerLabel}</b><small>{services.map(s => s.title).join(', ')}</small></span><F.FaChevronRight />
     </button>}
 
-    <a className="cv-cta" {...ctaProps}><F.FaCalendarCheck /> {ctaLabel} <F.FaArrowRight /></a>
+    <a className="cv-cta" {...ctaProps}><CtaIcon /> {ctaLabel} <F.FaArrowRight /></a>
 
     {SOCIALS.some(([k]) => card[k]) && <div className="cv-socials">
       {SOCIALS.filter(([k]) => card[k]).map(([k, I, c]) => <a key={k} href={card[k]} {...ext(card[k])} style={{ color: c }} aria-label={k}><I /></a>)}
@@ -374,7 +376,7 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
       {card.website && <a href={card.website} {...ext(card.website)}><F.FaGlobe /><span><small>Website</small>{card.website.replace(/^https?:\/\//, '')}</span></a>}
       {card.address && <a href={L.map} {...ext(L.map)}><F.FaLocationDot /><span><small>Address</small>{card.address}</span></a>}
     </div>
-    <a className="cv-cta" {...formLink('booking')}><F.FaCalendarCheck /> {ctaLabel}</a>
+    <a className="cv-cta" {...ctaProps}><CtaIcon /> {ctaLabel}</a>
     {vcf && <a className="cv-strong" href={vcf}><F.FaUserPlus /> Save Contact</a>}
     <div className="cv-qr"><Qr text={shareUrl} size={150} /><small>Scan to open this card</small></div>
     <button className="cv-strong" onClick={share}><F.FaShareNodes /> Share Card</button>
@@ -407,7 +409,7 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
         </div>}
       </div>
 
-      {!preview && inst.canInstall && !hideBar && popReady && !sheet && tab !== 'form' && <div className="cv-pop-bg" onClick={closeBar}>
+      {!preview && inst.canInstall && !hideBar && popReady && !sheet && tab === 'home' && <div className="cv-pop-bg" onClick={closeBar}>
         <div className="cv-pop" role="dialog" aria-modal="true" aria-label="Install app" onClick={e => e.stopPropagation()}>
           <button className="cv-pop-x" onClick={closeBar} aria-label="Close"><F.FaXmark /></button>
           <div className="cv-pop-ic">{logo || photo ? <img src={logo || photo} alt="" /> : <Icon name={t.brandIcon} />}</div>

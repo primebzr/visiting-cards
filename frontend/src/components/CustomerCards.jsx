@@ -26,15 +26,15 @@ function useNearScreen() {
 function Item({ c }) {
   const [ref, near] = useNearScreen()
   return (
-    <a ref={ref} className="s-design" href={c.url || undefined}>
+    <div ref={ref} className="s-design">
       <div className="s-duo">
         <div className="s-design-phone">{near ? <Phone url={c.url}><CardView card={c} preview /></Phone> : <div className="phone sk" />}</div>
         {/* the customer's printed PVC card, beside the phone */}
         <div className="s-pvc">{near && <NfcCard card={c} url={c.url} />}</div>
       </div>
-      <b>{c.business || c.name}</b>
-      {c.url && <span className="s-open">Open card <F.FaArrowUpRightFromSquare /></span>}
-    </a>
+      {c.url ? <a className="s-design-name" href={c.url}>{c.business || c.name}</a> : <b>{c.business || c.name}</b>}
+      {c.url && <a className="s-open" href={c.url}>Open card <F.FaArrowUpRightFromSquare /></a>}
+    </div>
   )
 }
 
@@ -67,7 +67,7 @@ export default function CustomerCards() {
     <section id="designs" className="s-sec first"><div className="wrap">
       <div className="s-row-head">
         <div>
-          <h1 className="kicker">{APP.h1 || 'Smart NFC & QR Digital Visiting Cards'}</h1>
+          <span className="kicker">Real customer cards</span>
           <h2 className="s-title left">Card Designs</h2>
           <p className="s-sub left">PVC cards and the digital cards they open - tap any card to see it live.
             {s.total > 1 && <> <b className="s-count">{s.total.toLocaleString('en-IN')} customers</b></>}</p>

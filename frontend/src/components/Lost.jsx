@@ -1,0 +1,20 @@
+import { Link } from 'react-router-dom'
+import * as F from 'react-icons/fa6'
+import { APP } from '../api'
+import Brand from './Brand'
+
+// "not found" screen for a missing page or a card that is not live: logo + a way back, never a dead end
+export default function Lost({ title = 'Page not found', text = 'This page does not exist or was moved.' }) {
+  return <div className="center-screen lost">
+    <div className="box narrow lost-box">
+      <Brand />
+      <h1>{title}</h1>
+      <p>{text}</p>
+      <div className="lost-acts">
+        <Link className="btn" to="/"><F.FaHouse /> Home</Link>
+        <a className="btn light" href={APP.base + 'cards'}><F.FaAddressCard /> Browse cards</a>
+        <Link className="btn light" to="/create-my-card"><F.FaPlus /> Create My Card</Link>
+      </div>
+    </div>
+  </div>
+}

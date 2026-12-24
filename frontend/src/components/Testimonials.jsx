@@ -93,7 +93,7 @@ export default function Testimonials({ card, preview = false }) {
               </div>}
               <div className="rv-meta">
                 <span className="rv-who">
-                  <span className="rv-av">{r.photo ? <img src={uploadUrl(r.photo)} alt="" loading="lazy" /> : r.name[0]}</span>
+                  <span className="rv-av">{r.photo ? <img src={uploadUrl(r.photo)} alt="" loading="lazy" /> : (r.name || '?')[0]}</span>
                   <span><b>{r.name}</b>{r.business && <>, {r.business}</>}</span>
                   {r.verified && <span className="rv-ver"><F.FaCircleCheck /> Verified Customer</span>}
                   <span className="rv-date">{date(r.created)}</span>
@@ -126,6 +126,7 @@ const SiteWrap = ({ children }) => <section id="reviews" className="s-sec"><div 
 const CardWrap = ({ children }) => <div className="rv-card">{children}</div>
 
 function WriteReview({ card, onClose }) {
+  useEffect(() => { const k = e => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
   // kept as a draft on this phone until submitted; _photos = picked photos as data URLs
   const [f, setF, clearDraft] = useDraft(`review:${card || 'site'}`, { rating: 0, title: '', text: '', name: '', business: '', _photos: [] })
   const photos = f._photos

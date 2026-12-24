@@ -14,8 +14,20 @@ RewriteRule ^(README\.(txt|md)|run\.bat|router\.php)$ - [F,L,NC]
 RewriteRule ^uploads/.*\.(php\d?|phtml|phar|html?|svg|js)$ - [F,L,NC]
 # source code, the database copy (setup/) and run.bat's downloads (.runtime/) are never served
 RewriteRule ^(frontend|setup|\.runtime)/ - [F,L]
-
+# hidden files (.gitignore, .git, .env...) are never served
+RewriteRule (^|/)\.(?!well-known/) - [F,L]
+# one address per page: /cards/ -> /cards (not for real folders)
+RewriteCond %{REQUEST_METHOD} =GET
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} ^(.+)/$
+RewriteRule ^ %1 [R=301,L]
 # fast loading: send the gzip copy of JS / CSS (made by the build, see frontend/scripts/compress.mjs) to browsers that accept it
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
 <IfModule mod_headers.c>
   # not on the live host: its server and CDN compress by themselves, and a second gzip breaks the files
   RewriteCond %{HTTP_HOST} !^visiting\.primebzr\.com$ [NC]

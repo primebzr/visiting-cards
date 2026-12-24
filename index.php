@@ -12,14 +12,14 @@ $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
 
 if($path === '/robots.txt'){
   header('Content-Type: text/plain; charset=utf-8');
-  echo "User-agent: *\n".($seo['noindex'] ? "Disallow: /\n" : "Disallow: {$base}admin\nDisallow: {$base}login\nDisallow: {$base}fill/\nDisallow: {$base}api/\n")."\nSitemap: {$site}sitemap.xml\n";
+  echo "User-agent: *\n".($seo['noindex'] ? "Disallow: /\n" : "Disallow: {$base}admin\nDisallow: {$base}login\nDisallow: {$base}fill/\nDisallow: {$base}dashboard\n")."\nSitemap: {$site}sitemap.xml\n";
   exit;
 }
 if($path === '/sitemap.xml'){
   header('Content-Type: application/xml; charset=utf-8');
   $u = fn($loc, $mod, $pri) => '<url><loc>'.$e($loc).'</loc>'.($mod ? '<lastmod>'.date('Y-m-d', strtotime($mod)).'</lastmod>' : '').'<priority>'.$pri.'</priority></url>';
   $x = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-  foreach(SEO_PAGES as $k => [$p]) $x .= $u($site.$p, '', ['home' => '1.0', 'create' => '0.9', 'customers' => '0.8'][$k] ?? '0.3');
+  foreach(SEO_PAGES as $k => [$p]) $x .= $u($site.$p, '', ['home' => '1.0', 'create' => '0.9', 'customers' => '0.8', 'blog' => '0.8'][$k] ?? '0.3');
   foreach(db()->query('SELECT slug, updated FROM cards WHERE '.REAL_CARDS.' ORDER BY id DESC LIMIT 45000') as $r) $x .= $u(cardUrl($r['slug']), $r['updated'], '0.7');
   foreach(db()->query("SELECT slug, updated FROM posts WHERE status='published' AND published <= NOW() ORDER BY published DESC LIMIT 5000") as $r) $x .= $u(postUrl($r['slug']), $r['updated'], '0.6');
   $x .= $u(dirUrl(), '', '0.8');
@@ -32,13 +32,16 @@ $html = @file_get_contents(__DIR__.'/dist/index.html');
 if(!$html){ http_response_code(500); exit('App not built yet. Run: cd frontend && npm install && npm run build'); }
 
 $slug = subdomainSlug();
-if(!$slug && preg_match('#^/c/([a-z0-9-]+)/?$#', $path, $m)) $slug = $m[1];
+if(!$slug && preg_match('#^/c/([A-Za-z0-9-]+)/?$#', $path, $m)){
+  if($m[1] !== strtolower($m[1])){ header('Location: '.cardUrl(strtolower($m[1])), true, 301); exit; } // /c/SmileCare -> /c/smilecare
+  $slug = $m[1];
+}
 $card = null;
 try { if($slug) $card = approvedCard($slug); } catch(Exception $x) {}
 // an old link of a card (printed NFC / QR cards) -> its current link; a deleted card's link stays dead (never another business)
 if($slug && !$card){
   try {
-    $h = db()->prepare('SELECT c.slug FROM slug_history h JOIN cards c ON c.id=h.card_id WHERE h.slug=? AND h.card_id>0'); $h->execute([$slug]);
+    $h = db()->prepare("SELECT c.slug FROM slug_history h JOIN cards c ON c.id=h.card_id WHERE h.slug=? AND h.card_id>0 AND c.status='approved' AND c.slug<>h.slug"); $h->execute([$slug]);
     if($to = $h->fetchColumn()){ header('Location: '.cardUrl($to), true, 301); exit; }
   } catch(Exception $x) {}
 }
@@ -122,7 +125,7 @@ if($card){
       .'<h2>How it works</h2><ol><li>Send your details</li><li>Get your card</li><li>Customers tap &amp; save</li></ol>'
       .($faq ? '<h2>Questions people ask</h2>'.$faq : '')
       .(($bp = latestPosts(6)) ? '<h2>From our blog</h2><ul>'.implode('', array_map(fn($p) => '<li><a href="'.$e(postUrl($p['slug'])).'">'.$e($p['title']).'</a></li>', $bp)).'</ul>' : '')
-      .'<p><a href="'.$e($site.'create-my-card').'">Create My Card</a> · <a href="'.$e($site.'customers').'">Our customers</a> · <a href="'.$e($site.'blog').'">Blog</a></p>';
+      .'<p><a href="'.$e($site.'create-my-card').'">Create My Card</a> · <a href="'.$e(dirUrl()).'">Browse cards</a> · <a href="'.$e($site.'customers').'">Our customers</a> · <a href="'.$e($site.'blog').'">Blog</a> · <a href="'.$e($site.'privacy-policy').'">Privacy</a> · <a href="'.$e($site.'terms-and-conditions').'">Terms</a></p>';
   } elseif($pageKey !== false){
     $body = '<h1>'.$e(preg_replace('/\s*\|.*$/', '', $pg['title'])).'</h1><p>'.$e($desc).'</p><p><a href="'.$e($site).'">'.$e(SITE_NAME).'</a></p>';
   }
@@ -131,7 +134,8 @@ if($card){
 $color = ($d['primary'] ?? '') ?: ($appKey ? '#f6f2ea' : '#f5ecd9');
 $icon = !empty($d['icon']) ? $base.'uploads/'.$d['icon'] : $base.'dist/brand/app-icon.png';
 $robots = $seo['noindex'] || $private || !$found || $sample ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1';
-$app = ['base' => $base, 'home' => BASE_DOMAIN ? 'https://'.BASE_DOMAIN.'/' : $site, 'slug' => subdomainSlug(), 'siteName' => SITE_NAME, 'whatsapp' => SITE_WHATSAPP,
+$app = ($card ? ['card' => array_merge($d, ['id' => (int)$card['id'], 'slug' => $card['slug'], 'status' => $card['status'], 'views' => (int)$card['views'], 'url' => cardUrl($card['slug']), 'created' => $card['created']]),
+  'cardStats' => ['count' => (int)$r['n'], 'avg' => round((float)$r['a'], 1)]] : []) + ['base' => $base, 'home' => BASE_DOMAIN ? 'https://'.BASE_DOMAIN.'/' : $site, 'slug' => subdomainSlug(), 'siteName' => SITE_NAME, 'whatsapp' => SITE_WHATSAPP,
   'h1' => $seo['h1'], 'faq' => $seo['faq'], 'social' => array_filter(array_intersect_key($seo['org'], array_flip(['instagram', 'facebook', 'youtube', 'linkedin']))), 'email' => $seo['org']['email'], 'titles' => array_map(fn($p) => $p['title'], $seo['pages'])];
 $ga = $seo['ga'] && !$private ? '<script async src="https://www.googletagmanager.com/gtag/js?id='.$e($seo['ga']).'"></script>'
   .'<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","'.$e($seo['ga']).'")</script>' : '';
@@ -158,7 +162,8 @@ $head = '<base href="'.$e($base).'dist/">'
   .($body ? '<style>.ssr{max-width:760px;margin:0 auto;padding:28px 18px;font:16px/1.6 system-ui,sans-serif;color:#2a2418}.ssr a{color:#7d6116}</style>' : '')
   .$ga.($private ? '' : $seo['headCode']);
 
-$html = preg_replace('#<title>.*?</title>#s', '<title>'.$e($title).'</title>', $html);
+$html = preg_replace_callback('#<title>.*?</title>#s', fn() => '<title>'.$e($title).'</title>', $html); // a callback: $1 or \\1 in a title stays as typed
 $html = str_replace('<html lang="en">', '<html lang="en-IN">', $html);
 $html = str_replace('<div id="root"></div>', '<div id="root">'.($body ? '<main class="ssr">'.$body.'</main>' : '').'</div>', $html);
-echo preg_replace('#<meta charset="UTF-8">#i', '<meta charset="UTF-8">'.$head, $html, 1);
+$at = stripos($html, '<meta charset="UTF-8">');
+echo $at === false ? $head.$html : substr_replace($html, $head, $at + strlen('<meta charset="UTF-8">'), 0);
