@@ -1,0 +1,65 @@
+Options -Indexes
+DirectoryIndex index.php
+RewriteEngine On
+# Live site: only https://visiting.primebzr.com (primebzr.com/visiting/... and http:// move there). Localhost is not touched.
+RewriteCond %{HTTP_HOST} ^(www\.)?primebzr\.com$ [NC]
+RewriteRule ^(.*)$ https://visiting.primebzr.com/$1 [R=301,L]
+RewriteCond %{HTTP_HOST} ^visiting\.primebzr\.com$ [NC]
+RewriteCond %{HTTPS} off
+RewriteRule ^(.*)$ https://visiting.primebzr.com/$1 [R=301,L]
+# private files: settings, notes and the local start script are never served
+RewriteRule ^api/config(\.local)?(\.sample)?\.php$ - [F,L,NC]
+RewriteRule ^(README\.(txt|md)|run\.bat|router\.php)$ - [F,L,NC]
+# uploads are pictures only: nothing in uploads/ runs or opens as a page
+RewriteRule ^uploads/.*\.(php\d?|phtml|phar|html?|svg|js)$ - [F,L,NC]
+# source code, the database copy (setup/) and run.bat's downloads (.runtime/) are never served
+RewriteRule ^(frontend|setup|\.runtime)/ - [F,L]
+
+# fast loading: send the gzip copy of JS / CSS (made by the build, see frontend/scripts/compress.mjs) to browsers that accept it
+<IfModule mod_headers.c>
+  RewriteCond %{HTTP:Accept-Encoding} gzip
+  RewriteCond %{REQUEST_FILENAME}.gz -f
+  RewriteRule ^(dist/assets/.+.(js|css))$ $1.gz [L]
+  <FilesMatch ".js.gz$">
+    ForceType text/javascript
+    Header set Content-Encoding gzip
+  </FilesMatch>
+  <FilesMatch ".css.gz$">
+    ForceType text/css
+    Header set Content-Encoding gzip
+  </FilesMatch>
+  <FilesMatch ".(js|css)(.gz)?$">
+    Header append Vary Accept-Encoding
+  </FilesMatch>
+  # browser cache: built files and uploads have unique names, so they are kept a year; other images and fonts a week
+  <FilesMatch ".(js|css|gz|woff2?|jpe?g|png|webp|svg|ico)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+  <If "%{REQUEST_URI} =~ m#/(dist/assets|uploads)/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  # the offline helper and its file list must always be checked for a new version
+  <FilesMatch "^(sw.js|precache.json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+# compress pages and other text on servers that have mod_deflate
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript application/json application/xml application/rss+xml image/svg+xml application/manifest+json
+</IfModule>
+
+# never show ".php" in the address bar: redirect direct .php requests to clean URLs
+RewriteCond %{THE_REQUEST} \s[^?\s]*\.php[\s?]
+RewriteCond %{REQUEST_URI} ^(.*/)index\.php$
+RewriteRule ^ %1 [R=301,L,QSA]
+RewriteCond %{THE_REQUEST} \s[^?\s]*\.php[\s?]
+RewriteCond %{REQUEST_URI} ^(.*)\.php$
+RewriteRule ^ %1 [R=301,L,QSA]
+
+# clean URLs
+RewriteRule ^customers/?$ customers.php [L]
+RewriteRule ^blog(/.*)?$ blog.php [L]
+RewriteRule ^cards(/.*)?$ cards.php [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L]

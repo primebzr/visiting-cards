@@ -1,0 +1,137 @@
+<?php
+// Shared layout for the plain server pages (blog.php, cards.php): <head> with all SEO tags, header, footer, WhatsApp button.
+
+// $m: title, desc, canonical, image, type (website / article), noindex, keywords, ld (JSON-LD blocks), extra (more <head> HTML)
+function siteHead(array $m){
+  $seo = seoSettings(); $base = basePath(); $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+  $noindex = $seo['noindex'] || !empty($m['noindex']);
+  echo '<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    .'<title>'.$e($m['title']).'</title><meta name="description" content="'.$e($m['desc']).'">'
+    .'<meta name="robots" content="'.($noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1').'">'
+    .(!empty($m['canonical']) ? '<link rel="canonical" href="'.$e($m['canonical']).'"><meta property="og:url" content="'.$e($m['canonical']).'">' : '')
+    .(!empty($m['keywords']) ? '<meta name="keywords" content="'.$e($m['keywords']).'">' : '')
+    .'<meta property="og:type" content="'.$e($m['type'] ?? 'website').'"><meta property="og:site_name" content="'.$e(SITE_NAME).'"><meta property="og:locale" content="en_IN">'
+    .'<meta property="og:title" content="'.$e($m['ogTitle'] ?? $m['title']).'"><meta property="og:description" content="'.$e($m['desc']).'">'
+    .(!empty($m['image']) ? '<meta property="og:image" content="'.$e($m['image']).'"><meta name="twitter:image" content="'.$e($m['image']).'">' : '')
+    .'<meta name="twitter:card" content="summary_large_image">'
+    .($seo['google'] ? '<meta name="google-site-verification" content="'.$e($seo['google']).'">' : '')
+    .($seo['bing'] ? '<meta name="msvalidate.01" content="'.$e($seo['bing']).'">' : '')
+    .implode('', array_map(fn($j) => '<script type="application/ld+json">'.json_encode($j, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG).'</script>', $m['ld'] ?? []))
+    .($seo['ga'] ? '<script async src="https://www.googletagmanager.com/gtag/js?id='.$e($seo['ga']).'"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","'.$e($seo['ga']).'")</script>' : '')
+    .$seo['headCode']
+    .'<link rel="icon" href="'.$e($base).'dist/brand/favicon.png"><meta name="theme-color" content="#f5ecd9">'
+    .'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cinzel:wght@700&display=swap" rel="stylesheet">'
+    .'<style>'.SITE_CSS.FOOT_CSS.'</style>'.($m['extra'] ?? '').'</head><body>';
+}
+
+function siteHeader(){
+  $site = origin().basePath(); $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+  echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
+    .'<nav><a class="hide-s" href="'.$e($site).'">Home</a><a class="hide-s" href="'.$e($site).'cards">Cards</a><a href="'.$e($site).'blog">Blog</a>'
+    .'<a class="btn" href="'.$e($site).'create-my-card">Create My Card</a></nav></div></header>';
+}
+
+// breadcrumb trail: [[name, url], ...] - the last one is the current page
+function siteCrumbs(array $crumbs, $narrow = false){
+  $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+  echo '<ol class="crumbs'.($narrow ? ' narrow' : '').'">';
+  foreach($crumbs as $i => [$n, $u]) echo '<li>'.($i < count($crumbs) - 1 ? '<a href="'.$e($u).'">'.$e($n).'</a>' : $e($n)).'</li>';
+  echo '</ol>';
+}
+function crumbsLd(array $crumbs){
+  return ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList',
+    'itemListElement' => array_map(fn($c, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $c[0], 'item' => $c[1]], $crumbs, array_keys($crumbs))];
+}
+
+// website footer (same as the landing page): brand, links, policies, contact + floating WhatsApp button.
+// $close = false leaves </body></html> to the page (customers.php)
+function siteFooterHtml(){
+  $site = origin().basePath(); $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+  $org = seoSettings()['org'];
+  $phone = preg_replace('/^(\d{2})(\d{5})(\d+)$/', '+$1 $2 $3', SITE_WHATSAPP);
+  $icons = ['instagram' => '<path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 8.2A3.2 3.2 0 1 1 12 8.8a3.2 3.2 0 0 1 0 6.4zM17.3 5.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM21.9 7.9c-.1-1.6-.4-3-1.6-4.2S17.7 2.2 16.1 2.1C14.4 2 9.6 2 7.9 2.1 6.3 2.2 4.9 2.5 3.7 3.7S2.2 6.3 2.1 7.9C2 9.6 2 14.4 2.1 16.1c.1 1.6.4 3 1.6 4.2s2.6 1.5 4.2 1.6c1.7.1 6.5.1 8.2 0 1.6-.1 3-.4 4.2-1.6s1.5-2.6 1.6-4.2c.1-1.7.1-6.5 0-8.2z"/>',
+    'facebook' => '<path d="M14 8V6.2c0-.8.2-1.2 1.4-1.2H17V2h-2.7C11 2 10 3.6 10 6.3V8H8v3h2v11h4V11h2.7l.3-3h-3z"/>',
+    'youtube' => '<path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.8 15.1V8.9L15.6 12l-5.8 3.1z"/>',
+    'linkedin' => '<path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.5h4V21H3zM9.5 9.5h3.8v1.6h.1c.5-1 1.8-2 3.8-2 4 0 4.8 2.6 4.8 6.1V21h-4v-5.1c0-1.2 0-2.8-1.7-2.8s-2 1.3-2 2.7V21h-4z"/>'];
+  $social = '';
+  foreach($icons as $k => $p) if(!empty($org[$k])) $social .= '<a href="'.$e($org[$k]).'" aria-label="'.$k.'"><svg viewBox="0 0 24 24">'.$p.'</svg></a>';
+  $link = fn($path, $text) => '<a href="'.$e($site.$path).'">'.$text.'</a>';
+  return '<footer class="sfoot"><div class="sfoot-in">'
+    .'<div class="sfoot-brand"><a class="sfoot-logo" href="'.$e($site).'"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
+      .'<p>Smart NFC &amp; QR digital visiting cards for shops, clinics, professionals and service businesses.</p>'
+      .'<a class="sfoot-btn" href="'.$e($site).'create-my-card">Create My Card</a></div>'
+    .'<nav><b>Explore</b>'.$link('', 'Home').$link('cards', 'All cards').$link('blog', 'Blog').$link('create-my-card', 'Create My Card').'</nav>'
+    .'<nav><b>Policies</b>'.$link('privacy-policy', 'Privacy Policy').$link('terms-and-conditions', 'Terms &amp; Conditions').$link('refund-policy', 'Refund Policy').'</nav>'
+    .'<div class="sfoot-contact"><b>Contact</b><a href="https://wa.me/'.$e(SITE_WHATSAPP).'" target="_blank" rel="noopener">WhatsApp '.$e($phone).'</a>'
+      .($org['email'] ? '<a href="mailto:'.$e($org['email']).'">'.$e($org['email']).'</a>' : '').($social ? '<div class="sfoot-social">'.$social.'</div>' : '').'</div>'
+    .'</div><div class="sfoot-bar"><div><span>© '.date('Y').' '.$e(SITE_NAME).'. All rights reserved.</span><a href="'.$e($site).'admin">Admin</a></div></div></footer>'
+    .'<a class="wa" href="https://api.whatsapp.com/send?phone='.$e(SITE_WHATSAPP).'&amp;text='.rawurlencode("Hi ".SITE_NAME." 👋\n\nI want a *digital visiting card* for my business.\nPlease share the details.\n\nThank you!").'" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">'
+    .'<svg viewBox="0 0 32 32"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.2 2.9 1.1 3.4.9 4.1.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg></a>';
+}
+function siteFooter(){ echo siteFooterHtml().'</body></html>'; }
+
+// footer styles (also used by customers.php, which has its own page styles)
+const FOOT_CSS = <<<'CSS'
+.sfoot{background:#f5ecd9;border-top:1px solid rgba(125,97,22,.22);color:#6b6b6b;font:14.5px/1.6 Inter,system-ui,sans-serif}
+.sfoot-in{max-width:1140px;margin:0 auto;padding:44px 16px 34px;display:grid;grid-template-columns:1.5fr 1fr 1fr 1.2fr;gap:28px 40px}
+.sfoot-logo{display:flex;align-items:center;gap:8px;text-decoration:none;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:18px;color:#7d6116}
+.sfoot-brand p{margin:12px 0 16px;max-width:320px}
+.sfoot-btn{display:inline-flex;padding:9px 16px;border-radius:10px;background:linear-gradient(135deg,#c9a02c,#a57d18 55%,#7d6116);color:#fff!important;font-weight:700;font-size:13.5px;text-decoration:none}
+.sfoot nav,.sfoot-contact{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.sfoot b{margin-bottom:4px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#1f1708}
+.sfoot nav a,.sfoot-contact>a{color:#3a3326;text-decoration:none;transition:color .2s}
+.sfoot nav a:hover,.sfoot-contact>a:hover{color:#a57d18}
+.sfoot-social{display:flex;gap:8px;margin-top:4px}
+.sfoot-social a{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid rgba(125,97,22,.22)}
+.sfoot-social svg{width:17px;height:17px;fill:#8a6914}
+.sfoot-bar{border-top:1px solid rgba(125,97,22,.22);padding:16px 0 calc(16px + env(safe-area-inset-bottom,0px));font-size:13.5px}
+.sfoot-bar>div{max-width:1140px;margin:0 auto;padding:0 96px 0 16px;display:flex;flex-wrap:wrap;gap:6px 14px}
+.sfoot-bar a{color:#8a6914;font-weight:600;text-decoration:none}
+@media (max-width:860px){.sfoot-in{grid-template-columns:1fr 1fr}.sfoot-brand{grid-column:1/-1}}
+@media (max-width:560px){
+  .sfoot-in{padding-block:34px 26px;gap:26px 18px;text-align:center}
+  .sfoot-brand,.sfoot-contact{grid-column:1/-1;display:flex;flex-direction:column;align-items:center}
+  .sfoot-brand p{margin-inline:auto}
+  .sfoot nav{align-items:center}
+  .sfoot-bar>div{justify-content:center;padding:0 16px 64px}
+}
+CSS;
+
+const SITE_CSS = <<<'CSS'
+*{box-sizing:border-box}
+:root{--ink:#1f1708;--txt:#3a3326;--muted:#6b6b6b;--line:rgba(125,97,22,.22);--soft:#f7f2e8;--gold:#a57d18;--grad:linear-gradient(135deg,#c9a02c 0%,#a57d18 55%,#7d6116 100%)}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{margin:0;font:16px/1.65 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--txt);background:#fffdf8}
+a{color:var(--gold)}
+img{max-width:100%}
+.wrap{max-width:1140px;margin:0 auto;padding-inline:16px}
+.top{position:sticky;top:0;z-index:20;background:rgba(245,236,217,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:18px;color:var(--ink)}
+.brand img{width:36px;height:auto}
+.top nav{display:flex;align-items:center;gap:14px}
+.top nav a{text-decoration:none;font-weight:600;font-size:14.5px;color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 18px;border-radius:12px;background:var(--grad);color:#fff!important;text-decoration:none;border:0;cursor:pointer;font:inherit;font-weight:700;white-space:nowrap;box-shadow:0 6px 16px rgba(125,97,22,.25)}
+.btn.light{background:#fff;color:var(--gold)!important;border:1px solid var(--line);box-shadow:none}
+.crumbs{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 0;padding:0;list-style:none;font-size:13.5px;color:var(--muted)}
+.crumbs li+li::before{content:'›';margin-right:6px}
+.crumbs a{color:var(--muted);text-decoration:none}
+.crumbs.narrow{max-width:760px;margin-inline:auto}
+.hero{padding:26px 0 8px}
+h1{font-family:Cinzel,Georgia,serif;color:var(--ink);font-size:clamp(28px,5vw,42px);line-height:1.2;margin:8px 0 10px}
+h2.sec{font-family:Cinzel,Georgia,serif;color:var(--ink);font-size:24px;margin:30px 0 4px}
+.hero p{margin:0;color:var(--muted);max-width:720px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:18px 0 6px;scrollbar-width:none}
+.chips a{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;text-decoration:none;color:var(--txt);font-size:13.5px;font-weight:600}
+.chips a.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chips.wrapped{flex-wrap:wrap;overflow:visible}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px;padding:16px 0 40px}
+.empty{padding:60px 0;text-align:center;color:var(--muted)}
+.cta{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:10px 0 30px;padding:22px;border-radius:20px;background:linear-gradient(135deg,#2a2318,#1c1710);color:#efe4c8}
+.cta b{display:block;font-family:Cinzel,serif;font-size:21px;color:#f1d68a}
+.cta p{margin:4px 0 0;color:#cfc3a6;font-size:14.5px}
+.wa{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 8px 24px rgba(37,211,102,.4);z-index:30}
+.wa svg{width:30px;height:30px;fill:#fff}
+@media (max-width:420px){.brand span{display:none}.top nav .btn{padding:9px 14px;font-size:14px}}
+@media (max-width:600px){.top nav .hide-s{display:none}.grid{grid-template-columns:1fr}.cta{padding:18px}}
+CSS;

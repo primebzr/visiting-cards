@@ -1,0 +1,1 @@
+import{A as s,j as a,d as e,w as p,M as r}from"./index-pnsfvBgH.js";function n({text:t=r.siteHello()}){return s.whatsapp?a.jsxs("a",{className:"wa-fab",href:p(s.whatsapp,t),target:"_blank",rel:"noopener","aria-label":"Chat with us on WhatsApp",children:[a.jsx(e,{}),a.jsx("span",{className:"wa-tip",children:"Chat with us"})]}):null}export{n as W};

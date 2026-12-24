@@ -1,0 +1,718 @@
+<?php
+require __DIR__.'/config.php';
+require __DIR__.'/mail.php';
+
+const STR_FIELDS = ['businessType','offerType','theme','primary','name','title','qualification','business','tagline','headline','footer','phone','whatsapp','email',
+  'website','address','mapUrl','about','ctaLabel','ctaType','ctaUrl','promoTitle','promoButton','rating','reviewCount',
+  'instagram','facebook','youtube','linkedin','twitter','brandIcon','askType','askNote','askStep','seoTitle','seoDesc','seoKeywords']; // ask*: from "Create My Card" (the owner's words, how far they got); seo*: admin's own title / description for Google
+const URL_FIELDS = ['website','mapUrl','ctaUrl','instagram','facebook','youtube','linkedin','twitter'];
+const ACTIONS    = ['call','whatsapp','email','location','website','booking','save','share'];
+const IMG_FIELDS = ['photo','logo','icon'];
+const STATUSES   = ['pending','approved','rejected'];            // reviews
+// request = sent by the owner from "Create My Card", draft = waiting for the owner to fill in details from their link
+const CARD_STATUSES = ['request','draft','pending','approved','rejected'];
+// details the owner fills in from the link; everything else (design, business type, buttons, rating) is decided by admin
+const OWNER_FIELDS = ['name','title','qualification','business','tagline','headline','footer','phone','whatsapp','email','website','address','mapUrl','about',
+  'services','promoTitle','promoButton','ctaLabel','instagram','facebook','youtube','linkedin','twitter','photo','logo','icon'];
+const UPLOADS    = __DIR__.'/../uploads/';
+
+function out($d, $code = 200){
+  http_response_code($code);
+  header('Content-Type: application/json; charset=utf-8');
+  header('Cache-Control: no-store');
+  echo json_encode($d, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  exit;
+}
+function fail($msg, $code = 400){ out(['error' => $msg], $code); }
+function needAdmin(){ if(empty($_SESSION['admin'])) fail('Please login', 401); }
+// card the owner opens from the private link admin shared (only while it is not live yet)
+function inviteCard($token){
+  if(!preg_match('/^[a-f0-9]{32}$/', (string)$token)) fail('This link is not valid', 404);
+  $q = db()->prepare('SELECT * FROM cards WHERE invite=?'); $q->execute([$token]);
+  return $q->fetch() ?: fail('This link is not valid any more', 404);
+}
+// simple per-session limiter: max $n actions of $key per hour
+function throttle($key, $n){
+  $_SESSION['rl'][$key] = array_filter($_SESSION['rl'][$key] ?? [], fn($t) => $t > time() - 3600);
+  if(count($_SESSION['rl'][$key]) >= $n) fail('Too many attempts, please try again later', 429);
+  $_SESSION['rl'][$key][] = time();
+}
+
+function cleanData($in){
+  $d = [];
+  foreach(STR_FIELDS as $k){
+    $v = trim(mb_substr((string)($in[$k] ?? ''), 0, $k === 'about' ? 2000 : 300));
+    if(in_array($k, URL_FIELDS) && $v !== '' && !preg_match('#^https?://#i', $v)) $v = 'https://'.$v;
+    $d[$k] = $v;
+  }
+  if(!preg_match('/^#[0-9a-f]{6}$/i', $d['primary'])) $d['primary'] = '';
+  if(!in_array($d['theme'], ['legal','blood','dental','tech','gym','salon','food','jewel','green','edu','custom'])) $d['theme'] = 'tech';
+  if(!in_array($d['ctaType'], ['contact','call','email','link'])) $d['ctaType'] = 'contact'; // 'contact' = opens the booking / enquiry form
+  $d['verified'] = !empty($in['verified']);
+  $d['sample'] = !empty($in['sample']); // sample card: only in the Card Designs slider, hidden from Google
+  $d['actions'] = array_values(array_slice(array_filter((array)($in['actions'] ?? []), fn($a) => in_array($a, ACTIONS, true)), 0, 4));
+  $d['services'] = [];
+  // business type: what the card lists - services (clinic, lawyer...) or products (shop...)
+  if($d['offerType'] !== 'products') $d['offerType'] = 'services';
+  $str = fn($v, $n) => trim(mb_substr((string)$v, 0, $n));
+  foreach(array_slice((array)($in['services'] ?? []), 0, 20) as $s){
+    if(!is_array($s) || ($t = $str($s['title'] ?? '', 80)) === '') continue;
+    $d['services'][] = ['icon' => preg_replace('/[^a-z0-9-]/', '', (string)($s['icon'] ?? '')), 'title' => $t,
+      'desc' => $str($s['desc'] ?? '', 300), 'price' => $str($s['price'] ?? '', 40), 'unit' => $str($s['unit'] ?? '', 40),
+      'duration' => $str($s['duration'] ?? '', 40),
+      'mrp' => $str($s['mrp'] ?? '', 40), 'category' => $str($s['category'] ?? '', 40), 'stock' => ($s['stock'] ?? '') === 'out' ? 'out' : '',
+      'helps' => array_values(array_slice(array_filter(array_map(fn($p) => $str($p, 160), (array)($s['helps'] ?? [])), 'strlen'), 0, 6)),
+      'points' => array_values(array_slice(array_filter(array_map(fn($p) => $str($p, 120), (array)($s['points'] ?? [])), 'strlen'), 0, 8)),
+      'action' => in_array($s['action'] ?? '', ['book', 'whatsapp', 'call', 'enquire']) ? $s['action'] : '', // '' = default for the business type
+      'img' => preg_match('/^[a-f0-9]+\.(jpg|png|webp)$/', (string)($s['img'] ?? '')) ? $s['img'] : ''];
+  }
+  return $d;
+}
+
+// one uploaded image (JPG / PNG / WEBP, max 4MB) saved into uploads/; returns its file name
+function uploadOne($f){
+  if($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 4e6) fail('Upload failed or file is larger than 4MB');
+  $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][(new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name'])] ?? fail('Use a JPG, PNG or WEBP image');
+  $name = bin2hex(random_bytes(10)).'.'.$ext;
+  if(!move_uploaded_file($f['tmp_name'], UPLOADS.$name)) fail('Could not save upload', 500);
+  return $name;
+}
+function delFile($f){ if($f && preg_match('/^[a-f0-9]+\.(jpg|png|webp)$/', $f)) @unlink(UPLOADS.$f); }
+
+// validates every uploaded image first, then moves them into uploads/ (keeps old files unless replaced/removed)
+function saveUploads(&$d, $old){
+  $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+  $ok = [];
+  foreach(IMG_FIELDS as $k){
+    $f = $_FILES[$k] ?? null;
+    if(!$f || $f['error'] === UPLOAD_ERR_NO_FILE) continue;
+    if($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 4e6) fail(ucfirst($k).': upload failed or file is larger than 4MB');
+    $ext = $types[(new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name'])] ?? null;
+    if(!$ext) fail(ucfirst($k).' must be a JPG, PNG or WEBP image');
+    $ok[$k] = [$f['tmp_name'], $ext];
+  }
+  foreach(IMG_FIELDS as $k){
+    $d[$k] = $old[$k] ?? '';
+    if(!empty($_POST["remove_$k"])){ delFile($d[$k]); $d[$k] = ''; }
+    if(isset($ok[$k])){
+      $name = bin2hex(random_bytes(10)).'.'.$ok[$k][1];
+      if(!move_uploaded_file($ok[$k][0], UPLOADS.$name)) fail('Could not save upload', 500);
+      delFile($d[$k]);
+      $d[$k] = $name;
+    }
+  }
+  // photo per service/product: new file "svcimg_<index>", or keep one the card already had
+  $had = array_filter(array_column($old['services'] ?? [], 'img'));
+  $d['services'] ??= [];
+  foreach($d['services'] as $i => &$s){
+    if($s['img'] && !in_array($s['img'], $had, true)) $s['img'] = '';
+    $f = $_FILES["svcimg_$i"] ?? null;
+    if(!$f || $f['error'] === UPLOAD_ERR_NO_FILE) continue;
+    if($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 4e6) fail('Item photo upload failed or file is larger than 4MB');
+    $ext = $types[(new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name'])] ?? fail('Item photos must be JPG, PNG or WEBP');
+    $name = bin2hex(random_bytes(10)).'.'.$ext;
+    if(!move_uploaded_file($f['tmp_name'], UPLOADS.$name)) fail('Could not save upload', 500);
+    $s['img'] = $name;
+  }
+  unset($s);
+  foreach(array_diff($had, array_column($d['services'] ?? [], 'img')) as $gone) delFile($gone); // photos no longer used
+}
+
+// review photos sent as photos[] (max 4): all validated first, then saved; returns the new file names
+function saveReviewPhotos(){
+  $f = $_FILES['photos'] ?? null;
+  if(!$f || !is_array($f['name'])) return [];
+  $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+  $ok = [];
+  foreach($f['name'] as $i => $_){
+    if($f['error'][$i] === UPLOAD_ERR_NO_FILE) continue;
+    if(count($ok) >= 4) fail('You can add up to 4 photos');
+    if($f['error'][$i] !== UPLOAD_ERR_OK || $f['size'][$i] > 4e6) fail('Photo upload failed or file is larger than 4MB');
+    $ext = $types[(new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name'][$i])] ?? null;
+    if(!$ext) fail('Photos must be JPG, PNG or WEBP images');
+    $ok[] = [$f['tmp_name'][$i], $ext];
+  }
+  $names = [];
+  foreach($ok as [$tmp, $ext]){
+    $n = bin2hex(random_bytes(10)).'.'.$ext;
+    if(!move_uploaded_file($tmp, UPLOADS.$n)) fail('Could not save photo', 500);
+    $names[] = $n;
+  }
+  return $names;
+}
+function reviewOut($r){
+  return ['id' => (int)$r['id'], 'name' => $r['name'], 'business' => $r['business'], 'rating' => (int)$r['rating'], 'title' => $r['title'] ?? '',
+    'text' => $r['text'], 'photo' => $r['photo'], 'photos' => json_decode($r['photos'] ?? '[]', true) ?: [], 'helpful' => (int)$r['helpful'],
+    'created' => $r['created']];
+}
+
+const ENQ_TYPES = ['booking', 'message', 'callback', 'order'];
+const ENQ_STATUSES = ['new', 'confirmed', 'done', 'cancelled']; // received -> confirmed -> completed / delivered, or cancelled
+function enqOut($r){
+  return ['id' => (int)$r['id'], 'type' => $r['type'], 'name' => $r['name'], 'phone' => $r['phone'], 'email' => $r['email'],
+    'details' => json_decode($r['details'] ?? '{}', true) ?: [], 'status' => $r['status'], 'created' => $r['created'], 'slug' => $r['slug'] ?? ''];
+}
+
+// adds a line to the admin's activity log (never breaks the request it belongs to)
+function logAct($type, $text, $cardId = null, $ref = null){
+  try { db()->prepare('INSERT INTO activity(type,text,card_id,ref) VALUES(?,?,?,?)')->execute([$type, mb_substr($text, 0, 500), $cardId, $ref]); } catch(Exception $x) {}
+}
+// private key for signed links in emails (made once)
+function appSecret(){
+  if(!($s = setting('secret'))){ $s = bin2hex(random_bytes(32)); db()->prepare("REPLACE INTO settings VALUES('secret', ?)")->execute([$s]); }
+  return $s;
+}
+// link in the owner's email that sets the status of a customer's request (the customer sees it on the card)
+function enqLink($id, $status){ return origin().basePath().'api/?r=enqAct&id='.$id.'&s='.$status.'&k='.hash_hmac('sha256', "enq$id", appSecret()); }
+
+// what was sent in a card form, as rows for an email
+function enqRows($det, $type){
+  return ['Service / product' => $det['service'] ?? '', 'Date' => !empty($det['date']) ? date('D, j M Y', strtotime($det['date'])) : '', 'Time' => $det['time'] ?? '',
+    'Order' => $det['items'] ?? '', $type === 'order' ? 'Deliver to' : 'Message' => $det['message'] ?? ''];
+}
+const ENQ_MAIL = ['booking' => ['New booking request', '📅'], 'message' => ['New message', '💬'], 'callback' => ['Call back request', '📞'], 'order' => ['New order', '🛒']];
+
+// emails a new form request to the card owner (the email on their card), with buttons to reply and to set the status
+function notifyOwner($c, $id, $type, $name, $phone, $email, $det){
+  $d = json_decode($c['data'], true) ?: [];
+  if(empty($d['email'])) return;
+  [$label, $icon] = ENQ_MAIL[$type] ?? ['New enquiry', '📩'];
+  $wa = preg_replace('/\D/', '', $phone); if(strlen($wa) === 10) $wa = '91'.$wa;
+  $first = trim(explode(' ', preg_replace('/^(dr|adv|mr|mrs|ms)\.?\s+/i', '', $d['name'] ?? ''))[0] ?? '');
+  $btn = fn($t, $s, $col) => '<a href="'.enqLink($id, $s).'" style="display:inline-block;margin:8px 6px 0 0;padding:8px 14px;border-radius:8px;background:'.$col.';color:#fff;text-decoration:none;font-weight:bold;font-size:13px">'.$t.'</a>';
+  $html = mailLayout(['color' => ($d['primary'] ?? '') ?: '#a57d18', 'sub' => ($d['business'] ?? '') ?: ($d['name'] ?? ''), 'title' => "$icon $label",
+    'hello' => 'Hello'.($first ? " $first" : '').',', 'intro' => "$name sent you a ".strtolower($label)." from your digital visiting card. Here are the details:",
+    'rows' => ['Name' => $name, 'Mobile' => $phone, 'Email' => $email] + enqRows($det, $type),
+    'buttons' => [['Call '.explode(' ', $name)[0], 'tel:'.$phone, ''], ['Reply on WhatsApp', "https://wa.me/$wa", '#25d366']],
+    'note' => '<b>Update the status</b> - your customer sees it on your card:<br>'.$btn('Confirmed', 'confirmed', '#16a34a').$btn('Done', 'done', '#475569').$btn('Cancelled', 'cancelled', '#b91c1c'),
+    'foot' => 'Sent from your '.SITE_NAME.' digital visiting card']);
+  sendMail($d['email'], "$icon $label from $name", $html);
+}
+
+// emails the customer a copy of what they sent (when they gave an email address)
+function notifyCustomer($c, $type, $name, $email, $det){
+  if(!filter_var($email, FILTER_VALIDATE_EMAIL)) return;
+  $d = json_decode($c['data'], true) ?: [];
+  $biz = ($d['business'] ?? '') ?: ($d['name'] ?? '');
+  $what = ['booking' => 'booking request', 'message' => 'message', 'callback' => 'call back request', 'order' => 'order'][$type] ?? 'request';
+  $html = mailLayout(['color' => ($d['primary'] ?? '') ?: '#a57d18', 'sub' => $biz, 'title' => 'Thank you, '.explode(' ', $name)[0].'! ✅',
+    'intro' => "$biz has received your $what and will contact you soon.", 'rows' => enqRows($det, $type),
+    'buttons' => [['See the status on the card', cardUrl($c['slug']), '']],
+    'foot' => "Sent from the digital visiting card of $biz"]);
+  sendMail($email, "Your $what to $biz ✅", $html);
+}
+
+// a link name no other card uses or used before: "aggarwal-sweets", then "aggarwal-sweets-jaipur" (city), then "-2", "-3"...
+function uniqueSlug($base, $exceptId = 0, $city = ''){
+  $base = substr(slugify($base) ?: 'card', 0, 60);
+  $taken = function($s) use ($exceptId){
+    $q = db()->prepare('SELECT 1 FROM cards WHERE slug=? AND id<>? UNION SELECT 1 FROM slug_history WHERE slug=? AND (card_id<>? OR card_id=0)');
+    $q->execute([$s, $exceptId, $s, $exceptId]);
+    return (bool)$q->fetch();
+  };
+  if(!$taken($base)) return $base;
+  if(($c = slugify($city)) && !str_ends_with($base, "-$c") && !$taken("$base-$c")) return "$base-$c";
+  for($i = 2; ; $i++) if(!$taken("$base-$i")) return "$base-$i";
+}
+// remembers a card's previous link so printed cards with it still open this card
+function keepOldSlug($old, $new, $cardId){
+  if($old && $old !== $new) db()->prepare('REPLACE INTO slug_history(slug, card_id) VALUES(?, ?)')->execute([$old, $cardId]);
+}
+
+function cardOut($row){
+  return array_merge(json_decode($row['data'], true) ?: [], ['id' => (int)$row['id'], 'slug' => $row['slug'], 'status' => $row['status'],
+    'views' => (int)$row['views'], 'url' => cardUrl($row['slug']), 'created' => $row['created']]);
+}
+function postedData(){ return cleanData(json_decode($_POST['data'] ?? '', true) ?: []); }
+
+if($_SERVER['REQUEST_METHOD'] === 'POST' && !hash_equals(csrf(), $_SERVER['HTTP_X_CSRF'] ?? '')) fail('Session expired, please reload the page', 419);
+$in = json_decode(file_get_contents('php://input'), true) ?: [];
+
+try {
+switch($_GET['r'] ?? ''){
+
+// ---------- public ----------
+case 'config':
+  out(['siteName' => SITE_NAME, 'csrf' => csrf(), 'admin' => !empty($_SESSION['admin']), 'baseDomain' => BASE_DOMAIN]);
+
+// ---------- admin login ----------
+case 'login':
+  throttle('login', 10);
+  $h = setting('admin_hash');
+  $okPass = $h ? password_verify((string)($in['password'] ?? ''), $h) : (ADMIN_PASS !== '' && hash_equals(ADMIN_PASS, (string)($in['password'] ?? '')));
+  if(strtolower(trim((string)($in['login'] ?? ''))) !== strtolower(ADMIN_USER) || !$okPass) fail('Wrong email or password', 401);
+  session_regenerate_id(true);
+  $_SESSION['admin'] = 1;
+  logAct('login', 'Admin logged in from '.($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+  out(['ok' => 1]);
+
+// ---------- owner fills in their card from the private link ----------
+case 'request': // "Create My Card": the owner's details become a card request - admin picks the business type, checks it and approves
+  // saved at every step (even with only the name), so admin sees half-filled forms too. The first save creates the card
+  // and returns a private token `t`; later saves update that card while it is still a request. `final` = the last step.
+  $d = postedData();
+  $final = !empty($_POST['final']);
+  if($d['name'] === '') fail('Please fill your name');
+  if($final){
+    foreach(['business' => 'your business name', 'askType' => 'the type of business', 'phone' => 'your mobile number', 'address' => 'your city / address'] as $k => $l)
+      if($d[$k] === '') fail("Please fill $l");
+    if(strlen(preg_replace('/\D/', '', $d['phone'])) < 10) fail('Please enter a valid mobile number');
+  }
+  $t = (string)($_POST['t'] ?? '');
+  $row = null;
+  if($t !== ''){
+    $q = db()->prepare('SELECT * FROM cards WHERE invite=?'); $q->execute([$t]);
+    $row = $q->fetch() ?: null;
+    if($row && $row['status'] !== 'request') fail('We already have your details - our team will contact you soon.', 409);
+  }
+  $row ? throttle('requestSave', 300) : throttle('request', 5);
+  $old = $row ? (json_decode($row['data'], true) ?: []) : [];
+  foreach(array_keys($_FILES) as $k) if(!in_array($k, ['photo', 'logo', 'icon'])) unset($_FILES[$k]); // item photos and the printed card are added by admin
+  foreach($d['services'] as &$sv){ $sv['img'] = ''; $sv['action'] = ''; } unset($sv);
+  $d['askStep'] = $final ? 'done' : (string)max(1, min(4, (int)($_POST['step'] ?? 1))); // how far the owner got
+  saveUploads($d, $old);
+  $slug = uniqueSlug($d['business'] ?: $d['name'], $row['id'] ?? 0, cityOf($d['address']));
+  $json = json_encode($d, JSON_UNESCAPED_UNICODE);
+  if($row) db()->prepare('UPDATE cards SET slug=?, data=? WHERE id=?')->execute([$slug, $json, $row['id']]);
+  else { $t = bin2hex(random_bytes(16)); db()->prepare("INSERT INTO cards(slug,status,data,invite) VALUES(?,'request',?,?)")->execute([$slug, $json, $t]);
+    logAct('request', 'Started the "Create My Card" form', (int)db()->lastInsertId()); }
+  if($final) logAct('request', 'Sent the "Create My Card" form', $row['id'] ?? (int)db()->query("SELECT id FROM cards WHERE invite=".db()->quote($t))->fetchColumn());
+  if(!$final) out(['ok' => 1, 't' => $t]);
+  $wa = preg_replace('/\D/', '', $d['phone']); if(strlen($wa) === 10) $wa = '91'.$wa;
+  sendMail(ADMIN_USER, '🆕 New card request - '.$d['business'], mailLayout(['sub' => SITE_NAME.' Admin', 'title' => '🆕 New card request',
+    'intro' => $d['name'].' from '.$d['business'].' filled in "Create My Card". Pick the design, add photos and make the card live.',
+    'rows' => ['Name' => $d['name'], 'Business' => $d['business'], 'Type' => $d['askType'], 'Mobile' => $d['phone'], 'Address' => $d['address'], 'Note' => $d['askNote']],
+    'buttons' => [['Open in admin', origin().basePath().'admin/cards?f=request', ''], ['WhatsApp '.explode(' ', $d['name'])[0], "https://wa.me/$wa", '#25d366']]]));
+  out(['ok' => 1]);
+
+case 'inviteGet':
+  $c = inviteCard($_GET['t'] ?? '');
+  out(['card' => cardOut($c), 'live' => $c['status'] === 'approved']);
+
+case 'inviteSave':
+  $row = inviteCard($_POST['t'] ?? '');
+  if($row['status'] === 'approved') fail('This card is already live. Please contact us to change it.', 409);
+  $old = json_decode($row['data'], true) ?: [];
+  $in2 = postedData();
+  if($in2['name'] === '' || $in2['phone'] === '') fail('Please fill your name and mobile number');
+  throttle('inviteSave', 20);
+  $d = $old;
+  foreach(OWNER_FIELDS as $k) if(array_key_exists($k, $in2)) $d[$k] = $in2[$k];
+  // buttons and item photos are admin's: keep them (matched by item name), ignore item photos sent from the link
+  $byTitle = array_column($old['services'] ?? [], null, 'title');
+  foreach($d['services'] as $i => $sv){
+    $d['services'][$i]['action'] = $byTitle[$sv['title']]['action'] ?? '';
+    $d['services'][$i]['img'] = $byTitle[$sv['title']]['img'] ?? '';
+  }
+  foreach(array_keys($_FILES) as $k) if(str_starts_with($k, 'svcimg_')) unset($_FILES[$k]);
+  saveUploads($d, $old);
+  $slug = preg_match('/^card(-\d+)?$/', $row['slug']) ? uniqueSlug($d['business'] ?: $d['name'], $row['id'], cityOf($d['address'])) : $row['slug'];
+  db()->prepare("UPDATE cards SET slug=?, status='pending', data=? WHERE id=?")->execute([$slug, json_encode($d, JSON_UNESCAPED_UNICODE), $row['id']]);
+  logAct('owner', 'Owner sent their details from the owner link', $row['id']);
+  out(['ok' => 1]);
+
+// ---------- reviews: of the website (landing page) and of each customer card ----------
+case 'testimonials': // one page of approved reviews (sorted/filtered in SQL) + rating summary; ?card=slug for a card's reviews
+  $per = 5; $pg = max(1, (int)($_GET['p'] ?? 1));
+  $order = ['recent' => 'id DESC', 'helpful' => 'helpful DESC, id DESC', 'high' => 'rating DESC, id DESC', 'low' => 'rating ASC, id DESC'][$_GET['sort'] ?? ''] ?? 'id DESC';
+  $base = "status='approved' AND ".(!empty($_GET['card']) ? 'card_id='.(int)((approvedCard((string)$_GET['card']) ?: fail('Card not found', 404))['id']) : 'card_id IS NULL');
+  $where = $base.(!empty($_GET['photos']) ? ' AND photo_count > 0' : '');
+  $rows = db()->query("SELECT * FROM testimonials WHERE $where ORDER BY $order LIMIT ".($per + 1)." OFFSET ".(($pg - 1) * $per))->fetchAll();
+  $res = ['items' => array_map('reviewOut', array_slice($rows, 0, $per)), 'more' => count($rows) > $per];
+  if($pg === 1){ // summary only with the first page
+    $s = db()->query("SELECT COUNT(*) n, AVG(rating) a, COALESCE(SUM(photo_count),0) ph FROM testimonials WHERE $base")->fetch();
+    $dist = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
+    foreach(db()->query("SELECT rating, COUNT(*) n FROM testimonials WHERE $base GROUP BY rating") as $r) $dist[(int)$r['rating']] = (int)$r['n'];
+    $gallery = [];
+    foreach(db()->query("SELECT photos FROM testimonials WHERE $base AND photo_count > 0 ORDER BY id DESC LIMIT 12") as $r)
+      $gallery = array_merge($gallery, json_decode($r['photos'], true) ?: []);
+    $res += ['count' => (int)$s['n'], 'avg' => round((float)$s['a'], 1), 'dist' => $dist, 'photoCount' => (int)$s['ph'],
+             'gallery' => array_slice($gallery, 0, 12), 'voted' => array_keys($_SESSION['helpful'] ?? [])];
+  }
+  out($res);
+
+case 'testimonial':
+  $name = trim(mb_substr((string)($_POST['name'] ?? ''), 0, 80));
+  $text = trim(mb_substr((string)($_POST['text'] ?? ''), 0, 1000));
+  $rating = (int)($_POST['rating'] ?? 0);
+  if($rating < 1 || $rating > 5) fail('Please choose a star rating');
+  if($name === '' || $text === '') fail('Please enter your name and review');
+  $cardId = !empty($_POST['slug']) ? (approvedCard((string)$_POST['slug']) ?: fail('Card not found', 404))['id'] : null;
+  throttle('testimonial', 3);
+  $photos = saveReviewPhotos();
+  // reviews go live straight away; admin can still hide or delete them under Admin -> Testimonials
+  db()->prepare("INSERT INTO testimonials(card_id,name,business,rating,title,text,photos,photo_count,status) VALUES(?,?,?,?,?,?,?,?,'approved')")
+    ->execute([$cardId, $name, trim(mb_substr((string)($_POST['business'] ?? ''), 0, 120)), $rating, trim(mb_substr((string)($_POST['title'] ?? ''), 0, 120)),
+               $text, json_encode($photos), count($photos)]);
+  logAct('review', "$rating star review by $name", $cardId, (int)db()->lastInsertId());
+  out(['ok' => 1]);
+
+case 'helpful': // one "helpful" vote per review per visitor session
+  $id = (int)($in['id'] ?? 0);
+  if(empty($_SESSION['helpful'][$id])){
+    db()->prepare("UPDATE testimonials SET helpful=helpful+1 WHERE id=? AND status='approved'")->execute([$id]);
+    $_SESSION['helpful'][$id] = 1;
+  }
+  $q = db()->prepare('SELECT helpful FROM testimonials WHERE id=?'); $q->execute([$id]);
+  out(['ok' => 1, 'helpful' => (int)$q->fetchColumn()]);
+
+case 'tList': // admin: 20 per page, filter by status
+  needAdmin();
+  $per = 20; $pg = max(1, (int)($_GET['p'] ?? 1)); $f = in_array($_GET['f'] ?? '', STATUSES) ? $_GET['f'] : '';
+  $q = db()->prepare('SELECT t.*, c.slug card FROM testimonials t LEFT JOIN cards c ON c.id=t.card_id'.($f ? ' WHERE t.status=?' : '').' ORDER BY t.id DESC LIMIT '.$per.' OFFSET '.(($pg - 1) * $per));
+  $q->execute($f ? [$f] : []);
+  $counts = db()->query('SELECT status, COUNT(*) FROM testimonials GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+  out(['items' => array_map(fn($r) => reviewOut($r) + ['status' => $r['status'], 'card' => $r['card']], $q->fetchAll()), 'counts' => $counts,
+       'pages' => max(1, (int)ceil(($f ? ($counts[$f] ?? 0) : array_sum($counts)) / $per))]);
+
+case 'tSet':
+  needAdmin();
+  $id = (int)($in['id'] ?? 0); $act = $in['action'] ?? '';
+  if($act === 'delete'){
+    $q = db()->prepare('SELECT photo,photos FROM testimonials WHERE id=?'); $q->execute([$id]);
+    if($r = $q->fetch()) foreach(array_merge([$r['photo']], json_decode($r['photos'] ?? '[]', true) ?: []) as $f) delFile($f);
+    db()->prepare('DELETE FROM testimonials WHERE id=?')->execute([$id]);
+  } elseif(in_array($act, STATUSES)) db()->prepare('UPDATE testimonials SET status=? WHERE id=?')->execute([$act, $id]);
+  out(['ok' => 1]);
+
+case 'card':
+  $slug = (string)($_GET['slug'] ?? '');
+  $c = approvedCard($slug);
+  if(!$c && !empty($_SESSION['admin'])){ $q = db()->prepare('SELECT * FROM cards WHERE slug=?'); $q->execute([$slug]); $c = $q->fetch() ?: null; }
+  if(!$c) fail('Card not found or not approved yet', 404);
+  if(empty($_SESSION['admin']) && empty($_SESSION['seen'][$c['id']])){
+    db()->prepare('UPDATE cards SET views=views+1 WHERE id=?')->execute([$c['id']]);
+    $_SESSION['seen'][$c['id']] = 1;
+  }
+  $q = db()->prepare("SELECT COUNT(*) n, AVG(rating) a FROM testimonials WHERE card_id=? AND status='approved'"); $q->execute([$c['id']]);
+  $r = $q->fetch();
+  out(['card' => cardOut($c), 'stats' => ['count' => (int)$r['n'], 'avg' => round((float)$r['a'], 1)]]);
+
+case 'showcase': // approved customer cards for the landing page slider, 8 per page (newest first)
+  $per = 8; $pg = max(1, (int)($_GET['p'] ?? 1));
+  $rows = db()->query("SELECT * FROM cards WHERE status='approved' ORDER BY (data LIKE '%\"sample\":true%'), id DESC LIMIT ".($per + 1)." OFFSET ".(($pg - 1) * $per))->fetchAll();
+  out(['cards' => array_map(fn($r) => array_diff_key(cardOut($r), ['views' => 1, 'status' => 1, 'id' => 1]), array_slice($rows, 0, $per)),
+       'more' => count($rows) > $per, 'total' => (int)db()->query('SELECT COUNT(*) FROM cards WHERE '.REAL_CARDS)->fetchColumn()]); // total = real customers only
+
+case 'enquiry': // public form on a card: booking / message / call back
+  $c = approvedCard((string)($_POST['slug'] ?? '')) ?: fail('Card not found', 404);
+  $type = in_array($_POST['type'] ?? '', ENQ_TYPES) ? $_POST['type'] : 'booking';
+  $name = trim(mb_substr((string)($_POST['name'] ?? ''), 0, 80)); $phone = trim(mb_substr((string)($_POST['phone'] ?? ''), 0, 30));
+  $email = trim(mb_substr((string)($_POST['email'] ?? ''), 0, 190));
+  if($name === '') fail('Please enter your name');
+  if(strlen(preg_replace('/\D/', '', $phone)) < 10) fail('Please enter a valid mobile number');
+  if($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Please enter a valid email');
+  $det = [];
+  foreach(['service', 'date', 'time', 'message', 'items'] as $k) if(($v = trim(mb_substr((string)($_POST[$k] ?? ''), 0, in_array($k, ['message', 'items']) ? 2000 : 120))) !== '') $det[$k] = $v;
+  if($type === 'booking' && empty($det['date'])) fail('Please choose a date');
+  if($type === 'message' && empty($det['message'])) fail('Please write your message');
+  if($type === 'order' && empty($det['items'])) fail('Your cart is empty - add products first');
+  if($type === 'order' && empty($det['message'])) fail('Please add your delivery address');
+  throttle('enquiry', 6);
+  $token = bin2hex(random_bytes(16));
+  db()->prepare('INSERT INTO enquiries(card_id,type,name,phone,email,details,token) VALUES(?,?,?,?,?,?,?)')
+    ->execute([$c['id'], $type, $name, $phone, $email, json_encode($det, JSON_UNESCAPED_UNICODE), $token]);
+  $id = (int)db()->lastInsertId();
+  notifyOwner($c, $id, $type, $name, $phone, $email, $det);
+  logAct('enquiry', $type, $c['id'], $id);
+  notifyCustomer($c, $type, $name, $email, $det);
+  out(['ok' => 1, 'id' => $id, 'token' => $token]);
+
+case 'enqAct': // from the owner's email: Confirmed / Done / Cancelled
+  $id = (int)($_GET['id'] ?? 0); $st = (string)($_GET['s'] ?? '');
+  $ok = in_array($st, ['confirmed', 'done', 'cancelled']) && hash_equals(hash_hmac('sha256', "enq$id", appSecret()), (string)($_GET['k'] ?? ''));
+  if($ok){
+    $q = db()->prepare('SELECT card_id, name FROM enquiries WHERE id=?'); $q->execute([$id]); $row = $q->fetch();
+    if(!$row) $ok = false;
+    else { db()->prepare('UPDATE enquiries SET status=? WHERE id=?')->execute([$st, $id]); logAct('enquiry', "Owner marked the request from {$row['name']} as $st", $row['card_id'], $id); }
+  }
+  header('Content-Type: text/html; charset=utf-8');
+  echo '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.SITE_NAME.'</title><body style="font-family:Arial,sans-serif;display:grid;place-items:center;min-height:90vh;background:#f6f2ea;margin:0">'
+    .'<div style="background:#fff;padding:28px 24px;border-radius:16px;text-align:center;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,.08)">'
+    .($ok ? '<div style="font-size:44px">&#9989;</div><h2>Marked as '.ucfirst($st).'</h2><p style="color:#555">Your customer can see this on your card.</p>'
+          : '<h2>Link not valid</h2><p style="color:#555">This link is old or broken.</p>').'</div>';
+  exit;
+
+case 'track': // a customer's own requests on one card: ?slug=..&keys=id.token,id.token (keys saved on their phone)
+  $c = approvedCard((string)($_GET['slug'] ?? '')) ?: fail('Card not found', 404);
+  $keys = [];
+  foreach(array_slice(explode(',', (string)($_GET['keys'] ?? '')), 0, 50) as $k)
+    if(preg_match('/^(\d+)\.([a-f0-9]{32})$/', $k, $m)) $keys[(int)$m[1]] = $m[2];
+  if(!$keys) out(['items' => []]);
+  $q = db()->prepare('SELECT * FROM enquiries WHERE card_id=? AND id IN ('.implode(',', array_keys($keys)).') ORDER BY id DESC');
+  $q->execute([$c['id']]);
+  $items = array_filter($q->fetchAll(), fn($r) => $r['token'] !== '' && hash_equals($r['token'], $keys[(int)$r['id']]));
+  out(['items' => array_values(array_map('enqOut', $items))]);
+
+case 'dash': // admin home: counts for the badges + what needs attention
+  needAdmin();
+  $one = fn($sql) => (int)db()->query($sql)->fetchColumn();
+  $cards = db()->query('SELECT status, COUNT(*) FROM cards GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+  $enq = db()->query('SELECT status, COUNT(*) FROM enquiries GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+  $brief = fn($r) => array_intersect_key(cardOut($r), array_flip(['id', 'slug', 'status', 'name', 'business', 'phone', 'photo', 'primary', 'askType', 'askStep', 'views', 'created', 'url']));
+  out([
+    'cards' => array_map('intval', $cards),
+    'unfinished' => $one("SELECT COUNT(*) FROM cards WHERE status='request' AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.askStep')), '') <> 'done'"),
+    'enquiries' => array_map('intval', $enq),
+    'views' => $one('SELECT COALESCE(SUM(views), 0) FROM cards'),
+    'reviews' => $one("SELECT COUNT(*) FROM testimonials WHERE status='approved'"),
+    'reviewsWeek' => $one('SELECT COUNT(*) FROM testimonials WHERE created > NOW() - INTERVAL 7 DAY'),
+    'enqWeek' => $one('SELECT COUNT(*) FROM enquiries WHERE created > NOW() - INTERVAL 7 DAY'),
+    'cardsMonth' => $one("SELECT COUNT(*) FROM cards WHERE status='approved' AND created > NOW() - INTERVAL 30 DAY"),
+    'requests' => array_map($brief, db()->query("SELECT * FROM cards WHERE status IN ('request','pending') ORDER BY id DESC LIMIT 6")->fetchAll()),
+    'latestEnq' => array_map('enqOut', db()->query('SELECT e.*, c.slug FROM enquiries e LEFT JOIN cards c ON c.id=e.card_id ORDER BY e.id DESC LIMIT 6')->fetchAll()),
+    'today' => $one('SELECT COUNT(*) FROM activity WHERE created > CURDATE()'),
+    'activity' => array_map(fn($r) => ['type' => $r['type'], 'text' => $r['text'], 'created' => $r['created'], 'card' => (($c = json_decode($r['data'] ?? '{}', true) ?: [])['business'] ?? '') ?: ($c['name'] ?? '')],
+      db()->query('SELECT a.*, c.data FROM activity a LEFT JOIN cards c ON c.id=a.card_id ORDER BY a.id DESC LIMIT 7')->fetchAll()),
+    'top' => array_map($brief, db()->query("SELECT * FROM cards WHERE status='approved' ORDER BY views DESC LIMIT 5")->fetchAll()),
+  ]);
+
+case 'activity': // admin: the activity log, 30 per page, newest first; ?f=type
+  needAdmin();
+  $types = ['enquiry', 'review', 'request', 'owner', 'card', 'blog', 'login'];
+  $f = in_array($_GET['f'] ?? '', $types) ? $_GET['f'] : '';
+  $per = 30; $pg = max(1, (int)($_GET['p'] ?? 1));
+  $q = db()->prepare("SELECT a.*, c.slug, c.data cdata, e.type etype, e.name ename, e.phone ephone, e.email eemail, e.details edet, e.status estatus
+    FROM activity a LEFT JOIN cards c ON c.id=a.card_id LEFT JOIN enquiries e ON a.type='enquiry' AND e.id=a.ref"
+    .($f ? ' WHERE a.type=?' : '')." ORDER BY a.id DESC LIMIT $per OFFSET ".(($pg - 1) * $per));
+  $q->execute($f ? [$f] : []);
+  $counts = array_map('intval', db()->query('SELECT type, COUNT(*) FROM activity GROUP BY type')->fetchAll(PDO::FETCH_KEY_PAIR));
+  $items = array_map(function($r){ $c = json_decode($r['cdata'] ?? '{}', true) ?: [];
+    return ['id' => (int)$r['id'], 'type' => $r['type'], 'text' => $r['text'], 'created' => $r['created'], 'cardId' => $r['card_id'] ? (int)$r['card_id'] : null,
+      'slug' => $r['slug'] ?? '', 'card' => ($c['business'] ?? '') ?: ($c['name'] ?? ''),
+      'enq' => $r['etype'] ? ['type' => $r['etype'], 'name' => $r['ename'], 'phone' => $r['ephone'], 'email' => $r['eemail'],
+        'details' => json_decode($r['edet'] ?? '{}', true) ?: [], 'status' => $r['estatus']] : null]; }, $q->fetchAll());
+  out(['items' => $items, 'counts' => $counts, 'pages' => max(1, (int)ceil(($f ? ($counts[$f] ?? 0) : array_sum($counts)) / $per))]);
+
+case 'enqList': // admin: 20 per page
+  needAdmin();
+  $per = 20; $pg = max(1, (int)($_GET['p'] ?? 1)); $f = in_array($_GET['f'] ?? '', ENQ_STATUSES) ? $_GET['f'] : '';
+  $q = db()->prepare('SELECT e.*, c.slug FROM enquiries e LEFT JOIN cards c ON c.id=e.card_id'.($f ? ' WHERE e.status=?' : '').' ORDER BY e.id DESC LIMIT '.$per.' OFFSET '.(($pg - 1) * $per));
+  $q->execute($f ? [$f] : []);
+  $counts = db()->query('SELECT status, COUNT(*) FROM enquiries GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+  out(['items' => array_map('enqOut', $q->fetchAll()), 'counts' => $counts,
+       'pages' => max(1, (int)ceil(($f ? ($counts[$f] ?? 0) : array_sum($counts)) / $per))]);
+
+case 'enqSet':
+  needAdmin();
+  $id = (int)($in['id'] ?? 0);
+  if(($in['status'] ?? '') === 'delete') db()->prepare('DELETE FROM enquiries WHERE id=?')->execute([$id]);
+  elseif(in_array($in['status'] ?? '', ENQ_STATUSES)) db()->prepare('UPDATE enquiries SET status=? WHERE id=?')->execute([$in['status'], $id]);
+  out(['ok' => 1]);
+
+case 'vcf':
+  $c = approvedCard((string)($_GET['slug'] ?? '')) ?: fail('Card not found', 404);
+  $d = json_decode($c['data'], true);
+  $esc = fn($s) => str_replace(["\\", "\n", ',', ';'], ['\\\\', '\\n', '\\,', '\\;'], (string)$s);
+  $v = ["BEGIN:VCARD", "VERSION:3.0", "FN:".$esc($d['name']), "ORG:".$esc($d['business']), "TITLE:".$esc($d['title']),
+        "TEL;TYPE=CELL:".preg_replace('/[^0-9+]/', '', $d['phone'])];
+  if($d['email'])   $v[] = "EMAIL:".$esc($d['email']);
+  if($d['address']) $v[] = "ADR;TYPE=WORK:;;".$esc($d['address']).";;;;";
+  $v[] = "URL:".cardUrl($c['slug']);
+  $v[] = "END:VCARD";
+  header('Content-Type: text/vcard; charset=utf-8');
+  header('Content-Disposition: attachment; filename="'.$c['slug'].'.vcf"');
+  echo implode("\r\n", $v); exit;
+
+case 'manifest': // a card (?slug=), the admin panel (?app=admin) or the website
+  $base = basePath(); $c = approvedCard((string)($_GET['slug'] ?? ''));
+  $d = $c ? json_decode($c['data'], true) : [];
+  $apps = ['admin' => [SITE_NAME.' Admin', 'Manage all cards, reviews and requests', 'TipTop Admin']]; // name, description, home-screen name
+  $app = !$c && isset($apps[$_GET['app'] ?? '']) ? $_GET['app'] : '';
+  $name = $c ? ($d['business'] ?: $d['name']) : ($app ? $apps[$app][0] : SITE_NAME);
+  if($app) $d['tagline'] = $apps[$app][1];
+  $start = $c ? (subdomainSlug() ? '/' : $base.'c/'.$c['slug']) : $base.$app;
+  $icons = !empty($d['icon'])
+    ? [['src' => $base.'uploads/'.$d['icon'], 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any']]
+    : [['src' => $base.'dist/brand/app-icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+       ['src' => $base.'dist/brand/app-icon.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any']];
+  $man = ['id' => $start, 'name' => $name, 'short_name' => $app ? $apps[$app][2] : mb_substr($name, 0, 14), 'description' => $d['tagline'] ?? 'Digital visiting cards',
+    'start_url' => $start, 'scope' => $c ? $start : $base, 'display' => 'standalone', 'orientation' => $app ? 'any' : 'portrait',
+    'background_color' => $app ? '#f6f2ea' : '#ffffff', 'theme_color' => ($d['primary'] ?? '') ?: ($app ? '#f6f2ea' : '#0b3a8f'), 'icons' => $icons];
+  // long-press menu on the installed admin app's icon
+  if($app === 'admin') $man['shortcuts'] = array_map(fn($s) => ['name' => $s[0], 'url' => $base.'admin/'.$s[1], 'icons' => $icons], [['New card', 'new'], ['New requests', 'cards?f=request'], ['Enquiries', 'enquiries']]);
+  header('Content-Type: application/manifest+json');
+  echo json_encode($man, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  exit;
+
+// ---------- admin ----------
+case 'logout':
+  $_SESSION = []; session_regenerate_id(true);
+  out(['ok' => 1, 'csrf' => csrf()]);
+
+case 'list':
+  needAdmin();
+  $w = []; $a = [];
+  if(in_array($_GET['f'] ?? '', CARD_STATUSES)){ $w[] = 'status=?'; $a[] = $_GET['f']; }
+  if(($q = trim($_GET['q'] ?? '')) !== ''){ $w[] = '(slug LIKE ? OR data LIKE ?)'; array_push($a, "%$q%", "%$q%"); }
+  $W = $w ? 'WHERE '.implode(' AND ', $w) : '';
+  $pp = 20; $pg = max(1, (int)($_GET['p'] ?? 1));
+  $t = db()->prepare("SELECT COUNT(*) FROM cards $W"); $t->execute($a); $total = (int)$t->fetchColumn();
+  $L = db()->prepare("SELECT * FROM cards $W ORDER BY id DESC LIMIT $pp OFFSET ".(($pg - 1) * $pp)); $L->execute($a);
+  $items = array_map(function($r){ $c = cardOut($r);
+    return array_intersect_key($c, array_flip(['id','slug','status','views','created','url','name','business','phone','theme','photo','primary','askStep','sample'])); }, $L->fetchAll());
+  $stats = db()->query('SELECT status, COUNT(*) FROM cards GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+  $stats['views'] = (int)db()->query('SELECT SUM(views) FROM cards')->fetchColumn();
+  $stats['reviews'] = (int)db()->query("SELECT COUNT(*) FROM testimonials WHERE status='pending'")->fetchColumn();
+  out(['items' => $items, 'total' => $total, 'pages' => max(1, (int)ceil($total / $pp)), 'stats' => $stats]);
+
+case 'get':
+  needAdmin();
+  $q = db()->prepare('SELECT * FROM cards WHERE id=?'); $q->execute([(int)($_GET['id'] ?? 0)]);
+  $c = $q->fetch() ?: fail('Not found', 404);
+  $r = db()->prepare('SELECT * FROM testimonials WHERE card_id=? ORDER BY id DESC LIMIT 100'); $r->execute([$c['id']]);
+  out(['card' => cardOut($c), 'reviews' => array_map(fn($x) => reviewOut($x) + ['status' => $x['status']], $r->fetchAll())]);
+
+case 'save':
+  needAdmin();
+  $id = (int)($_POST['id'] ?? 0);
+  $old = [];
+  if($id){ $q = db()->prepare('SELECT * FROM cards WHERE id=?'); $q->execute([$id]); $row = $q->fetch() ?: fail('Not found', 404); $old = json_decode($row['data'], true) ?: []; }
+  $d = postedData();
+  $status = in_array($_POST['status'] ?? '', CARD_STATUSES) ? $_POST['status'] : 'draft';
+  // a draft can be saved empty - the owner fills the details in from the link
+  if($status !== 'draft' && ($d['name'] === '' || $d['phone'] === '')) fail('Name and phone are required (or keep it as Draft and send the owner the link)');
+  $slug = slugify($_POST['slug'] ?? '');
+  $slug = $slug ? uniqueSlug($slug, $id) : uniqueSlug($d['business'] ?: $d['name'] ?: 'card', $id, cityOf($d['address']));
+  if($id) keepOldSlug($row['slug'], $slug, $id); // old printed NFC / QR cards keep opening this card
+  saveUploads($d, $old);
+  $json = json_encode($d, JSON_UNESCAPED_UNICODE);
+  if($id){ db()->prepare('UPDATE cards SET slug=?, status=?, data=? WHERE id=?')->execute([$slug, $status, $json, $id]); logAct('card', 'Card saved ('.$status.')', $id); }
+  else { db()->prepare('INSERT INTO cards(slug,status,data) VALUES(?,?,?)')->execute([$slug, $status, $json]); $id = (int)db()->lastInsertId(); logAct('card', 'Card created', $id); }
+  out(['ok' => 1, 'id' => $id, 'slug' => $slug, 'url' => cardUrl($slug)]);
+
+case 'bulk':
+  needAdmin();
+  $ids = array_map('intval', (array)($in['ids'] ?? [])); $act = $in['action'] ?? '';
+  foreach($ids as $id){
+    if($act === 'delete'){
+      $q = db()->prepare('SELECT data FROM cards WHERE id=?'); $q->execute([$id]);
+      $old = json_decode($q->fetchColumn() ?: '{}', true) ?: [];
+      logAct('card', 'Card deleted: '.(($old['business'] ?? '') ?: ($old['name'] ?? '')), null);
+      foreach(IMG_FIELDS as $k) delFile($old[$k] ?? '');
+      foreach($old['services'] ?? [] as $s) delFile($s['img'] ?? '');
+      $sq = db()->prepare('SELECT slug FROM cards WHERE id=?'); $sq->execute([$id]);
+      if($gone = $sq->fetchColumn()) db()->prepare('REPLACE INTO slug_history(slug, card_id) VALUES(?, 0)')->execute([$gone]); // never given to another card
+      db()->prepare('UPDATE slug_history SET card_id=0 WHERE card_id=?')->execute([$id]);
+      db()->prepare('DELETE FROM cards WHERE id=?')->execute([$id]);
+      $r = db()->prepare('SELECT photos FROM testimonials WHERE card_id=?'); $r->execute([$id]);
+      foreach($r->fetchAll(PDO::FETCH_COLUMN) as $p) foreach(json_decode($p ?? '[]', true) ?: [] as $f) delFile($f);
+      db()->prepare('DELETE FROM testimonials WHERE card_id=?')->execute([$id]);
+    } elseif(in_array($act, CARD_STATUSES)){ db()->prepare('UPDATE cards SET status=? WHERE id=?')->execute([$act, $id]); logAct('card', $act === 'approved' ? 'Card made live' : "Status set to $act", $id); }
+  }
+  out(['ok' => 1, 'count' => count($ids)]);
+
+// ---------- blog ----------
+case 'posts': // public: latest published posts (home page section), ?n = how many
+  out(['items' => latestPosts(min(12, max(1, (int)($_GET['n'] ?? 3))))]);
+
+case 'postList': // admin: all posts, 20 per page, ?f=status ?q=search
+  needAdmin();
+  $w = []; $a = [];
+  if(in_array($_GET['f'] ?? '', ['draft', 'published'])){ $w[] = 'status=?'; $a[] = $_GET['f']; }
+  if(($qq = trim($_GET['q'] ?? '')) !== ''){ $w[] = '(title LIKE ? OR category LIKE ?)'; array_push($a, "%$qq%", "%$qq%"); }
+  $W = $w ? 'WHERE '.implode(' AND ', $w) : '';
+  $per = 20; $pg = max(1, (int)($_GET['p'] ?? 1));
+  $t = db()->prepare("SELECT COUNT(*) FROM posts $W"); $t->execute($a);
+  $q = db()->prepare("SELECT id, slug, title, cover, category, status, views, published, updated FROM posts $W ORDER BY COALESCE(published, created) DESC, id DESC LIMIT $per OFFSET ".(($pg - 1) * $per)); $q->execute($a);
+  out(['items' => array_map(fn($p) => $p + ['url' => postUrl($p['slug']), 'scheduled' => $p['status'] === 'published' && strtotime($p['published']) > time()], $q->fetchAll()), 'pages' => max(1, (int)ceil($t->fetchColumn() / $per)),
+       'counts' => db()->query('SELECT status, COUNT(*) FROM posts GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR),
+       'categories' => db()->query("SELECT DISTINCT category FROM posts WHERE category<>'' ORDER BY category")->fetchAll(PDO::FETCH_COLUMN)]);
+
+case 'postGet':
+  needAdmin();
+  $q = db()->prepare('SELECT * FROM posts WHERE id=?'); $q->execute([(int)($_GET['id'] ?? 0)]);
+  $p = $q->fetch() ?: fail('Not found', 404);
+  out(['post' => $p + ['url' => postUrl($p['slug'])]]);
+
+case 'postSave': // multipart: post = JSON fields, cover = image file, removeCover = 1
+  needAdmin();
+  $in2 = json_decode($_POST['post'] ?? '', true) ?: [];
+  $str = fn($k, $n) => trim(mb_substr((string)($in2[$k] ?? ''), 0, $n));
+  $id = (int)($in2['id'] ?? 0);
+  $old = null;
+  if($id){ $q = db()->prepare('SELECT * FROM posts WHERE id=?'); $q->execute([$id]); $old = $q->fetch() ?: fail('Not found', 404); }
+  $title = $str('title', 200);
+  if($title === '') fail('Please write a title');
+  $status = ($in2['status'] ?? '') === 'published' ? 'published' : 'draft';
+  $body = cleanHtml((string)($in2['body'] ?? ''));
+  if($status === 'published' && trim(strip_tags($body)) === '') fail('Please write the post before publishing');
+  $slug = slugify($str('slug', 190) ?: $title) ?: 'post';
+  for($n = 2, $base = $slug; ; $n++){ $q = db()->prepare('SELECT id FROM posts WHERE slug=? AND id<>?'); $q->execute([$slug, $id]); if(!$q->fetchColumn()) break; $slug = "$base-$n"; }
+  $cover = $old['cover'] ?? '';
+  if(!empty($_POST['removeCover'])){ delFile($cover); $cover = ''; }
+  if(!empty($_FILES['cover']) && $_FILES['cover']['error'] !== UPLOAD_ERR_NO_FILE){ $new = uploadOne($_FILES['cover']); delFile($cover); $cover = $new; }
+  // publish date: chosen by admin (a future date = scheduled), else the first time it was published, else now
+  $at = preg_match('/^d{4}-d{2}-d{2}[T ]d{2}:d{2}/', (string)($in2['publishAt'] ?? '')) ? date('Y-m-d H:i:s', strtotime($in2['publishAt'])) : null;
+  $published = $status === 'published' ? ($at ?: (($old['published'] ?? null) ?: date('Y-m-d H:i:s'))) : ($at ?: ($old['published'] ?? null));
+  $vals = [$slug, $title, $str('excerpt', 400), $body, $cover, $str('category', 60), $str('tags', 300), $str('seoTitle', 120), $str('seoDesc', 320), $status, $published];
+  if($id) db()->prepare('UPDATE posts SET slug=?, title=?, excerpt=?, body=?, cover=?, category=?, tags=?, seoTitle=?, seoDesc=?, status=?, published=? WHERE id=?')->execute([...$vals, $id]);
+  else { db()->prepare('INSERT INTO posts(slug,title,excerpt,body,cover,category,tags,seoTitle,seoDesc,status,published) VALUES(?,?,?,?,?,?,?,?,?,?,?)')->execute($vals); $id = (int)db()->lastInsertId(); }
+  if($status === 'published' && ($old['status'] ?? '') !== 'published') logAct('blog', strtotime($published) > time() ? "Blog post scheduled for ".date('j M Y', strtotime($published)).": $title" : "Blog post published: $title", null, $id);
+  out(['ok' => 1, 'id' => $id, 'slug' => $slug, 'url' => postUrl($slug)]);
+
+case 'postDelete':
+  needAdmin();
+  $q = db()->prepare('SELECT * FROM posts WHERE id=?'); $q->execute([(int)($in['id'] ?? 0)]);
+  if($p = $q->fetch()){
+    delFile($p['cover']);
+    preg_match_all('#uploads/([a-f0-9]+\.(?:jpg|png|webp))#', $p['body'], $m); // pictures inside the post
+    foreach($m[1] as $img) delFile($img);
+    db()->prepare('DELETE FROM posts WHERE id=?')->execute([$p['id']]);
+    logAct('blog', 'Blog post deleted: '.$p['title']);
+  }
+  out(['ok' => 1]);
+
+case 'blogImg': // a picture inside a post (from the editor)
+  needAdmin();
+  $name = uploadOne($_FILES['img'] ?? fail('No picture'));
+  out(['url' => basePath().'uploads/'.$name]);
+
+case 'seoGet': // Admin -> SEO: the settings in use + the defaults (shown as placeholders)
+  needAdmin();
+  $paths = array_map(fn($p) => origin().basePath().$p[0], SEO_PAGES);
+  out(['seo' => seoSettings(), 'defaults' => seoDefaults(), 'urls' => $paths, 'site' => origin().basePath(), 'ogUrl' => seoSettings()['ogImage'] ? origin().basePath().'uploads/'.seoSettings()['ogImage'] : '']);
+
+case 'seoSave':
+  needAdmin();
+  $o = seoClean(json_decode($_POST['seo'] ?? '', true) ?: []);
+  $old = seoSettings()['ogImage'];
+  if(!empty($_FILES['ogImage']) && $_FILES['ogImage']['error'] !== UPLOAD_ERR_NO_FILE) $o['ogImage'] = uploadOne($_FILES['ogImage']);
+  if($old && $old !== $o['ogImage']) delFile($old);
+  db()->prepare("REPLACE INTO settings VALUES('seo', ?)")->execute([json_encode($o, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+  out(['ok' => 1]);
+
+case 'password':
+  needAdmin();
+  if(strlen($in['np'] ?? '') < 8) fail('Password must be at least 8 characters');
+  db()->prepare("REPLACE INTO settings VALUES('admin_hash', ?)")->execute([password_hash($in['np'], PASSWORD_DEFAULT)]);
+  out(['ok' => 1]);
+
+case 'invite': // admin: the private link the owner uses to fill in their card (made once per card)
+  needAdmin();
+  $q = db()->prepare('SELECT id,invite,data FROM cards WHERE id=?'); $q->execute([(int)($in['id'] ?? 0)]);
+  $c = $q->fetch() ?: fail('Not found', 404);
+  $t = $c['invite'] ?: bin2hex(random_bytes(16));
+  if(!$c['invite']) db()->prepare('UPDATE cards SET invite=? WHERE id=?')->execute([$t, $c['id']]);
+  $d = json_decode($c['data'], true) ?: [];
+  out(['link' => origin().basePath().'fill/'.$t, 'phone' => preg_replace('/\D/', '', ($d['whatsapp'] ?? '') ?: ($d['phone'] ?? ''))]);
+
+case 'csv':
+  needAdmin();
+  $cols = ['name','title','business','phone','whatsapp','email','website','address','theme'];
+  header('Content-Type: text/csv; charset=utf-8');
+  header('Content-Disposition: attachment; filename=cards.csv');
+  $o = fopen('php://output', 'w');
+  fputcsv($o, array_merge(['id','slug','status','views','created','url'], $cols));
+  foreach(db()->query('SELECT * FROM cards ORDER BY id') as $r){
+    $c = cardOut($r);
+    fputcsv($o, array_merge([$c['id'], $c['slug'], $c['status'], $c['views'], $c['created'], $c['url']], array_map(fn($k) => $c[$k] ?? '', $cols)));
+  }
+  exit;
+
+default:
+  fail('Unknown request', 404);
+}
+} catch(PDOException $e){
+  fail('Database error: is MySQL running? '.$e->getMessage(), 500);
+}

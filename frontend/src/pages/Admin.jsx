@@ -1,0 +1,665 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import * as F from 'react-icons/fa6'
+import { APP, api, apiUrl, cardFormData, digits, loadConfig, uploadUrl } from '../api'
+import { ACTIONS, emptyCard, themeVars } from '../themes'
+import CardForm from '../components/CardForm'
+import { Stars } from '../components/CardView'
+import CardPreview from '../components/CardPreview'
+import { cardFromDraft, clearDraft, loadDraft, useCardDraft } from '../draft'
+import OwnerLink from '../components/OwnerLink'
+import BizSelect from '../components/BizSelect'
+import { aboutFor, businessOf, cardForBusiness } from '../businesses'
+import NfcCard, { NfcBack } from '../components/NfcCard'
+import { downloadCard } from '../cardImage'
+import Qr from '../components/Qr'
+import InstallButton, { useAppManifest } from '../components/AppInstall'
+import AdminSeo from './AdminSeo'
+import { BlogEdit, BlogList } from './AdminBlog'
+import './admin.css'
+import { MSG, waUrl } from '../messages'
+
+const STATUS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' } // reviews
+// cards: request = sent by the owner from "Create My Card", draft = waiting for the owner to fill in details from their link,
+// pending = owner sent details from the link, waiting for approval
+const CARD_STATUS = { request: 'New request', draft: 'Draft (owner to fill)', pending: 'Waiting for approval', approved: 'Live', rejected: 'Rejected' }
+const ENQ_TYPE = { booking: ['Booking', F.FaCalendarCheck], message: ['Message', F.FaEnvelope], callback: ['Call back', F.FaPhoneVolume], order: ['Order', F.FaCartShopping] }
+// activity log groups
+const ACT = { request: ['Owner requests', F.FaUserPlus], owner: ['Owner updates', F.FaPenToSquare], card: ['Card changes', F.FaIdCard],
+  enquiry: ['Customer enquiries', F.FaInbox], review: ['Reviews', F.FaStar], blog: ['Blog', F.FaNewspaper], login: ['Logins', F.FaRightToBracket] }
+const TITLES = { '': 'Dashboard', cards: 'Cards', new: 'New card', edit: 'Edit card', print: 'Print card', activity: 'Activity log', reviews: 'Reviews', blog: 'Blog', seo: 'SEO', settings: 'Settings' }
+const waNum = p => { const d = digits(p); return d.length === 10 ? '91' + d : d }
+const when = s => new Date(String(s).replace(' ', 'T')).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+const day = s => new Date(String(s).replace(' ', 'T')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+const createLink = () => `${location.origin}${APP.base}create-my-card`
+
+// Admin panel (an installable app of its own): sidebar on laptop, bottom tabs on phone. Counts refresh every minute.
+export default function Admin() {
+  const nav = useNavigate()
+  const loc = useLocation()
+  useAppManifest('admin')
+  const [st, setSt] = useState({ loading: true })
+  const [dash, setDash] = useState(null)
+  useEffect(() => { loadConfig().then(c => setSt({ admin: c.admin })).catch(e => setSt({ error: e.message })) }, [])
+  const loadDash = useCallback(() => api.get('dash').then(setDash).catch(() => {}), [])
+  useEffect(() => {
+    if (!st.admin) return
+    loadDash()
+    const t = setInterval(loadDash, 60000)
+    return () => clearInterval(t)
+  }, [st.admin, loc.pathname, loadDash])
+
+  const todo = dash ? (dash.cards.request || 0) + (dash.cards.pending || 0) : 0
+  useEffect(() => { navigator.setAppBadge?.(todo).catch(() => {}) }, [todo]) // number on the installed app icon: owner requests to handle
+
+  if (st.loading) return <div className="center-screen"><div className="spinner" /></div>
+  if (st.error) return <div className="center-screen"><div className="box narrow"><h2>Server problem</h2><p>{st.error}</p></div></div>
+  if (!st.admin) return <Navigate to="/login" replace />
+
+  const page = loc.pathname.split('/admin')[1]?.split('/')[1] || ''
+  const logout = () => api.post('logout', {}).then(() => nav('/'))
+  const reqTab = page === 'cards' && loc.search.includes('f=request')
+  const badge = n => n > 0 && <span className="adm-badge">{n > 99 ? '99+' : n}</span>
+  const links = [['/admin', 'Dashboard', F.FaGaugeHigh, 0], ['/admin/cards', 'Cards', F.FaIdCard, todo], ['/admin/new', 'New card', F.FaPlus, 0],
+    ['/admin/activity', 'Activity log', F.FaClockRotateLeft, 0], ['/admin/reviews', 'Reviews', F.FaStar, 0], ['/admin/blog', 'Blog', F.FaNewspaper, 0], ['/admin/seo', 'SEO', F.FaMagnifyingGlassChart, 0], ['/admin/settings', 'Settings', F.FaGear, 0]]
+
+  return (
+    <div className="site adm">
+      <aside className="adm-side">
+        <Link to="/admin" className="adm-logo"><img src="brand/emblem-sm.png" alt="" /><span><b>Tip-Top-NFC</b><small>Admin panel</small></span></Link>
+        <nav className="adm-nav">
+          {links.map(([to, l, I, n]) => <NavLink key={to} to={to} end={to === '/admin'}><I /> {l}{badge(n)}</NavLink>)}
+        </nav>
+        <div className="adm-side-foot">
+          <InstallButton className="btn sm full" />
+          <a href={APP.base}><F.FaGlobe /> View website</a>
+          <button type="button" onClick={logout}><F.FaRightFromBracket /> Logout</button>
+        </div>
+      </aside>
+
+      <div className="adm-main">
+        <header className="adm-top">
+          <img className="adm-top-logo" src="brand/emblem-sm.png" alt="" />
+          <h1>{TITLES[page] ?? 'Admin'}</h1>
+          <form className="adm-search" onSubmit={e => { e.preventDefault(); nav(`/admin/cards?q=${encodeURIComponent(e.target.q.value)}`) }}>
+            <F.FaMagnifyingGlass /><input name="q" placeholder="Search cards - name, phone, link" aria-label="Search cards" />
+          </form>
+          <Link className="btn sm adm-new" to="/admin/new"><F.FaPlus /> New card</Link>
+          <a className="adm-top-ic" href={APP.base} aria-label="View website"><F.FaGlobe /></a>
+        </header>
+        <main className="adm-body">
+          <Routes>
+            <Route index element={<Dashboard d={dash} />} />
+            <Route path="cards" element={<Cards onChange={loadDash} />} />
+            <Route path="new" element={<Edit onSaved={loadDash} />} />
+            <Route path="edit/:id" element={<Edit onSaved={loadDash} />} />
+            <Route path="print/:id" element={<Print />} />
+            <Route path="activity" element={<Activity />} />
+            <Route path="enquiries" element={<Navigate to="/admin/activity" replace />} />
+            <Route path="reviews" element={<Reviews />} />
+            <Route path="testimonials" element={<Navigate to="/admin/reviews" replace />} />
+            <Route path="blog" element={<BlogList />} />
+            <Route path="blog/new" element={<BlogEdit />} />
+            <Route path="blog/:id" element={<BlogEdit />} />
+            <Route path="seo" element={<AdminSeo />} />
+            <Route path="settings" element={<Settings logout={logout} />} />
+            <Route path="*" element={<Navigate to="/admin" replace />} />
+          </Routes>
+        </main>
+      </div>
+
+      <nav className="adm-tabs">
+        <NavLink to="/admin" end><F.FaGaugeHigh /><span>Home</span></NavLink>
+        <Link to="/admin/cards" className={page === 'cards' && !reqTab ? 'active' : ''}><F.FaIdCard /><span>Cards</span></Link>
+        <NavLink to="/admin/new" className="adm-plus"><F.FaPlus /><span>New</span></NavLink>
+        <Link to="/admin/cards?f=request" className={reqTab ? 'active' : ''}><F.FaUserPlus /><span>Requests</span>{badge(dash?.cards.request || 0)}</Link>
+        <NavLink to="/admin/settings"><F.FaBars /><span>More</span></NavLink>
+      </nav>
+    </div>
+  )
+}
+
+// compact pager: ‹ 1 … 4 5 6 … 50 ›
+function Pager({ page, pages, go }) {
+  const nums = [...new Set([1, page - 1, page, page + 1, pages])].filter(n => n >= 1 && n <= pages).sort((a, b) => a - b)
+  return <div className="pager">
+    <button disabled={page <= 1} onClick={() => go(page - 1)} aria-label="Previous page">‹</button>
+    {nums.map((n, i) => <span key={n}>{i > 0 && n - nums[i - 1] > 1 && '… '}<button className={n === page ? 'on' : ''} onClick={() => go(n)}>{n}</button></span>)}
+    <button disabled={page >= pages} onClick={() => go(page + 1)} aria-label="Next page">›</button>
+  </div>
+}
+
+const Avatar = ({ c }) => <span className="av" style={{ background: c.primary || '#a57d18' }}>{c.photo ? <img src={uploadUrl(c.photo)} alt="" /> : (c.name || c.business || '?')[0]}</span>
+
+// copy text, with a short "Copied" on the button
+function CopyBtn({ text, label = 'Copy', className = 'btn sm light' }) {
+  const [ok, setOk] = useState(false)
+  return <button type="button" className={className} onClick={() => navigator.clipboard?.writeText(text).then(() => { setOk(true); setTimeout(() => setOk(false), 1500) })}>
+    {ok ? <><F.FaCheck /> Copied</> : <><F.FaCopy /> {label}</>}</button>
+}
+
+// ---------- dashboard ----------
+function Dashboard({ d }) {
+  const [copied, setCopied] = useState(false)
+  if (!d) return <div className="spinner" />
+  const copy = () => navigator.clipboard?.writeText(createLink()).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })
+  const c = d.cards
+  const total = Object.values(c).reduce((a, b) => a + b, 0)
+  const tiles = [
+    ['New requests', c.request || 0, 'cards?f=request', F.FaInbox, 'warn', d.unfinished ? `${d.unfinished} not finished` : 'From "Create My Card"'],
+    ['Waiting for approval', c.pending || 0, 'cards?f=pending', F.FaHourglassHalf, 'warn', 'Owners sent their details'],
+    ['Live cards', c.approved || 0, 'cards?f=approved', F.FaCircleCheck, 'ok', `+${d.cardsMonth} in 30 days`],
+    ['Card views', d.views, 'cards', F.FaEye, '', 'All cards together'],
+    ['Reviews', d.reviews, 'reviews', F.FaStar, '', `${d.reviewsWeek} this week`],
+    ['Owner to fill', c.draft || 0, 'cards?f=draft', F.FaPenToSquare, '', 'Owner link sent'],
+    ['All cards', total, 'cards', F.FaIdCard, '', `${c.rejected || 0} rejected`],
+    ['Activity today', d.today, 'activity', F.FaClockRotateLeft, 'info', 'Requests, reviews, changes'],
+  ]
+  return <>
+    <h3 className="adm-sub first">Overview</h3>
+    <div className="kpis">
+      {tiles.map(([l, n, to, I, tone, sub], i) => <Link key={l} to={`/admin/${to}`} className={`kpi ${tone} ${tone === 'warn' && n ? 'hot' : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
+        <i><I /></i><b>{n}</b><span>{l}</span><small>{sub}</small>
+      </Link>)}
+    </div>
+
+    <h3 className="adm-sub">Quick actions</h3>
+    <div className="quick">
+      <Link className="qa main" to="/admin/new"><i><F.FaPlus /></i><b>New card</b><small>Make a card yourself</small></Link>
+      <a className="qa" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}>
+        <i className="wa"><F.FaWhatsapp /></i><b>Send form link</b><small>Owner fills "Create My Card"</small></a>
+      <button type="button" className="qa" onClick={copy}><i>{copied ? <F.FaCheck /> : <F.FaCopy />}</i><b>{copied ? 'Copied!' : 'Copy form link'}</b><small>Paste it anywhere</small></button>
+      <a className="qa" href={APP.base}><i><F.FaGlobe /></i><b>View website</b><small>See it like customers</small></a>
+    </div>
+    <h3 className="adm-sub">Latest</h3>
+
+    <div className="panels">
+      <section className="panel">
+        <h3><F.FaInbox /> Needs your attention <Link to="/admin/cards?f=request">All</Link></h3>
+        {!d.requests.length && <p className="hint">Nothing waiting. New requests show up here.</p>}
+        {d.requests.map(r => <Link key={r.id} to={`/admin/edit/${r.id}`} className="mini">
+          <Avatar c={r} />
+          <span className="who"><b>{r.business || r.name}</b><small>{r.name}{r.askType && ` · ${r.askType}`}</small></span>
+          <span className={`tag t-${r.status}`}>{r.status === 'request' && r.askStep !== 'done' ? 'Not finished' : CARD_STATUS[r.status]}</span>
+        </Link>)}
+      </section>
+      <section className="panel">
+        <h3><F.FaClockRotateLeft /> Recent activity <Link to="/admin/activity">All</Link></h3>
+        {!d.activity.length && <p className="hint">Nothing yet.</p>}
+        {d.activity.map((a, i) => { const I = (ACT[a.type] || ACT.card)[1]
+          return <div key={i} className="mini">
+            <span className="mini-ic"><I /></span>
+            <span className="who"><b>{actText(a)}</b><small>{a.card && `${a.card} · `}{when(a.created)}</small></span>
+          </div> })}
+      </section>
+      <section className="panel">
+        <h3><F.FaChartLine /> Most viewed cards <Link to="/admin/cards?f=approved">All</Link></h3>
+        {!d.top.length && <p className="hint">No live cards yet.</p>}
+        {d.top.map((c, i) => <a key={c.id} href={c.url} className="mini">
+          <span className="mini-rank">{i + 1}</span><Avatar c={c} />
+          <span className="who"><b>{c.business || c.name}</b><small>/{c.slug}</small></span>
+          <span className="mini-n"><F.FaEye /> {c.views}</span>
+        </a>)}
+      </section>
+    </div>
+  </>
+}
+
+// ---------- cards ----------
+function Cards({ onChange }) {
+  const [sp, setSp] = useSearchParams()
+  const q = { f: sp.get('f') || '', q: sp.get('q') || '', p: +(sp.get('p') || 1) }
+  const setQ = v => setSp(Object.fromEntries(Object.entries({ ...q, ...v }).filter(([, x]) => x && x !== 1)))
+  const [search, setSearch] = useState(q.q)
+  const [d, setD] = useState(null)
+  const [sel, setSel] = useState([])
+  const [msg, setMsg] = useState('')
+  const [bulk, setBulk] = useState('approved')
+
+  const load = useCallback(() => api.get('list', { f: q.f, q: q.q, p: q.p }).then(r => { setD(r); setSel([]) }).catch(e => setMsg(e.message)), [q.f, q.q, q.p])
+  useEffect(() => { load() }, [load])
+  useEffect(() => { setSearch(q.q) }, [q.q])
+
+  async function act(ids, action) {
+    if (action === 'delete' && !window.confirm(`Delete ${ids.length} card(s) permanently?`)) return
+    const r = await api.post('bulk', { ids, action })
+    setMsg(`${r.count} card(s) updated`); load(); onChange()
+  }
+  if (!d) return <div className="spinner" />
+  const s = d.stats
+  const count = k => k ? s[k] || 0 : ['request', 'draft', 'pending', 'approved', 'rejected'].reduce((a, x) => a + (s[x] || 0), 0)
+
+  return <>
+    <div className="adm-chips">
+      {[['', 'All'], ...Object.entries(CARD_STATUS)].map(([k, l]) => <button key={k} className={q.f === k ? 'on' : ''} onClick={() => setQ({ f: k, p: 1 })}>{l}<em>{count(k)}</em></button>)}
+    </div>
+    <div className="adm-tools">
+      <form className="search" onSubmit={e => { e.preventDefault(); setQ({ q: search, p: 1 }) }}>
+        <input placeholder="Search name, phone, link..." value={search} onChange={e => setSearch(e.target.value)} /><button className="btn sm" aria-label="Search"><F.FaMagnifyingGlass /></button>
+      </form>
+      {q.q && <button className="btn sm light" onClick={() => setQ({ q: '', p: 1 })}><F.FaXmark /> Clear search</button>}
+      <label className="check adm-all"><input type="checkbox" checked={!!d.items.length && sel.length === d.items.length} onChange={e => setSel(e.target.checked ? d.items.map(i => i.id) : [])} /> Select all</label>
+      <a className="btn sm light" href={apiUrl('csv')}><F.FaFileCsv /> Export CSV</a>
+    </div>
+    {msg && <div className="alert ok" onClick={() => setMsg('')}>{msg}</div>}
+
+    <div className="adm-list">
+      {d.items.map(c => <div key={c.id} className={`adm-row ${sel.includes(c.id) ? 'sel' : ''}`}>
+        <input type="checkbox" aria-label="Select" checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} />
+        <Link to={`/admin/edit/${c.id}`} className="who"><Avatar c={c} /><span><b>{c.business || c.name || 'No name yet'}</b><small>{c.name}{c.phone && ` · ${c.phone}`} · /{c.slug}</small></span></Link>
+        <div className="adm-meta">
+          <span className={`tag t-${c.status}`}>{CARD_STATUS[c.status]}</span>{c.sample && <span className="tag t-draft">Sample</span>}
+          {c.status === 'request' && c.askStep !== 'done' && <small className="warn-txt">Form not finished ({c.askStep || 1}/4)</small>}
+          <small><F.FaEye /> {c.views} · {day(c.created)}</small>
+        </div>
+        <div className="acts">
+          {c.status !== 'approved' && <button className="btn xs" onClick={() => act([c.id], 'approved')}><F.FaCheck /> Make live</button>}
+          <Link className="btn xs light" to={`/admin/edit/${c.id}`}><F.FaPen /> Edit</Link>
+          {c.status !== 'approved' && <OwnerLink id={c.id} name={c.name} />}
+          {c.phone && <a className="btn xs light" href={`https://wa.me/${waNum(c.phone)}`} target="_blank" rel="noopener" aria-label="WhatsApp owner"><F.FaWhatsapp /></a>}
+          <a className="btn xs light" href={c.url} aria-label="Open card"><F.FaEye /></a>
+          <Link className="btn xs light" to={`/admin/print/${c.id}`}><F.FaPrint /> Print</Link>
+        </div>
+      </div>)}
+      {!d.items.length && <div className="empty">No cards found</div>}
+    </div>
+    {d.pages > 1 && <Pager page={q.p} pages={d.pages} go={p => setQ({ p })} />}
+
+    {sel.length > 0 && <div className="adm-bulk">
+      <b>{sel.length} selected</b>
+      <select value={bulk} onChange={e => setBulk(e.target.value)} aria-label="Action">
+        <option value="approved">Make live</option><option value="pending">Set waiting</option><option value="draft">Set draft</option><option value="rejected">Reject</option><option value="delete">Delete</option>
+      </select>
+      <button className="btn sm" onClick={() => act(sel, bulk)}>Apply</button>
+      <button className="btn sm light" onClick={() => setSel([])}>Cancel</button>
+    </div>}
+  </>
+}
+
+// a business type picked for an owner's request: design, buttons and starter items come from the type, the owner's own details stay
+const OWNER_KEYS = ['name', 'title', 'business', 'phone', 'whatsapp', 'email', 'website', 'address', 'mapUrl', 'about', 'instagram', 'facebook', 'youtube',
+  'photo', 'logo', 'icon', 'askType', 'askNote', 'askStep', '_files', '_blobs']
+function applyBusiness(card, key) {
+  const t = cardForBusiness(key)
+  const own = Object.fromEntries(OWNER_KEYS.filter(k => card[k]).map(k => [k, card[k]]))
+  const services = card.services?.length ? card.services.map(x => ({ ...x, icon: x.icon || (t.offerType === 'products' ? 'tag' : 'star') })) : t.services
+  return { ...emptyCard(businessOf(key).theme), ...t, ...own, services, about: card.about || aboutFor(key, card.business, (card.address || '').split(',').pop().trim()) }
+}
+
+// rating summary of a card's approved reviews (for the live preview while editing)
+const reviewStats = list => {
+  const ok = list.filter(r => r.status === 'approved')
+  return { count: ok.length, avg: ok.length ? +(ok.reduce((a, r) => a + r.rating, 0) / ok.length).toFixed(1) : 0 }
+}
+
+// ---------- add / edit a card, step by step ----------
+// what a card still needs: { step, text, required } - required ones stop saving unless the status is Draft
+const NEEDS = { call: ['phone', 'a phone number'], whatsapp: ['whatsapp', 'a WhatsApp or phone number'], email: ['email', 'an email'],
+  location: ['address', 'an address or map link'], website: ['website', 'a website'] }
+function cardIssues(card) {
+  const has = { phone: card.phone, whatsapp: card.whatsapp || card.phone, email: card.email, address: card.address || card.mapUrl, website: card.website }
+  const out = []
+  if (!card.businessType) out.push({ step: 0, text: 'Choose the type of business' })
+  if (!card.name?.trim()) out.push({ step: 2, text: 'Add the name', required: true })
+  if (!card.phone?.trim()) out.push({ step: 3, text: 'Add the phone number', required: true })
+  if (!(card.photo || card.logo || card._files?.photo || card._files?.logo)) out.push({ step: 1, text: 'Add a photo or logo' })
+  for (const a of card.actions || []) if (NEEDS[a] && !has[NEEDS[a][0]])
+    out.push({ step: 4, text: `The "${ACTIONS[a]}" button needs ${NEEDS[a][1]} - add it in Contact or choose another button` })
+  if (card.ctaType === 'link' && !card.ctaUrl) out.push({ step: 4, text: 'The main button opens a link, but the link is empty' })
+  if (!(card.services || []).some(x => x.title?.trim())) out.push({ step: 5, text: 'Add at least one service or product' })
+  return out
+}
+// [key, label, icon, help line, CardForm sections shown in that step]
+const ED_STEPS = [
+  ['business', 'Business', F.FaStore, 'What kind of business is this? It sets the design, buttons and starter services.'],
+  ['design', 'Design', F.FaPalette, 'Pick the colours, then add the photo and logo.', ['design', 'media']],
+  ['details', 'Details', F.FaIdCard, 'Name, designation and the short lines shown on the card.', ['basic']],
+  ['contact', 'Contact', F.FaPhone, 'How customers reach this business.', ['contact']],
+  ['buttons', 'Buttons', F.FaHandPointer, 'The 4 big buttons under the name and the main button.', ['buttons']],
+  ['items', 'Services', F.FaBriefcase, 'Services or products - each one gets its own page on the card.', ['offer']],
+  ['extras', 'Extras', F.FaBullhorn, 'Promo banner, social links and Google (SEO) text - all optional.', ['promo', 'social', 'seo']],
+  ['publish', 'Publish', F.FaPaperPlane, 'Status, card link, owner link and reviews. Press Save Card to apply.'],
+]
+function Edit({ onSaved }) {
+  const { id } = useParams()
+  const nav = useNavigate()
+  const [card, setCard] = useState(null) // new card: chosen in the business picker first
+  const [meta, setMeta] = useState({ status: 'draft', slug: '', url: '' })
+  const [reviews, setReviews] = useState([])
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [tab, setTab] = useState(1)
+  const front = useRef(), back = useRef()
+  const [dl, setDl] = useState('')
+  useEffect(() => { if (msg?.ok) { const t = setTimeout(() => setMsg(null), 4000); return () => clearTimeout(t) } }, [msg])
+  const go = i => { setTab(i); scrollTo({ top: 0, behavior: 'smooth' }) }
+  // unsaved changes are kept as a draft in this browser until "Save Card"
+  const draftKey = 'admin:' + (id || 'new')
+  const [dirty, setDirty] = useState(false)
+  const [restored, setRestored] = useState(false)
+  const edit = c => { setCard(c); setDirty(true) }
+  useCardDraft(draftKey, card, dirty)
+
+  const load = useCallback(() => {
+    const saved = loadDraft(draftKey)
+    if (!id) { if (saved) cardFromDraft(saved).then(c => { setCard(c); setRestored(true) }); return }
+    api.get('get', { id }).then(async d => {
+      setCard({ ...emptyCard(d.card.theme), ...d.card, ...(saved ? await cardFromDraft(saved) : {}) })
+      setRestored(!!saved)
+      setMeta({ status: d.card.status, slug: d.card.slug, url: d.card.url })
+      if (d.card.status === 'request') setTab(0) // a new request starts with choosing the business type
+      setReviews(d.reviews)
+    }).catch(e => setMsg({ err: e.message }))
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setCard(null); setDirty(false); setRestored(false); load() }, [load])
+  function discard() {
+    clearDraft(draftKey); setDirty(false); setRestored(false)
+    if (id) load(); else setCard(null)
+  }
+
+  async function save(e) {
+    e.preventDefault()
+    const stop = meta.status !== 'draft' && cardIssues(card).find(x => x.required)
+    if (stop) { go(stop.step); return setMsg({ err: `${stop.text} - or set the status to Draft to save without it.` }) }
+    setBusy(true); setMsg(null)
+    try {
+      const r = await api.post('save', await cardFormData(card, { id: id || 0, status: meta.status, slug: meta.slug }))
+      clearDraft(draftKey); setDirty(false); setRestored(false)
+      setMsg({ ok: 'Saved!' }); onSaved()
+      if (id) load(); else nav(`/admin/edit/${r.id}`)
+    } catch (x) { setMsg({ err: x.message }) }
+    setBusy(false)
+  }
+  async function review(rid, action) {
+    if (action === 'delete' && !window.confirm('Delete this review?')) return
+    await api.post('tSet', { id: rid, action })
+    load()
+  }
+
+  if (!card && !id) return <div className="admin-new">
+    <p><Link to="/admin/cards">&larr; All cards</Link></p>
+    <h2>New card - what is the business?</h2>
+    <p className="hint">This sets the design, buttons and starter services / products. Then save it as a Draft and send the owner their link, or fill in everything yourself.</p>
+    <div className="box"><div className="f"><span>Type of business</span>
+      <BizSelect value="" autoOpen onChange={key => edit({ ...emptyCard(businessOf(key).theme), ...cardForBusiness(key) })} /></div></div>
+  </div>
+  if (!card) return msg?.err ? <div className="alert err">{msg.err}</div> : <div className="spinner" />
+  const [key, label, StepIcon, help, sections] = ED_STEPS[tab]
+  const issues = cardIssues(card)
+  const here = issues.filter(x => x.step === tab)
+  async function download(side) {
+    setDl(side)
+    try { await downloadCard((side === 'front' ? front : back).current.firstChild, `${meta.slug || 'card'}-card-${side}.png`) } finally { setDl('') }
+  }
+  const biz = businessOf(card.businessType)
+  return (
+    <form className="editor" onSubmit={save} noValidate>
+      <div>
+        <div className="ed-head">
+          <Link to="/admin/cards" className="ed-back" aria-label="All cards"><F.FaArrowLeft /></Link>
+          <div><h2>{id ? card.business || card.name || 'Card' : 'New card'}</h2>
+            <small>{biz ? biz.label : 'Business type not set'}{meta.url && <> · <a href={meta.url}>open card</a></>}</small></div>
+          <span className={`tag t-${meta.status}`}>{CARD_STATUS[meta.status]}</span>
+          {id && <Link className="btn sm light ed-print-btn" to={`/admin/print/${id}`}><F.FaPrint /> Print card</Link>}
+        </div>
+        {restored && <div className="alert ok">Your unsaved changes were kept. <button type="button" className="btn xs light" onClick={discard}>Discard them</button></div>}
+
+        <ol className="ed-steps">
+          {ED_STEPS.map(([k, l, I], i) => { const st = issues.filter(x => x.step === i)
+            return <li key={k}><button type="button" className={i === tab ? 'on' : ''} onClick={() => go(i)}>
+              <span>{i + 1}</span><I /> {l}
+              {i < 7 && <em className={st.some(x => x.required) ? 'bad' : st.length ? 'warn' : 'ok'} title={st.map(x => x.text).join('\n') || 'Done'}>
+                {st.some(x => x.required) ? '!' : st.length ? '' : <F.FaCheck />}</em>}</button></li> })}
+        </ol>
+        <div className="ed-intro"><span><StepIcon /></span><div><b>Step {tab + 1} of {ED_STEPS.length}: {label}</b><p>{help}</p></div></div>
+
+        {here.length > 0 && <div className="ed-needs">{here.map(x => <p key={x.text} className={x.required ? 'req' : ''}>
+          {x.required ? <F.FaCircleExclamation /> : <F.FaCircleInfo />} {x.text}{x.required && ' (required)'}</p>)}</div>}
+        <div className="ed-body" key={key}>
+          {key === 'business' && <>
+            {(card.askType || card.askNote || meta.status === 'request') && <div className="box ask">
+              <h3><F.FaInbox /> Owner's request</h3>
+              {meta.status === 'request' && card.askStep !== 'done' && <p className="alert err">The owner has not finished the form yet (stopped at step {card.askStep || 1} of 4). {card.phone && <> Call them on {card.phone} if needed.</>}</p>}
+              {card.askType && <p><b>Type of business:</b> {card.askType}</p>}
+              {card.askNote && <p><b>Note:</b> {card.askNote}</p>}
+              {meta.status === 'request' && biz && <p className="ol-row"><button type="button" className="btn sm" onClick={() => { edit(applyBusiness(card, card.businessType)); go(1) }}>
+                <F.FaWandMagicSparkles /> Apply the "{biz.label}" design</button> <span className="hint">the type the owner chose - or choose another below</span></p>}
+            </div>}
+            <p className="hint">Choosing a type changes the design, buttons and wording. The name, contact details, photos and services already filled in stay as they are.</p>
+            <div className="box"><div className="f"><span>Type of business</span>
+              <BizSelect value={card.businessType} onChange={k => { edit(applyBusiness(card, k)); go(1) }} /></div></div>
+          </>}
+
+          {sections && <CardForm card={card} onChange={edit} admin expanded sections={sections} />}
+
+          {key === 'publish' && <>
+            <div className="box">
+              <h3 className="ed-h"><F.FaListCheck /> Checklist</h3>
+              {issues.length ? issues.map(x => <button type="button" key={x.text} className={`ed-issue ${x.required ? 'req' : ''}`} onClick={() => go(x.step)}>
+                {x.required ? <F.FaCircleExclamation /> : <F.FaCircleInfo />}<span>{x.text}</span><b>Step {x.step + 1} <F.FaArrowRight /></b></button>)
+                : <p className="ed-allok"><F.FaCircleCheck /> Everything looks good - set the status to Live and save.</p>}
+            </div>
+            <div className="box">
+              <h3 className="ed-h"><F.FaIdCard /> Printed PVC card</h3>
+              <p className="hint">Made from this card's details and colours. The back is the same {APP.siteName} logo for every card.{!id && ' Save the card first - the QR code needs its link.'}</p>
+              <div className="ed-print">
+                <div ref={front}><NfcCard card={card} url={meta.url} /></div>
+                <div ref={back}><NfcBack /></div>
+              </div>
+              <div className="acts">
+                <button type="button" className="btn sm" disabled={!id || !!dl} onClick={() => download('front')}><F.FaDownload /> {dl === 'front' ? 'Preparing...' : 'Download front'}</button>
+                <button type="button" className="btn sm" disabled={!id || !!dl} onClick={() => download('back')}><F.FaDownload /> {dl === 'back' ? 'Preparing...' : 'Download back'}</button>
+                {id && <Link className="btn sm light" to={`/admin/print/${id}`}><F.FaPrint /> Print page</Link>}
+              </div>
+            </div>
+            <div className="box grid">
+              <label className="f"><span>Status</span>
+                <select value={meta.status} onChange={e => setMeta({ ...meta, status: e.target.value })}>
+                  {Object.entries(CARD_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select></label>
+              <label className="f"><span>Link name (slug)</span><input value={meta.slug} placeholder="auto from business name" onChange={e => setMeta({ ...meta, slug: e.target.value })} /></label>
+              <label className="check full"><input type="checkbox" checked={!!card.sample} onChange={e => edit({ ...card, sample: e.target.checked })} />
+                Sample card - shown only in the Card Designs slider on the home page (not counted as a customer, hidden from Google and the card directory)</label>
+              {meta.url && <p className="hint full">Card link: <a href={meta.url}>{meta.url}</a> · <Link to={`/admin/print/${id}`}>Print card / QR</Link></p>}
+              {id ? meta.status !== 'approved' && <p className="hint full ol-row"><OwnerLink id={+id} name={card.name} className="btn sm" /> Send the owner a link to fill in their own details.</p>
+                : <p className="hint full">Save the card first - then you can send the owner a link to fill in their details.</p>}
+            </div>
+            {id && <details open className="sec">
+              <summary><F.FaStar /> Reviews ({reviews.length})</summary>
+              {!reviews.length && <p className="hint">No reviews yet.</p>}
+              {reviews.map(r => <div key={r.id} className="rv">
+                <div><b>{r.name}</b> <Stars value={r.rating} size={12} /> <span className={`tag t-${r.status}`}>{STATUS[r.status]}</span><p>{r.text}</p></div>
+                <div className="acts">
+                  {r.status !== 'approved' && <button type="button" className="btn xs" onClick={() => review(r.id, 'approved')}>Approve</button>}
+                  {r.status !== 'rejected' && <button type="button" className="btn xs light" onClick={() => review(r.id, 'rejected')}>Hide</button>}
+                  <button type="button" className="btn xs ghost" onClick={() => review(r.id, 'delete')}><F.FaTrash /></button>
+                </div>
+              </div>)}
+            </details>}
+          </>}
+        </div>
+
+        <div className="ed-nav">
+          {msg && <p className={`ed-msg ${msg.ok ? 'ok' : 'err'}`}>{msg.ok ? <F.FaCircleCheck /> : <F.FaCircleExclamation />} {msg.ok || msg.err}</p>}
+          {tab > 0 && <button type="button" className="btn light" onClick={() => go(tab - 1)}><F.FaArrowLeft /> Back</button>}
+          {tab < ED_STEPS.length - 1 && <button type="button" className="btn light" onClick={() => go(tab + 1)}>Next <F.FaArrowRight /></button>}
+          <button className="btn save-btn" disabled={busy}>{busy ? 'Saving...' : <><F.FaFloppyDisk /> Save Card</>}</button>
+        </div>
+      </div>
+      <aside className="preview"><CardPreview card={card} url={meta.url} stats={reviewStats(reviews)} /></aside>
+    </form>
+  )
+}
+
+// ---------- activity log: owner requests, card changes, reviews, logins and customer enquiries (those go to the owner by email) ----------
+const actText = a => a.type === 'enquiry' && ENQ_TYPE[a.text] ? `New ${ENQ_TYPE[a.text][0].toLowerCase()} from a customer` : a.text
+
+function Activity() {
+  const [q, setQ] = useState({ f: '', p: 1 })
+  const [d, setD] = useState(null)
+  useEffect(() => { api.get('activity', q).then(setD) }, [q])
+  if (!d) return <div className="spinner" />
+  const total = Object.values(d.counts).reduce((a, b) => a + b, 0)
+  return <>
+    <p className="hint">Customer bookings, messages, call backs and orders go straight to the card owner's email (with buttons to mark them Confirmed / Done) - they are listed here only for your records.</p>
+    <div className="adm-chips">
+      <button className={!q.f ? 'on' : ''} onClick={() => setQ({ f: '', p: 1 })}>All<em>{total}</em></button>
+      {Object.entries(ACT).map(([k, [l, I]]) => <button key={k} className={q.f === k ? 'on' : ''} onClick={() => setQ({ f: k, p: 1 })}><I /> {l}<em>{d.counts[k] || 0}</em></button>)}
+    </div>
+    <div className="adm-list">
+      {d.items.map(a => { const I = (ACT[a.type] || ACT.card)[1], e = a.enq
+        return <div key={a.id} className={`adm-row act act-${a.type}`}>
+          <span className="mini-ic"><I /></span>
+          <div className="who"><span>
+            <b>{e && ENQ_TYPE[a.text] ? `${ENQ_TYPE[e.type]?.[0] || e.type} from ${e.name}` : a.text}</b>
+            <small>{a.cardId ? <Link to={`/admin/edit/${a.cardId}`}>{a.card || 'card'}</Link> : a.card}{(a.cardId || a.card) && ' · '}{when(a.created)}
+              {e && ENQ_TYPE[a.text] && <> · <span className="tag">{{ new: 'Received', confirmed: 'Confirmed', done: 'Done', cancelled: 'Cancelled' }[e.status] || e.status}</span></>}</small>
+            {e && ENQ_TYPE[a.text] && <span className="enq-det">{[e.phone, e.details.service, e.details.date, e.details.time].filter(Boolean).join(' · ')}
+              {e.details.items && <span className="pre">{e.details.items}</span>}
+              {e.details.message && <span>{e.type === 'order' ? 'Deliver to: ' : ''}{e.details.message}</span>}</span>}
+          </span></div>
+        </div> })}
+      {!d.items.length && <div className="empty">Nothing here yet</div>}
+    </div>
+    {d.pages > 1 && <Pager page={q.p} pages={d.pages} go={p => setQ({ ...q, p })} />}
+  </>
+}
+
+// ---------- reviews of the website and of every card ----------
+function Reviews() {
+  const [q, setQ] = useState({ f: '', p: 1 })
+  const [d, setD] = useState(null)
+  const load = useCallback(() => api.get('tList', q).then(setD), [q])
+  useEffect(() => { load() }, [load])
+  async function act(id, action) {
+    if (action === 'delete' && !window.confirm('Delete this review?')) return
+    await api.post('tSet', { id, action })
+    load()
+  }
+  if (!d) return <div className="spinner" />
+  return <>
+    <p className="hint">New reviews go live straight away - use Hide or Delete to remove one.</p>
+    <div className="adm-chips">
+      {[['', 'All'], ['approved', 'Live'], ['rejected', 'Hidden'], ['pending', 'Pending']].map(([k, l]) =>
+        <button key={k} className={q.f === k ? 'on' : ''} onClick={() => setQ({ f: k, p: 1 })}>{l}<em>{k ? d.counts[k] || 0 : Object.values(d.counts).reduce((a, b) => a + +b, 0)}</em></button>)}
+    </div>
+    <div className="adm-list">
+      {d.items.map(t => <div key={t.id} className="adm-row rvw">
+        <span className="av" style={{ background: '#a57d18' }}>{t.photo ? <img src={uploadUrl(t.photo)} alt="" /> : t.name[0]}</span>
+        <div className="who"><span>
+          <b>{t.name} <Stars value={t.rating} size={12} /></b>
+          <small>{t.business && `${t.business} · `}{t.card ? `Card /${t.card}` : 'Website'} · <span className={`tag t-${t.status}`}>{STATUS[t.status]}</span></small>
+          {t.title && <b className="rvw-t">{t.title}</b>}<span className="rvw-txt">{t.text}</span>
+          {t.photos.length > 0 && <span className="rvw-ph">{t.photos.map(p => <a key={p} href={uploadUrl(p)}><img src={uploadUrl(p)} alt="" /></a>)}</span>}
+        </span></div>
+        <div className="acts">
+          {t.status !== 'approved' && <button className="btn xs" onClick={() => act(t.id, 'approved')}>Show</button>}
+          {t.status !== 'rejected' && <button className="btn xs light" onClick={() => act(t.id, 'rejected')}>Hide</button>}
+          <button className="btn xs ghost" onClick={() => act(t.id, 'delete')} aria-label="Delete"><F.FaTrash /></button>
+        </div>
+      </div>)}
+      {!d.items.length && <div className="empty">No reviews here</div>}
+    </div>
+    {d.pages > 1 && <Pager page={q.p} pages={d.pages} go={p => setQ({ ...q, p })} />}
+  </>
+}
+
+// ---------- settings ----------
+function Settings({ logout }) {
+  const [pw, setPw] = useState('')
+  const [msg, setMsg] = useState(null)
+  async function changePw(e) {
+    e.preventDefault()
+    try { await api.post('password', { np: pw }); setPw(''); setMsg({ ok: 'Password changed' }) } catch (x) { setMsg({ err: x.message }) }
+  }
+  return <div className="set-grid">
+    <section className="panel">
+      <h3><F.FaMobileScreen /> Admin app</h3>
+      <p className="hint">Install the admin panel on your phone or laptop - it opens like an app and shows a number on its icon when something new comes in.</p>
+      <InstallButton className="btn" />
+    </section>
+    <section className="panel">
+      <h3><F.FaLink /> "Create My Card" form</h3>
+      <p className="hint">Send this link to new customers - what they fill in shows up under Cards as a New request.</p>
+      <code className="set-code">{createLink()}</code>
+      <div className="acts">
+        <CopyBtn text={createLink()} />
+        <a className="btn sm light" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}><F.FaWhatsapp /> Share on WhatsApp</a>
+      </div>
+    </section>
+    <section className="panel">
+      <h3><F.FaNewspaper /> Blog</h3>
+      <p className="hint">Write posts that bring visitors from Google.</p>
+      <Link className="btn sm light" to="/admin/blog">Open blog</Link>
+    </section>
+    <section className="panel">
+      <h3><F.FaMagnifyingGlassChart /> SEO (Google)</h3>
+      <p className="hint">Google titles and descriptions, Search Console, Analytics, business details and FAQ.</p>
+      <Link className="btn sm light" to="/admin/seo">Open SEO</Link>
+    </section>
+    <section className="panel">
+      <h3><F.FaStar /> Reviews</h3>
+      <p className="hint">Hide or delete reviews of the website and of the cards.</p>
+      <Link className="btn sm light" to="/admin/reviews">Open reviews</Link>
+    </section>
+    <section className="panel">
+      <h3><F.FaFileCsv /> Export</h3>
+      <p className="hint">Download all cards with their contact details as a spreadsheet (CSV).</p>
+      <a className="btn sm light" href={apiUrl('csv')}><F.FaDownload /> Download CSV</a>
+    </section>
+    <form className="panel" onSubmit={changePw}>
+      <h3><F.FaKey /> Change password</h3>
+      <label className="f"><span>New password (8+ characters)</span><input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /></label>
+      {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
+      <button className="btn sm">Update password</button>
+    </form>
+    <section className="panel">
+      <h3><F.FaUser /> Account</h3>
+      <div className="acts">
+        <a className="btn sm light" href={APP.base}><F.FaGlobe /> View website</a>
+        <button type="button" className="btn sm ghost" onClick={logout}><F.FaRightFromBracket /> Logout</button>
+      </div>
+    </section>
+  </div>
+}
+
+// ---------- printable card + QR ----------
+function Print() {
+  const { id } = useParams()
+  const [card, setCard] = useState(null)
+  const [qr, setQr] = useState('')
+  const [busy, setBusy] = useState('')
+  const front = useRef(), back = useRef()
+  useEffect(() => { api.get('get', { id }).then(d => setCard({ ...emptyCard(d.card.theme), ...d.card })) }, [id])
+  async function save(side) {
+    setBusy(side)
+    try { await downloadCard((side === 'front' ? front : back).current.firstChild, `${card.slug}-card-${side}.png`) } finally { setBusy('') }
+  }
+  if (!card) return <div className="spinner" />
+  return (
+    <div className="print-page">
+      <p className="no-print"><Link to={`/admin/edit/${id}`}>&larr; Back to edit</Link></p>
+      <h2 className="no-print">Printed card - {card.business || card.name}</h2>
+      <p className="hint no-print">The design is made from the card's details and colours. Download both sides and send them to the printer
+        (85.6 × 54 mm PVC card), or print at 100% scale. The back is the same {APP.siteName} logo for every card.</p>
+      <div className="print-sides">
+        <figure><div ref={front} className="print-card"><NfcCard card={card} url={card.url} /></div>
+          <figcaption className="no-print"><b>Front</b><button className="btn sm" disabled={!!busy} onClick={() => save('front')}><F.FaDownload /> {busy === 'front' ? 'Preparing...' : 'Download front'}</button></figcaption></figure>
+        <figure><div ref={back} className="print-card"><NfcBack /></div>
+          <figcaption className="no-print"><b>Back</b><button className="btn sm" disabled={!!busy} onClick={() => save('back')}><F.FaDownload /> {busy === 'back' ? 'Preparing...' : 'Download back'}</button></figcaption></figure>
+      </div>
+      <div className="box no-print print-info" style={themeVars(card)}>
+        <Qr text={card.url} size={140} onData={setQr} />
+        <div>
+          <b>Card link (write this to the NFC chip)</b>
+          <code>{card.url}</code>
+          <div className="up-btns">
+            <button className="btn sm" onClick={() => window.print()}><F.FaPrint /> Print both sides</button>
+            {qr && <a className="btn sm light" href={qr} download={`${card.slug}-qr.png`}><F.FaQrcode /> Download QR</a>}
+            <CopyBtn text={card.url} label="Copy link" />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

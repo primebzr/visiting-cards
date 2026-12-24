@@ -1,0 +1,12 @@
+# Private settings (passwords) - only on each server / PC, never in git
+/api/config.local.php
+
+# Customer data and photos - live on the server only
+/setup/database.sql
+/uploads/*
+!/uploads/.htaccess
+
+# Build tools and local runtime
+/frontend/node_modules/
+/.runtime/
+*.log
