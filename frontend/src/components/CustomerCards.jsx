@@ -30,15 +30,16 @@ export function Item({ c }) {
   const [ref, near] = useNearScreen()
   const who = c.business || c.name
   const sub = [c.business && c.business !== c.name ? c.name : '', c.title].filter(Boolean).join(' · ')
+  // the printed card always shows an email and a website: the customer's own, else demo ones made from the card's name
+  const demo = (c.slug || 'yourbusiness').replace(/[^a-z0-9]/gi, '').toLowerCase()
+  const pvc = { ...c, email: c.email || `info@${demo}.com`, website: c.website || `www.${demo}.com` }
   const inner = <>
     <div className="s-design-phone">{near ? <Phone url={c.url}><CardView card={c} preview /></Phone> : <div className="phone sk" />}</div>
-    <div className="s-side">
-      <div className="s-pvc">{near ? <NfcCard card={c} url={c.url} /> : <div className="nfc sk" />}</div>
-      <div className="s-info">
-        <b className="s-design-name">{who}</b>
-        {sub && <small>{sub}</small>}
-        {c.url && <span className="s-open">Open card <F.FaArrowRight /></span>}
-      </div>
+    <div className="s-pvc">{near ? <NfcCard card={pvc} url={c.url} /> : <div className="nfc sk" />}</div>
+    <div className="s-info">
+      <b className="s-design-name">{who}</b>
+      {sub && <small>{sub}</small>}
+      {c.url && <span className="s-open">Open card <F.FaArrowRight /></span>}
     </div>
   </>
   return (

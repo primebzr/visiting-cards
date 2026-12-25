@@ -405,14 +405,13 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 /* customer card box (home slider + Card designs page): phone on the left; PVC card, name and "Open card" on the right */
 .s-design{flex:0 0 600px;scroll-snap-align:start;border-radius:24px;border:1px solid var(--line);background:linear-gradient(150deg,color-mix(in srgb,var(--p,#b8932a) 10%,#fff),#fffdf8 62%);box-shadow:0 10px 28px rgba(60,40,10,.08);transition:box-shadow .25s,border-color .25s}
 .s-design:hover{box-shadow:0 18px 44px rgba(60,40,10,.16);border-color:color-mix(in srgb,var(--p,#b8932a) 45%,var(--line))}
-.s-duo{display:flex;align-items:center;gap:24px;padding:22px;color:inherit;text-decoration:none}
-.s-design-phone{flex:none;width:240px;pointer-events:none}
+.s-duo{display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;grid-template-areas:"phone ." "phone pvc" "phone info" "phone .";column-gap:24px;row-gap:18px;padding:22px;color:inherit;text-decoration:none}
+.s-design-phone{grid-area:phone;width:240px;pointer-events:none}
 .s-design .phone{max-width:240px;box-shadow:0 0 0 2px #3a3122,0 18px 36px rgba(60,40,10,.25)}
-.s-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:18px}
-.s-pvc{width:100%}
+.s-pvc{grid-area:pvc;width:100%;min-width:0;position:relative;z-index:2}
 .s-pvc .nfc{box-shadow:0 14px 30px rgba(60,40,10,.22)}
 .nfc.sk{background:#efe5cf;box-shadow:none}
-.s-info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.s-info{grid-area:info;display:flex;flex-direction:column;gap:4px;min-width:0}
 .s-design-name{font-size:19px;line-height:1.25;font-weight:800;color:var(--head);overflow-wrap:anywhere}
 .s-info small{color:var(--muted);font-size:14px;line-height:1.4}
 .s-open{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:10px 16px;border-radius:99px;background:var(--btn-grad);color:#fff;font-size:14px;font-weight:700;box-shadow:0 8px 18px rgba(125,97,22,.25)}
@@ -420,10 +419,11 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .d-grid .s-design{flex:none;width:100%}
 @media (max-width:640px){
   .s-design{flex-basis:86vw}
-  .s-duo{flex-direction:column;gap:18px;padding:18px}
-  .s-design-phone{width:210px}
-  .s-design .phone{max-width:210px}
-  .s-side{width:100%;align-items:stretch}
+  /* phones: like before - the phone on the right and the PVC card at its lower left, covering only the phone's bottom edge */
+  .s-duo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;grid-template-areas:"stage" "info";row-gap:16px;padding:18px}
+  .s-design-phone{grid-area:stage;justify-self:end;width:min(200px,64%);margin-bottom:84px}
+  .s-design .phone{max-width:200px}
+  .s-pvc{grid-area:stage;align-self:end;justify-self:start;width:62%}
   .s-info{align-items:center;text-align:center}
   .s-open{align-self:center}
 }
