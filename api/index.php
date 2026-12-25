@@ -760,15 +760,15 @@ case 'payOrder': // public: starts an online payment - makes a Razorpay order fo
   throttle('pay', 20);
   $c = payCfg();
   if($c['rzpKey'] === '' || $c['rzpSecret'] === '') fail('Online payment is not set up yet. Please pay by UPI or message us on WhatsApp.');
-  $name = trim(mb_substr((string)($in['name'] ?? ''), 0, 80)); $phone = trim(mb_substr((string)($in['phone'] ?? ''), 0, 30)); $biz = trim(mb_substr((string)($in['business'] ?? ''), 0, 120));
-  if($name === '' || strlen(preg_replace('/\D/', '', $phone)) < 10) fail('Please enter your name and a valid mobile number');
+  $email = mb_strtolower(trim(mb_substr((string)($in['email'] ?? ''), 0, 120)));
+  if(!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Please enter your email address');
   $price = payPrice()['price']; // festival offer included, worked out here (never taken from the browser)
   $ch = curl_init('https://api.razorpay.com/v1/orders');
   curl_setopt_array($ch, [CURLOPT_POST => 1, CURLOPT_RETURNTRANSFER => 1, CURLOPT_TIMEOUT => 20, CURLOPT_USERPWD => $c['rzpKey'].':'.$c['rzpSecret'],
-    CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => json_encode(['amount' => $price * 100, 'currency' => 'INR', 'receipt' => 'card-'.time(), 'notes' => ['name' => $name, 'phone' => $phone]])]);
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => json_encode(['amount' => $price * 100, 'currency' => 'INR', 'receipt' => 'card-'.time(), 'notes' => ['email' => $email, 'phone' => $phone]])]);
   $res = json_decode((string)curl_exec($ch), true); curl_close($ch);
   if(empty($res['id'])) fail('Could not start the payment. Please try again or pay by UPI.', 502);
-  db()->prepare("INSERT INTO payments(name,phone,business,amount,method,order_id,status) VALUES(?,?,?,?, 'razorpay', ?, 'created')")->execute([$name, $phone, $biz, $price, $res['id']]);
+  db()->prepare("INSERT INTO payments(name,email,phone,business,amount,method,order_id,status) VALUES('',?,'','',?, 'razorpay', ?, 'created')")->execute([$email, $price, $res['id']]);
   out(['order' => $res['id'], 'key' => $c['rzpKey'], 'amount' => $price * 100, 'name' => SITE_NAME]);
 
 case 'payVerify': // public: Razorpay sends back order + payment id + signature; only a valid signature marks it paid
@@ -779,7 +779,7 @@ case 'payVerify': // public: Razorpay sends back order + payment id + signature;
   if(!($row = $q->fetch())) fail('Payment not found', 404);
   if($row['status'] !== 'paid'){
     db()->prepare("UPDATE payments SET status='paid', payment_id=? WHERE id=?")->execute([$p, $row['id']]);
-    logAct('payment', 'Paid online Rs '.$row['amount'].' - '.$row['name'].' ('.$row['phone'].')', null, (int)$row['id']);
+    logAct('payment', 'Paid online Rs '.$row['amount'].' - '.($row['email'] ?: $row['name'].' ('.$row['phone'].')'), null, (int)$row['id']);
   }
   out(['ok' => 1, 'id' => (int)$row['id']]);
 
@@ -787,13 +787,13 @@ case 'payUpi': // public: buyer paid by UPI or bank transfer and types the trans
   throttle('payupi', 10);
   $c = payCfg();
   $how = ($in['method'] ?? '') === 'bank' ? 'bank' : 'upi';
-  $name = trim(mb_substr((string)($in['name'] ?? ''), 0, 80)); $phone = trim(mb_substr((string)($in['phone'] ?? ''), 0, 30)); $biz = trim(mb_substr((string)($in['business'] ?? ''), 0, 120));
+  $email = mb_strtolower(trim(mb_substr((string)($in['email'] ?? ''), 0, 120)));
   $utr = preg_replace('/[^A-Za-z0-9]/', '', (string)($in['utr'] ?? ''));
-  if($name === '' || strlen(preg_replace('/\D/', '', $phone)) < 10) fail('Please enter your name and a valid mobile number');
+  if(!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Please enter your email address');
   if(strlen($utr) < 6 || strlen($utr) > 30) fail($how === 'bank' ? 'Please enter the transaction / reference number (UTR) from your bank app' : 'Please enter the UPI transaction ID (UTR / reference number) from your UPI app');
-  db()->prepare("INSERT INTO payments(name,phone,business,amount,method,utr,status) VALUES(?,?,?,?,?,?, 'claimed')")->execute([$name, $phone, $biz, $price = payPrice()['price'], $how, $utr]);
+  db()->prepare("INSERT INTO payments(name,email,phone,business,amount,method,utr,status) VALUES('',?,'','',?,?,?, 'claimed')")->execute([$email, $price = payPrice()['price'], $how, $utr]);
   $id = (int)db()->lastInsertId();
-  logAct('payment', ($how === 'bank' ? 'Bank transfer' : 'UPI payment').' to check: Rs '.$price.' - '.$name.' ('.$phone.'), UTR '.$utr, null, $id);
+  logAct('payment', ($how === 'bank' ? 'Bank transfer' : 'UPI payment').' to check: Rs '.$price.' - '.$email.', UTR '.$utr, null, $id);
   out(['ok' => 1, 'id' => $id]);
 
 case 'payList': // admin: 30 per page, newest first
@@ -808,7 +808,7 @@ case 'paySet': // admin: a UPI payment checked in the bank -> verified, or not r
   $s = (string)($in['status'] ?? '');
   if(!in_array($s, ['verified', 'failed', 'claimed'], true)) fail('Bad status');
   $q = db()->prepare("UPDATE payments SET status=? WHERE id=? AND method IN ('upi','bank')"); $q->execute([$s, (int)($in['id'] ?? 0)]);
-  if($q->rowCount()) logAct('payment', 'UPI payment #'.(int)$in['id'].' marked '.$s.' by '.($_SESSION['email'] ?? 'admin'), null, (int)$in['id']);
+  if($q->rowCount()) logAct('payment', 'Payment #'.(int)$in['id'].' marked '.$s.' by '.($_SESSION['email'] ?? 'admin'), null, (int)$in['id']);
   out(['ok' => 1]);
 
 case 'payCfgGet': // Super Admin: settings, the secret only as "saved"

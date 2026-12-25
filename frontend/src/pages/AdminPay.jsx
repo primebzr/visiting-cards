@@ -31,15 +31,16 @@ export default function AdminPay() {
         : !d.items.length ? <p className="hint">No payments yet.</p>
         : <div className="adm-list">
           {d.items.map(p => <div key={p.id} className="adm-row pay-row">
-            <span className="who"><span><b>{p.name} · ₹{Number(p.amount).toLocaleString('en-IN')}</b>
-              <small>{p.phone}{p.business && ` · ${p.business}`} · {when(p.created)}</small>
+            <span className="who"><span><b>{p.email || p.name} · ₹{Number(p.amount).toLocaleString('en-IN')}</b>
+              <small>{[!p.email && p.phone, p.business, when(p.created)].filter(Boolean).join(' · ')}</small>
               <small>{p.method === 'upi' ? <>UPI · UTR <code>{p.utr}</code></> : p.method === 'bank' ? <>Bank transfer · UTR <code>{p.utr}</code></> : <>Online · {p.payment_id}</>}</small></span></span>
             <div className="adm-meta">
               <span className={`tag ${ST[p.status]?.[1] || ''}`}>{ST[p.status]?.[0] || p.status}</span>
               {(p.method === 'upi' || p.method === 'bank') && p.status === 'claimed' && <>
                 <button className="btn sm" onClick={() => mark(p, 'verified')}><F.FaCheck /> Received</button>
                 <button className="btn sm light" onClick={() => mark(p, 'failed')}>Not received</button></>}
-              <a className="btn sm light" href={waUrl(wa(p.phone), `Hi ${p.name}, about your payment of ₹${p.amount}`)} target="_blank" rel="noopener"><F.FaWhatsapp /></a>
+              {p.email ? <a className="btn sm light" href={`mailto:${p.email}?subject=${encodeURIComponent(`Your payment of ₹${p.amount}`)}`} aria-label="Email"><F.FaEnvelope /></a>
+                : <a className="btn sm light" href={waUrl(wa(p.phone), `Hi ${p.name}, about your payment of ₹${p.amount}`)} target="_blank" rel="noopener"><F.FaWhatsapp /></a>}
             </div>
           </div>)}
         </div>}

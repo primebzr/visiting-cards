@@ -28,7 +28,7 @@ foreach ([
 ] as $k => $v) { defined($k) || define($k, $v); }
 // ====================
 
-const SCHEMA = 15; // bump when migrate() gets new steps
+const SCHEMA = 16; // bump when migrate() gets new steps
 
 function db(){
   static $db;
@@ -86,6 +86,7 @@ function migrate($db){
   $db->exec("CREATE TABLE IF NOT EXISTS payments(id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80), phone VARCHAR(30), business VARCHAR(120) DEFAULT '',
     amount INT, method VARCHAR(12), order_id VARCHAR(40) DEFAULT '', payment_id VARCHAR(40) DEFAULT '', utr VARCHAR(40) DEFAULT '',
     status VARCHAR(12) DEFAULT 'created', created TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX st_id(status, id), INDEX ord(order_id)) CHARACTER SET utf8mb4");
+  $alter("ALTER TABLE payments ADD email VARCHAR(120) DEFAULT '' AFTER name"); // the Payment page asks only for the email
   // blog posts (body = cleaned HTML from the admin editor)
   $db->exec("CREATE TABLE IF NOT EXISTS posts(id INT AUTO_INCREMENT PRIMARY KEY, slug VARCHAR(190) UNIQUE, title VARCHAR(200), excerpt VARCHAR(400) DEFAULT '',
     body MEDIUMTEXT, cover VARCHAR(40) DEFAULT '', category VARCHAR(60) DEFAULT '', tags VARCHAR(300) DEFAULT '', seoTitle VARCHAR(120) DEFAULT '',
