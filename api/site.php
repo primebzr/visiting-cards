@@ -38,6 +38,7 @@ const SITE_MENU = [
 function siteHeader(){
   $site = origin().basePath(); $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
   $here = explode('/', trim(substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen(basePath()) - 1), '/'))[0];
+  echo festivalHtml();
   echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'" aria-label="'.$e(SITE_NAME).' home"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
     .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.(($c = trim(($m[0] === 'account' ? 'acc ' : '').($here === $m[0] ? 'on' : ''))) ? ' class="'.$c.'"' : '').($here === $m[0] ? ' aria-current="page"' : '').'>'.'<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'.$m[2].'"/></svg>'.$m[1].'</a>', SITE_MENU))
     .'</nav>'
@@ -75,7 +76,7 @@ function siteFooterHtml(){
       .'<p>Smart NFC &amp; QR digital visiting cards for shops, clinics, professionals and service businesses.</p>'
       .'<a class="sfoot-btn" href="'.$e($site).'create-my-card">Create My Card</a></div>'
     .'<nav><b>Explore</b>'.$link('how-it-works', 'How it works').$link('customers', 'Card designs').$link('cards', 'All cards').$link('blog', 'Blog').$link('faq', 'FAQ').'</nav>'
-    .'<nav><b>Company</b>'.$link('about-us', 'About us').$link('contact-us', 'Contact us').$link('create-my-card', 'Create My Card').'</nav>'
+    .'<nav><b>Company</b>'.$link('about-us', 'About us').$link('contact-us', 'Contact us').$link('create-my-card', 'Create My Card').$link('payment', 'Payment').'</nav>'
     .'<nav><b>Policies</b>'.$link('privacy-policy', 'Privacy Policy').$link('terms-and-conditions', 'Terms &amp; Conditions').$link('refund-policy', 'Refund Policy').'</nav>'
     .'<div class="sfoot-contact"><b>Contact</b><a href="https://wa.me/'.$e(SITE_WHATSAPP).'" target="_blank" rel="noopener" aria-label="WhatsApp '.$e($phone).'"><svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.2 2.9 1.1 3.4.9 4.1.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>'.$e($phone).'</a>'
       .($org['email'] ? '<a href="mailto:'.$e($org['email']).'">'.$e($org['email']).'</a>' : '').($social ? '<div class="sfoot-social">'.$social.'</div>' : '').'</div>'

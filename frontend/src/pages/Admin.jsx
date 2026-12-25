@@ -15,6 +15,7 @@ import { downloadCard } from '../cardImage'
 import Qr from '../components/Qr'
 import InstallButton, { useAppManifest } from '../components/AppInstall'
 import AdminSeo from './AdminSeo'
+import AdminPay from './AdminPay'
 import { BlogEdit, BlogList } from './AdminBlog'
 import { ClaudeHelp, Team, isSuper, me } from './AdminTeam'
 import './admin.css'
@@ -27,8 +28,8 @@ const CARD_STATUS = { request: 'New request', draft: 'Draft (owner to fill)', pe
 const ENQ_TYPE = { booking: ['Booking', F.FaCalendarCheck], message: ['Message', F.FaEnvelope], callback: ['Call back', F.FaPhoneVolume], order: ['Order', F.FaCartShopping] }
 // activity log groups
 const ACT = { request: ['Owner requests', F.FaUserPlus], owner: ['Owner updates', F.FaPenToSquare], card: ['Card changes', F.FaIdCard],
-  enquiry: ['Customer enquiries', F.FaInbox], review: ['Reviews', F.FaStar], blog: ['Blog', F.FaNewspaper], login: ['Logins & team', F.FaRightToBracket], claude: ['Claude Help', F.FaRobot] }
-const TITLES = { '': 'Dashboard', cards: 'Cards', new: 'New card', edit: 'Edit card', print: 'Print card', activity: 'Activity log', reviews: 'Reviews', blog: 'Blog', seo: 'SEO', settings: 'Settings', team: 'Team', claude: 'Claude Help' }
+  enquiry: ['Customer enquiries', F.FaInbox], review: ['Reviews', F.FaStar], blog: ['Blog', F.FaNewspaper], payment: ['Payments', F.FaIndianRupeeSign], login: ['Logins & team', F.FaRightToBracket], claude: ['Claude Help', F.FaRobot] }
+const TITLES = { '': 'Dashboard', cards: 'Cards', new: 'New card', edit: 'Edit card', print: 'Print card', activity: 'Activity log', reviews: 'Reviews', blog: 'Blog', seo: 'SEO', payments: 'Payments', settings: 'Settings', team: 'Team', claude: 'Claude Help' }
 const waNum = p => { const d = digits(p); return d.length === 10 ? '91' + d : d }
 const when = s => new Date(String(s).replace(' ', 'T')).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 const day = s => new Date(String(s).replace(' ', 'T')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
@@ -65,7 +66,7 @@ export default function Admin() {
   const sup = isSuper()
   // Admin: daily work. Super Admin: also team, SEO, activity log and Claude Help
   const links = [['/admin', 'Dashboard', F.FaGaugeHigh, 0], ['/admin/cards', 'Cards', F.FaIdCard, todo], ['/admin/new', 'New card', F.FaPlus, 0],
-    sup && ['/admin/activity', 'Activity log', F.FaClockRotateLeft, 0], ['/admin/reviews', 'Reviews', F.FaStar, 0], ['/admin/blog', 'Blog', F.FaNewspaper, 0],
+    sup && ['/admin/activity', 'Activity log', F.FaClockRotateLeft, 0], ['/admin/reviews', 'Reviews', F.FaStar, 0], ['/admin/blog', 'Blog', F.FaNewspaper, 0], ['/admin/payments', 'Payments', F.FaIndianRupeeSign, 0],
     sup && ['/admin/seo', 'SEO', F.FaMagnifyingGlassChart, 0], sup && ['/admin/team', 'Team', F.FaUsersGear, 0],
     sup && ['/admin/claude', 'Claude Help', F.FaRobot, dash?.super?.claudeOpen || 0], ['/admin/settings', 'Settings', F.FaGear, 0]].filter(Boolean)
 
@@ -107,6 +108,7 @@ export default function Admin() {
             <Route path="blog" element={<BlogList />} />
             <Route path="blog/new" element={<BlogEdit />} />
             <Route path="blog/:id" element={<BlogEdit />} />
+            <Route path="payments" element={<AdminPay />} />
             <Route path="seo" element={sup ? <AdminSeo /> : <Navigate to="/admin" replace />} />
             <Route path="team" element={sup ? <Team /> : <Navigate to="/admin" replace />} />
             <Route path="claude" element={sup ? <ClaudeHelp /> : <Navigate to="/admin" replace />} />

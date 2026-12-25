@@ -177,6 +177,6 @@ $head = '<base href="'.$e($base).'dist/">'
 
 $html = preg_replace_callback('#<title>.*?</title>#s', fn() => '<title>'.$e($title).'</title>', $html); // a callback: $1 or \\1 in a title stays as typed
 $html = str_replace('<html lang="en">', '<html lang="en-IN">', $html);
-$html = str_replace('<div id="root"></div>', '<div id="root"><div class="boot" aria-hidden="true"><i></i></div>'.($body ? '<main class="ssr">'.$body.'</main>' : '').'</div>', $html);
+$html = str_replace('<div id="root"></div>', (!$card && !$appKey ? festivalHtml() : '').'<div id="root"><div class="boot" aria-hidden="true"><i></i></div>'.($body ? '<main class="ssr">'.$body.'</main>' : '').'</div>', $html);
 $at = stripos($html, '<meta charset="UTF-8">');
 echo $at === false ? $head.$html : substr_replace($html, $head, $at + strlen('<meta charset="UTF-8">'), 0);

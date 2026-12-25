@@ -18,6 +18,7 @@ const OwnerFill = lazy(() => import('./pages/OwnerFill'))
 const Login = lazy(() => import('./pages/Login'))
 const Start = lazy(() => import('./pages/Start'))
 const Designs = lazy(() => import('./pages/Designs'))
+const Pay = lazy(() => import('./pages/Pay'))
 
 // keep the install prompt for our own "Add to Home Screen" button
 window.addEventListener('beforeinstallprompt', e => {
@@ -46,6 +47,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/dashboard/*" element={<Navigate to="/" replace />} />
         <Route path="/create-my-card" element={<Start />} />
         <Route path="/customers" element={<Designs />} />
+        <Route path="/payment" element={<Pay />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

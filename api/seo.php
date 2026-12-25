@@ -17,6 +17,8 @@ const SEO_PAGES = [
                   'Tip-Top-NFC makes NFC and QR digital visiting cards for shops, clinics, professionals and service businesses in India. Learn who we are and how we work.'],
   'contact'   => ['contact-us', 'Contact Us | Tip-Top-NFC Digital Visiting Cards',
                   'Talk to Tip-Top-NFC on WhatsApp or email about NFC and QR digital visiting cards for your business - orders, changes and support.'],
+  'pay'       => ['payment', 'Pay for Your NFC Visiting Card - ₹899 | Tip-Top-NFC',
+                  'Pay ₹899 for your NFC + QR digital visiting card by UPI (Google Pay, PhonePe, Paytm, BHIM) or online. Help on WhatsApp.'],
   'faq'       => ['faq', 'FAQ - NFC Digital Visiting Card Questions | Tip-Top-NFC',
                   'Answers to common questions about NFC digital visiting cards: how they work, which phones they work on, updates, delivery, privacy and refunds.'],
   'privacy'   => ['privacy-policy', 'Privacy Policy | Tip-Top-NFC Digital Visiting Cards', 'Read how Tip-Top-NFC collects, uses and protects the personal information of our customers and the people who open their cards.'],
@@ -38,7 +40,7 @@ function seoDefaults(){
   $pages['home']['keywords'] = 'nfc visiting card, digital visiting card, smart business card, nfc business card india, qr visiting card, digital business card';
   return [
     'h1' => 'Smart NFC & QR Digital Visiting Cards',
-    'ogImage' => '', 'google' => '', 'bing' => '', 'ga' => '', 'noindex' => false, 'headCode' => '',
+    'ogImage' => '', 'google' => '', 'bing' => '', 'ga' => '', 'noindex' => false, 'nofest' => false, 'headCode' => '',
     'org' => ['name' => SITE_NAME, 'phone' => '+'.SITE_WHATSAPP, 'email' => 'connect@primebzr.com', 'address' => '', 'city' => '', 'state' => '', 'pincode' => '',
               'instagram' => '', 'facebook' => '', 'youtube' => '', 'linkedin' => ''],
     'pages' => $pages,
@@ -54,6 +56,7 @@ function seoSettings(){
   $saved = json_decode(setting('seo') ?: '{}', true) ?: [];
   foreach(['h1', 'ogImage', 'google', 'bing', 'ga', 'headCode'] as $k) if(isset($saved[$k]) && $saved[$k] !== '') $d[$k] = $saved[$k];
   $d['noindex'] = !empty($saved['noindex']);
+  $d['nofest'] = !empty($saved['nofest']);
   foreach($d['org'] as $k => $v) if(!empty($saved['org'][$k])) $d['org'][$k] = $saved['org'][$k];
   foreach($d['pages'] as $p => $v) foreach($v as $k => $x) if(!empty($saved['pages'][$p][$k])) $d['pages'][$p][$k] = $saved['pages'][$p][$k];
   if(!empty($saved['faq'])) $d['faq'] = $saved['faq'];
@@ -68,7 +71,7 @@ function seoClean($in){
   $code = fn($v) => preg_match('/content=["\']([^"\']+)/i', (string)$v, $m) ? $str($m[1], 120) : $str($v, 120);
   $o = ['h1' => $str($in['h1'] ?? '', 120), 'ogImage' => preg_match('/^[a-f0-9]+\.(jpg|png|webp)$/', (string)($in['ogImage'] ?? '')) ? $in['ogImage'] : '',
         'google' => $code($in['google'] ?? ''), 'bing' => $code($in['bing'] ?? ''), 'ga' => preg_match('/^G-[A-Z0-9]{4,20}$/i', $str($in['ga'] ?? '')) ? strtoupper($str($in['ga'])) : '',
-        'noindex' => !empty($in['noindex']), 'headCode' => mb_substr((string)($in['headCode'] ?? ''), 0, 5000), 'org' => [], 'pages' => [], 'faq' => []];
+        'noindex' => !empty($in['noindex']), 'nofest' => !empty($in['nofest']), 'headCode' => mb_substr((string)($in['headCode'] ?? ''), 0, 5000), 'org' => [], 'pages' => [], 'faq' => []];
   foreach(array_keys(seoDefaults()['org']) as $k)
     $o['org'][$k] = in_array($k, ['instagram', 'facebook', 'youtube', 'linkedin']) ? $url($in['org'][$k] ?? '') : $str($in['org'][$k] ?? '', 200);
   foreach(array_keys(SEO_PAGES) as $p)

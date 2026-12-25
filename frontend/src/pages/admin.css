@@ -383,3 +383,6 @@
 .ch-del{margin-left:auto;background:none;border:0;color:#dc2626;font-size:16px;padding:6px 8px;cursor:pointer;border-radius:8px}
 .ch-del:hover{background:#fde8e8}
 @media (max-width:575px){.ch-file-in{max-width:none;flex:1 1 100%}.ch-send .btn{flex:1 1 100%;justify-content:center}}
+
+/* Payments list: status + buttons in one row */
+.pay-row .adm-meta{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 8px}

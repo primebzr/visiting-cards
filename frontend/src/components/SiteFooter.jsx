@@ -31,6 +31,7 @@ export default function SiteFooter() {
           <a href={`${APP.base}about-us`}>About us</a>
           <a href={`${APP.base}contact-us`}>Contact us</a>
           <Link to="/create-my-card">Create My Card</Link>
+          <Link to="/payment">Payment</Link>
         </nav>
         <nav aria-label="Policies">
           <b>Policies</b>

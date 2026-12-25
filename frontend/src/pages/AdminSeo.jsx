@@ -95,6 +95,7 @@ export default function AdminSeo() {
       </section>
       <section className="panel">
         <h3><F.FaCode /> Advanced</h3>
+        <label className="check"><input type="checkbox" checked={!s.nofest} onChange={e => set('nofest', !e.target.checked)} /> Festival decorations: greeting bar, lights and falling diyas / snow on festival days (automatic)</label>
         <label className="check"><input type="checkbox" checked={s.noindex} onChange={e => set('noindex', e.target.checked)} /> Hide the whole website from Google (only while testing - keep this OFF when live)</label>
         <label className="f"><span>Extra code for the &lt;head&gt; of every public page (e.g. Facebook Pixel) - only paste code you trust</span>
           <textarea rows={4} value={s.headCode} onChange={e => set('headCode', e.target.value)} placeholder="<script>...</script>" /></label>

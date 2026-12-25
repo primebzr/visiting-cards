@@ -28,7 +28,7 @@ foreach ([
 ] as $k => $v) { defined($k) || define($k, $v); }
 // ====================
 
-const SCHEMA = 14; // bump when migrate() gets new steps
+const SCHEMA = 15; // bump when migrate() gets new steps
 
 function db(){
   static $db;
@@ -82,6 +82,10 @@ function migrate($db){
     $db->exec("INSERT INTO activity(type,text,card_id,ref,created) SELECT 'review', CONCAT(rating, ' star review by ', name), card_id, id, created FROM testimonials");
     $db->exec("INSERT INTO activity(type,text,card_id,ref,created) SELECT 'enquiry', type, card_id, id, created FROM enquiries ORDER BY created");
   }
+  // payments for a card (Payment page): online (Razorpay, checked by its signature) or UPI with the transaction ID the buyer types (admin checks it)
+  $db->exec("CREATE TABLE IF NOT EXISTS payments(id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80), phone VARCHAR(30), business VARCHAR(120) DEFAULT '',
+    amount INT, method VARCHAR(12), order_id VARCHAR(40) DEFAULT '', payment_id VARCHAR(40) DEFAULT '', utr VARCHAR(40) DEFAULT '',
+    status VARCHAR(12) DEFAULT 'created', created TIMESTAMP DEFAULT CURRENT_TIMESTAMP, INDEX st_id(status, id), INDEX ord(order_id)) CHARACTER SET utf8mb4");
   // blog posts (body = cleaned HTML from the admin editor)
   $db->exec("CREATE TABLE IF NOT EXISTS posts(id INT AUTO_INCREMENT PRIMARY KEY, slug VARCHAR(190) UNIQUE, title VARCHAR(200), excerpt VARCHAR(400) DEFAULT '',
     body MEDIUMTEXT, cover VARCHAR(40) DEFAULT '', category VARCHAR(60) DEFAULT '', tags VARCHAR(300) DEFAULT '', seoTitle VARCHAR(120) DEFAULT '',
@@ -147,4 +151,12 @@ require __DIR__.'/blog.php';
 const REAL_CARDS = "status='approved' AND data NOT LIKE '%\"sample\":true%'";
 function slugify($s){ return trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($s)), '-'); }
 require __DIR__.'/site.php';
+require __DIR__.'/festival.php';
 require __DIR__.'/dir.php';
+
+// Payment page settings (Super Admin -> Payment): price in rupees, UPI ID + name, Razorpay keys (the secret never leaves the server)
+function payCfg(){
+  $c = json_decode(setting('pay') ?: '{}', true) ?: [];
+  return ['price' => max(1, (int)($c['price'] ?? 899)), 'upi' => (string)($c['upi'] ?? ''), 'payee' => (string)($c['payee'] ?? ''),
+          'rzpKey' => (string)($c['rzpKey'] ?? ''), 'rzpSecret' => (string)($c['rzpSecret'] ?? '')];
+}
