@@ -282,7 +282,6 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 
 /* ---------- phones: app-like layout ---------- */
 .tabbar{display:none}
-.s-hero-inst{display:none}
 .lp .app-inst .btn span{display:inline}
 @media (max-width:760px){
   .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:95;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:#fffdf8;border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(60,40,10,.08);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
@@ -295,9 +294,6 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
   .site.lp:has(.tabbar){padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
   .s-foot-bar .wrap{padding-right:0}
   .s-nav-cta{display:none}.s-burger{margin-left:auto}
-  .s-hero-inst{display:inline-flex;margin:14px auto 0}
-  .s-hero-pts{gap:8px;margin-top:16px}
-  .s-hero-pts li{background:var(--ink-900);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:12.5px}
   /* how it works: short rows instead of big boxes */
   .s-steps{gap:10px;margin-top:18px}
   .s-steps>div{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;text-align:left;padding:14px 16px;align-items:center}
@@ -311,7 +307,7 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
   .s-post b{font-size:15.5px}
   .s-post>span{padding:12px 14px 14px}
 }
-@media (display-mode:standalone){.s-nav{padding-top:env(safe-area-inset-top,0px)}.s-hero-inst,.app-inst{display:none!important}}
+@media (display-mode:standalone){.s-nav{padding-top:env(safe-area-inset-top,0px)}.app-inst{display:none!important}}
 /* sticky WhatsApp button with a soft pulse (same as PrimeBzr) */
 .site .wa-fab{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:96;width:60px;height:60px;border-radius:50%;background:#25d366;color:#fff!important;display:flex;align-items:center;justify-content:center;font-size:32px;text-decoration:none;box-shadow:0 10px 28px rgba(37,211,102,.45);transition:transform .25s ease,box-shadow .25s ease;animation:waGrow 2.6s ease-in-out infinite,waGlow 2.6s ease-in-out infinite}
 .site .wa-fab::before,.site .wa-fab::after{content:"";position:absolute;inset:0;border-radius:50%;background:#25d366;z-index:-1;animation:waRing 2.6s ease-out infinite}
@@ -326,4 +322,30 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 @media (max-width:575px){.site .wa-fab{right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:54px;height:54px;font-size:29px}.site .wa-tip{display:none}}
 @media (max-width:760px){.site .tabbar ~ .wa-fab{bottom:calc(82px + env(safe-area-inset-bottom,0px))}}
 @media (prefers-reduced-motion:reduce){.site .wa-fab,.site .wa-fab::before,.site .wa-fab::after{animation:none}}
-.s-menu-login{display:inline-flex;align-items:center;gap:6px}
+
+/* phone menu: icon rows, dimmed page behind */
+.s-mi,.s-menu-inst,.s-backdrop{display:none}
+@media (max-width:960px){
+  .s-menu{max-height:calc(100dvh - 64px);overflow-y:auto;gap:4px;padding:12px 16px 18px;border-radius:0 0 20px 20px;z-index:2}
+  .s-menu a:not(.btn){display:flex;align-items:center;gap:14px;padding:11px 12px;border-radius:12px;font-weight:600}
+  .s-mi{display:grid;place-items:center;width:36px;height:36px;padding:9px;border-radius:10px;background:var(--ink-900);color:var(--gold-500);flex:none;box-sizing:border-box}
+  .s-menu a.on .s-mi{background:var(--btn-grad);color:#fff}
+  .s-menu-cta{width:100%}
+  .s-menu-inst{display:block;margin-top:6px}
+  .s-menu-inst .app-inst{display:flex}
+  .s-menu-inst .btn{flex:1;justify-content:center;padding:12px}
+  .s-backdrop{display:block;position:fixed;inset:64px 0 0;z-index:1;border:0;padding:0;background:rgba(31,23,8,.45);animation:fadeIn .2s ease-out;cursor:pointer}
+  .menu-lock,.menu-lock body{overflow:hidden}
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@media (max-width:760px){
+  /* three points under the hero: equal boxes */
+  .s-hero-pts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}
+  .s-hero-pts li{flex-direction:column;justify-content:center;text-align:center;gap:6px;padding:10px 6px;background:var(--ink-900);border:1px solid var(--line);border-radius:14px;font-size:12px;line-height:1.3}
+  .s-hero-pts svg{font-size:18px}
+}
+/* smaller WhatsApp glow on phones so it does not cover the text */
+@keyframes waGlowS{0%,100%{box-shadow:0 0 0 0 rgba(37,211,102,.5),0 6px 16px rgba(37,211,102,.3)}50%{box-shadow:0 0 10px 3px rgba(37,211,102,.55),0 8px 20px rgba(37,211,102,.35)}}
+@keyframes waRingS{0%{transform:scale(1);opacity:.45}100%{transform:scale(1.45);opacity:0}}
+@media (max-width:575px){.site .wa-fab{animation:waGrow 2.6s ease-in-out infinite,waGlowS 2.6s ease-in-out infinite}.site .wa-fab::before,.site .wa-fab::after{animation-name:waRingS}}
+@media (max-width:575px) and (prefers-reduced-motion:reduce){.site .wa-fab,.site .wa-fab::before,.site .wa-fab::after{animation:none}}

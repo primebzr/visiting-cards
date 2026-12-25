@@ -25,13 +25,21 @@ function siteHead(array $m){
 }
 
 // website menu (same as the app pages' header)
-const SITE_MENU = [['', 'Home'], ['how-it-works', 'How it works'], ['customers', 'Card designs'], ['blog', 'Blog'], ['about-us', 'About'], ['contact-us', 'Contact']];
+// [path, label, icon path (shown on phones)]
+const SITE_MENU = [
+  ['', 'Home', 'M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z'],
+  ['how-it-works', 'How it works', 'M4 5h3v3H4zm5 .5h11v2H9zM4 10.5h3v3H4zm5 .5h11v2H9zM4 16h3v3H4zm5 .5h11v2H9z'],
+  ['customers', 'Card designs', 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm2 4v2h7V9zm0 4v2h9v-2zm11.5-4v5H19V9z'],
+  ['blog', 'Blog', 'M4 4h13v3h3v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2 2v12h10V6zm2 2h6v2H8zm0 4h6v2H8z'],
+  ['about-us', 'About', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v2h-2zm0 4h2v6h-2z'],
+  ['contact-us', 'Contact', 'M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z'],
+  ['login', 'Login', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 14a8 8 0 0 1-6.2-2.9C7 15.4 9.4 14.5 12 14.5s5 .9 6.2 2.6A8 8 0 0 1 12 20z'],
+];
 function siteHeader(){
   $site = origin().basePath(); $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
   $here = explode('/', trim(substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen(basePath()) - 1), '/'))[0];
   echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'" aria-label="'.$e(SITE_NAME).' home"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
-    .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.($here === $m[0] ? ' class="on" aria-current="page"' : '').'>'.$m[1].'</a>', SITE_MENU))
-    .'<a class="menu-login" href="'.$e($site).'login">Login</a>'
+    .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.($here === $m[0] ? ' class="on" aria-current="page"' : '').'>'.'<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'.$m[2].'"/></svg>'.$m[1].'</a>', SITE_MENU))
     .'<a class="btn menu-cta" href="'.$e($site).'create-my-card">Create My Card</a></nav>'
     .'<a class="btn top-cta" href="'.$e($site).'create-my-card">Create My Card</a>'
     .'<button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu" onclick="var o=document.body.classList.toggle(\'menu-open\');this.setAttribute(\'aria-expanded\',o)">'
@@ -108,6 +116,9 @@ a.wa:hover .wa-tip{opacity:1;transform:none}
 @keyframes waRing{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.9);opacity:0}}
 @media (max-width:575px){a.wa{right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:54px;height:54px;font-size:29px}.wa-tip{display:none}}
 @media (max-width:760px){.tabbar ~ a.wa{bottom:calc(82px + env(safe-area-inset-bottom,0px))}}
+@keyframes waGlowS{0%,100%{box-shadow:0 0 0 0 rgba(37,211,102,.5),0 6px 16px rgba(37,211,102,.3)}50%{box-shadow:0 0 10px 3px rgba(37,211,102,.55),0 8px 20px rgba(37,211,102,.35)}}
+@keyframes waRingS{0%{transform:scale(1);opacity:.45}100%{transform:scale(1.45);opacity:0}}
+@media (max-width:575px){a.wa{animation:waGrow 2.6s ease-in-out infinite,waGlowS 2.6s ease-in-out infinite}a.wa::before,a.wa::after{animation-name:waRingS}}
 @media (prefers-reduced-motion:reduce){a.wa,a.wa::before,a.wa::after{animation:none}}
 a.wa svg{width:30px;height:30px;fill:#fff}
 .sfoot{background:#f5ecd9;border-top:1px solid rgba(125,97,22,.22);color:#6b6b6b;font:14.5px/1.6 Inter,system-ui,sans-serif}
@@ -189,12 +200,20 @@ const NAV_CSS = <<<'CSS'
 .menu a:not(.btn){padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14.5px;color:#1f1708}
 .menu a:not(.btn):hover,.menu a.on{background:rgba(201,160,44,.16);color:#7d6116}
 .menu-cta{display:none!important}
+.menu .mi{display:none}
 .top-cta{margin-left:8px}
 .burger{display:none;width:44px;height:44px;border:1px solid rgba(125,97,22,.22);border-radius:12px;background:#fff;color:#1f1708;place-items:center;cursor:pointer}
 @media (max-width:960px){
   .burger{display:grid}.top-cta{margin-left:auto}
   .menu{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;padding:10px 16px 16px;background:#fffdf8;border-bottom:1px solid rgba(125,97,22,.22);box-shadow:0 18px 30px rgba(60,40,10,.12)}
   .menu-open .menu{display:flex}
+  .menu a:not(.btn){display:flex;align-items:center;gap:14px;padding:11px 12px!important;border-radius:12px}
+  .menu .mi{display:block;width:36px;height:36px;padding:9px;border-radius:10px;background:#f7f2e8;fill:#a57d18;flex:none;box-sizing:border-box}
+  .menu a.on .mi{background:linear-gradient(135deg,#c9a02c 0%,#a57d18 55%,#7d6116 100%);fill:#fff}
+  .menu-cta{width:100%;justify-content:center}
+  .menu{border-radius:0 0 20px 20px;max-height:calc(100dvh - 64px);overflow-y:auto;z-index:2}
+  .menu-open::after{content:"";position:fixed;inset:64px 0 0;background:rgba(31,23,8,.45);z-index:19}
+  .menu-open{overflow:hidden}
   .menu a:not(.btn){padding:13px 12px;font-size:16px}
   .menu-cta{display:inline-flex!important;margin-top:8px;padding:13px}
 }

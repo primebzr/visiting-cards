@@ -7,7 +7,8 @@ import InstallButton from './AppInstall'
 
 // website pages in the menu (server pages are plain links, app pages use the router)
 export const MENU = [
-  ['', 'Home', true], ['how-it-works', 'How it works'], ['customers', 'Card designs'], ['blog', 'Blog'], ['about-us', 'About'], ['contact-us', 'Contact'],
+  ['', 'Home', true, F.FaHouse], ['how-it-works', 'How it works', false, F.FaListCheck], ['customers', 'Card designs', false, F.FaIdCard],
+  ['blog', 'Blog', false, F.FaNewspaper], ['about-us', 'About', false, F.FaCircleInfo], ['contact-us', 'Contact', false, F.FaPhone],
 ]
 
 // Website header: logo, menu (a slide-down list on phones) and the main button
@@ -19,7 +20,8 @@ export default function SiteHeader() {
     if (!open) return
     const esc = e => e.key === 'Escape' && setOpen(false)
     addEventListener('keydown', esc)
-    return () => removeEventListener('keydown', esc)
+    document.documentElement.classList.add('menu-lock') // page behind the menu does not scroll
+    return () => { removeEventListener('keydown', esc); document.documentElement.classList.remove('menu-lock') }
   }, [open])
   const here = p => pathname.replace(/^\/|\/$/g, '') === p
   return (
@@ -27,18 +29,19 @@ export default function SiteHeader() {
       <div className="wrap">
         <Brand />
         <nav className="s-menu" id="site-menu" aria-label="Main menu">
-          {MENU.map(([p, l, app]) => app
-            ? <Link key={p} to={`/${p}`} className={here(p) ? 'on' : ''} aria-current={here(p) ? 'page' : undefined}>{l}</Link>
-            : <a key={p} href={`${APP.base}${p}`}>{l}</a>)}
-          <Link to="/login" className="s-menu-login"><F.FaCircleUser /> Login</Link>
+          {MENU.map(([p, l, app, I]) => app
+            ? <Link key={p} to={`/${p}`} className={here(p) ? 'on' : ''} aria-current={here(p) ? 'page' : undefined}><I className="s-mi" />{l}</Link>
+            : <a key={p} href={`${APP.base}${p}`}><I className="s-mi" />{l}</a>)}
+          <Link to="/login"><F.FaCircleUser className="s-mi" />Login</Link>
           <Link className="btn sm s-menu-cta" to="/create-my-card"><F.FaIdCard /> Create My Card</Link>
-          <InstallButton className="btn sm light s-menu-cta" />
+          <span className="s-menu-inst"><InstallButton className="btn sm light" /></span>
         </nav>
         <Link className="btn sm s-nav-cta" to="/create-my-card">Create My Card</Link>
         <button type="button" className="s-burger" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(!open)}>
           {open ? <F.FaXmark /> : <F.FaBars />}
         </button>
       </div>
+      {open && <button type="button" className="s-backdrop" aria-label="Close menu" onClick={() => setOpen(false)} />}
     </header>
   )
 }
