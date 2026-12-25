@@ -717,7 +717,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .s-design .phone{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .s-design:hover .phone{transform:translateY(-8px)}
 .s-pvc{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
-.s-design:hover .s-pvc{transform:rotate(-2deg) translateY(-6px)}
+.s-design:hover .s-pvc{transform:translateY(-6px)}
 .faq[open] p{animation:fadeUp .35s backwards}
 .form{animation:fadeUp .4s backwards}
 .start-steps li{animation:slideIn .5s backwards}

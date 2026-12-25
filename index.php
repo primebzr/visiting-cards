@@ -127,6 +127,12 @@ if($card){
       .($faq ? '<h2>Questions people ask</h2>'.$faq : '')
       .(($bp = latestPosts(6)) ? '<h2>From our blog</h2><ul>'.implode('', array_map(fn($p) => '<li><a href="'.$e(postUrl($p['slug'])).'">'.$e($p['title']).'</a></li>', $bp)).'</ul>' : '')
       .'<p><a href="'.$e($site.'create-my-card').'">Create My Card</a> · <a href="'.$e(dirUrl()).'">Browse cards</a> · <a href="'.$e($site.'customers').'">Our customers</a> · <a href="'.$e($site.'blog').'">Blog</a> · <a href="'.$e($site.'how-it-works').'">How it works</a> · <a href="'.$e($site.'faq').'">FAQ</a> · <a href="'.$e($site.'about-us').'">About us</a> · <a href="'.$e($site.'contact-us').'">Contact</a> · <a href="'.$e($site.'privacy-policy').'">Privacy</a> · <a href="'.$e($site.'terms-and-conditions').'">Terms</a></p>';
+  } elseif($pageKey === 'customers'){
+    $cards = '';
+    try { foreach(db()->query('SELECT slug, data FROM cards WHERE '.REAL_CARDS.' ORDER BY id DESC LIMIT 300') as $c){ $x = json_decode($c['data'], true);
+      $cards .= '<li><a href="'.$e(cardUrl($c['slug'])).'">'.$e($x['business'] ?: $x['name']).'</a> - '.$e($x['name'].($x['title'] ? ', '.$x['title'] : '')).'</li>'; } } catch(Exception $x) {}
+    $ld[] = crumbsLd([['Home', $site], ['Card designs', $canon]]);
+    $body = '<h1>Card Designs</h1><p>'.$e($desc).'</p>'.($cards ? '<ul>'.$cards.'</ul>' : '').'<p><a href="'.$e($site.'create-my-card').'">Create My Card</a> · <a href="'.$e(dirUrl()).'">Browse cards</a></p>';
   } elseif($pageKey !== false){
     $body = '<h1>'.$e(preg_replace('/\s*\|.*$/', '', $pg['title'])).'</h1><p>'.$e($desc).'</p><p><a href="'.$e($site).'">'.$e(SITE_NAME).'</a></p>';
   }

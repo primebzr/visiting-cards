@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import * as F from 'react-icons/fa6'
 import { APP, api } from '../api'
 import { emptyCard, sampleFor } from '../themes'
@@ -23,15 +24,19 @@ function useNearScreen() {
   return [ref, near]
 }
 
-function Item({ c }) {
+// one customer: the digital card in a phone + their printed PVC card; the whole thing opens the live card
+export function Item({ c }) {
   const [ref, near] = useNearScreen()
   return (
     <div ref={ref} className="s-design">
-      <div className="s-duo">
-        <div className="s-design-phone">{near ? <Phone url={c.url}><CardView card={c} preview /></Phone> : <div className="phone sk" />}</div>
-        {/* the customer's printed PVC card, beside the phone */}
-        <div className="s-pvc">{near && <NfcCard card={c} url={c.url} />}</div>
-      </div>
+      {(() => {
+        const inner = <>
+          <div className="s-design-phone">{near ? <Phone url={c.url}><CardView card={c} preview /></Phone> : <div className="phone sk" />}</div>
+          {/* the customer's printed PVC card, beside the phone */}
+          <div className="s-pvc">{near && <NfcCard card={c} url={c.url} />}</div>
+        </>
+        return c.url ? <a className="s-duo" href={c.url} aria-label={`Open ${c.business || c.name} card`}>{inner}</a> : <div className="s-duo">{inner}</div>
+      })()}
       {c.url ? <a className="s-design-name" href={c.url}>{c.business || c.name}</a> : <b>{c.business || c.name}</b>}
       {c.url && <a className="s-open" href={c.url}>Open card <F.FaArrowUpRightFromSquare /></a>}
     </div>
@@ -71,6 +76,7 @@ export default function CustomerCards() {
           <h2 className="s-title left">Card Designs</h2>
           <p className="s-sub left">PVC cards and the digital cards they open - tap any card to see it live.
             {s.total > 1 && <> <b className="s-count">{s.total.toLocaleString('en-IN')} customers</b></>}</p>
+          <Link className="s-all" to="/customers">See all card designs <F.FaArrowRight /></Link>
         </div>
         <div className="s-arrows"><button onClick={() => slide(-1)} aria-label="Previous"><F.FaChevronLeft /></button><button onClick={() => slide(1)} aria-label="Next"><F.FaChevronRight /></button></div>
       </div>

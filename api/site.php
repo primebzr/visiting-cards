@@ -58,7 +58,7 @@ function crumbsLd(array $crumbs){
 }
 
 // website footer (same as the landing page): brand, links, policies, contact + floating WhatsApp button.
-// $close = false leaves </body></html> to the page (customers.php)
+// $close = false leaves </body></html> to the page
 function siteFooterHtml(){
   $site = origin().basePath(); $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
   $org = seoSettings()['org'];
@@ -100,7 +100,7 @@ function siteTabBar(){
     .$tab('account', 'Account', $svg('M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 14a8 8 0 0 1-6.2-2.9C7 15.4 9.4 14.5 12 14.5s5 .9 6.2 2.6A8 8 0 0 1 12 20z')).'</nav>';
 }
 
-// footer styles (also used by customers.php, which has its own page styles)
+// footer styles
 const FOOT_CSS = <<<'CSS'
 /* sticky WhatsApp button with a soft pulse (same as PrimeBzr) */
 a.wa{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:96;width:60px;height:60px;border-radius:50%;background:#25d366;color:#fff!important;display:flex;align-items:center;justify-content:center;font-size:32px;text-decoration:none;box-shadow:0 10px 28px rgba(37,211,102,.45);transition:transform .25s ease,box-shadow .25s ease;animation:waGrow 2.6s ease-in-out infinite,waGlow 2.6s ease-in-out infinite}
@@ -202,7 +202,7 @@ h2.sec{font-family:Cinzel,Georgia,serif;color:var(--ink);font-size:24px;margin:3
 @media (max-width:600px){.grid{grid-template-columns:1fr}.cta{padding:18px}}
 CSS;
 
-// header + menu styles (also used by customers.php)
+// header + menu styles
 const NAV_CSS = <<<'CSS'
 .tabbar{display:none}
 @media (max-width:760px){

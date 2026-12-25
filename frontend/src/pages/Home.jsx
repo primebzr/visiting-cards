@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import * as F from 'react-icons/fa6'
 import { APP, api, uploadUrl } from '../api'
 import CustomerCards from '../components/CustomerCards'
@@ -36,7 +36,7 @@ export default function Home() {
         <div className="s-hero-acts">
           <button className="btn big" onClick={() => nav('/create-my-card')}><F.FaIdCard /> Create My Card</button>
           {/* the page has <base href=".../dist/">, so a bare "#designs" link would open /dist/ (403): scroll in place instead */}
-          <a className="btn big light" href={`${APP.base}#designs`} onClick={e => { const el = document.getElementById('designs'); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth' }) } }}><F.FaEye /> See live cards</a>
+          <Link className="btn big light" to="/customers"><F.FaEye /> See live cards</Link>
         </div>
         <ul className="s-hero-pts">
           <li><F.FaMobileScreen /> Works on every smartphone</li>
