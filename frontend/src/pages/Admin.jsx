@@ -297,12 +297,17 @@ function Cards({ onChange }) {
       {[['real', 'Customers'], ['sample', 'Sample cards'], ['all', 'Both']].map(([k, l]) => <button key={k} className={q.s === k ? 'on' : ''} onClick={() => setQ({ s: k, p: 1 })}>{l}</button>)}
     </div>
     <div className="adm-tools">
-      <form className="search" onSubmit={e => { e.preventDefault(); setQ({ q: search, p: 1 }) }}>
-        <input placeholder="Search name, phone, link..." value={search} onChange={e => setSearch(e.target.value)} /><button className="btn sm" aria-label="Search"><F.FaMagnifyingGlass /></button>
+      <form className="search adm-find" onSubmit={e => { e.preventDefault(); setQ({ q: search, p: 1 }) }}>
+        <F.FaMagnifyingGlass className="adm-find-ic" />
+        <input placeholder="Search name, phone, link..." value={search} onChange={e => setSearch(e.target.value)} aria-label="Search cards" />
+        {q.q ? <button type="button" className="adm-find-x" onClick={() => { setSearch(''); setQ({ q: '', p: 1 }) }} aria-label="Clear search"><F.FaXmark /></button> : null}
+        <button className="btn sm">Search</button>
       </form>
-      {q.q && <button className="btn sm light" onClick={() => setQ({ q: '', p: 1 })}><F.FaXmark /> Clear search</button>}
-      <label className="check adm-all"><input type="checkbox" checked={!!d.items.length && sel.length === d.items.length} onChange={e => setSel(e.target.checked ? d.items.map(i => i.id) : [])} /> Select all</label>
-      {isSuper() && <a className="btn sm light" href={apiUrl('csv')}><F.FaFileCsv /> Export CSV</a>}
+      <div className="adm-tools2">
+        <label className="check adm-all"><input type="checkbox" checked={!!d.items.length && sel.length === d.items.length} onChange={e => setSel(e.target.checked ? d.items.map(i => i.id) : [])} /> Select all</label>
+        <span className="adm-count">{d.total ?? d.items.length} card{(d.total ?? d.items.length) === 1 ? '' : 's'}</span>
+        {isSuper() && <a className="btn xs light" href={apiUrl('csv')}><F.FaFileCsv /> CSV</a>}
+      </div>
     </div>
     {msg && <div className="alert ok" onClick={() => setMsg('')}>{msg}</div>}
 
@@ -334,7 +339,7 @@ function Cards({ onChange }) {
         <option value="approved">Make live</option><option value="pending">Set waiting</option><option value="draft">Set draft</option><option value="rejected">Reject</option>{isSuper() && <option value="delete">Delete</option>}
       </select>
       <button className="btn sm" onClick={() => act(sel, bulk)}>Apply</button>
-      <button className="btn sm light" onClick={() => setSel([])}>Cancel</button>
+      <button className="adm-bulk-x" onClick={() => setSel([])} aria-label="Cancel"><F.FaXmark /></button>
     </div>}
   </>
 }
@@ -638,71 +643,56 @@ function Settings({ logout }) {
     e.preventDefault()
     try { await api.post('password', { cp, np: pw }); setPw(''); setCp(''); setMsg({ ok: 'Password changed' }) } catch (x) { setMsg({ err: x.message }) }
   }
-  return <div className="set-grid">
-    <section className="panel">
-      <h3><F.FaMobileScreen /> Admin app</h3>
-      <p className="hint">Install the admin panel on your phone or laptop - it opens like an app and shows a number on its icon when something new comes in.</p>
-      <InstallButton className="btn" />
-    </section>
-    <section className="panel">
-      <h3><F.FaLink /> "Create My Card" form</h3>
-      <p className="hint">Send this link to new customers - what they fill in shows up under Cards as a New request.</p>
-      <code className="set-code">{createLink()}</code>
-      <div className="acts">
-        <CopyBtn text={createLink()} />
-        <a className="btn sm light" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}><F.FaWhatsapp /> Share on WhatsApp</a>
-      </div>
-    </section>
-    <section className="panel">
-      <h3><F.FaNewspaper /> Blog</h3>
-      <p className="hint">Write posts that bring visitors from Google.</p>
-      <Link className="btn sm light" to="/admin/blog">Open blog</Link>
-    </section>
-    {isSuper() && <section className="panel">
-      <h3><F.FaUsersGear /> Team</h3>
-      <p className="hint">Add or block Admin logins and choose who is Super Admin.</p>
-      <Link className="btn sm light" to="/admin/team">Open team</Link>
-    </section>}
-    {isSuper() && <section className="panel">
-      <h3><F.FaRobot /> Claude Help</h3>
-      <p className="hint">Ask Claude to fix a problem or build something new on the website.</p>
-      <Link className="btn sm light" to="/admin/claude">Open Claude Help</Link>
-    </section>}
-    {isSuper() && <section className="panel">
-      <h3><F.FaMagnifyingGlassChart /> SEO (Google)</h3>
-      <p className="hint">Google titles and descriptions, Search Console, Analytics, business details and FAQ.</p>
-      <Link className="btn sm light" to="/admin/seo">Open SEO</Link>
-    </section>}
-    <section className="panel">
-      <h3><F.FaStar /> Reviews</h3>
-      <p className="hint">Hide or delete reviews of the website and of the cards.</p>
-      <Link className="btn sm light" to="/admin/reviews">Open reviews</Link>
-    </section>
-    {isSuper() && <section className="panel">
-      <h3><F.FaFileCsv /> Export</h3>
-      <p className="hint">Download all cards with their contact details as a spreadsheet (CSV).</p>
-      <a className="btn sm light" href={apiUrl('csv')}><F.FaDownload /> Download CSV</a>
-    </section>}
-    {isSuper() && <section className="panel">
-      <h3><F.FaClockRotateLeft /> Activity log</h3>
-      <p className="hint">Every request, review, owner update, card change, login and Claude Help query.</p>
-      <Link className="btn sm light" to="/admin/activity">Open activity log</Link>
-    </section>}
-    <form className="panel" onSubmit={changePw}>
-      <h3><F.FaKey /> Change password</h3>
-      <label className="f"><span>Current password</span><input type="password" autoComplete="current-password" required value={cp} onChange={e => setCp(e.target.value)} /></label>
-      <label className="f"><span>New password (8+ characters)</span><input type="password" autoComplete="new-password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)} /></label>
-      {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
-      <button className="btn sm">Update password</button>
-    </form>
-    <section className="panel">
-      <h3><F.FaUser /> Account</h3>
-      <p className="hint">{me.name || 'You'} · {me.email} · {isSuper() ? 'Super Admin' : 'Admin'}</p>
-      <div className="acts">
-        <a className="btn sm light" href={APP.base}><F.FaGlobe /> View website</a>
+  const sup = isSuper()
+  // every other admin page, one tap away
+  const links = [
+    ['/admin/blog', F.FaNewspaper, 'Blog', 'Posts that bring visitors from Google'],
+    ['/admin/reviews', F.FaStar, 'Reviews', 'Hide or delete reviews'],
+    sup && ['/admin/team', F.FaUsersGear, 'Team', 'Add or block Admin logins'],
+    sup && ['/admin/seo', F.FaMagnifyingGlassChart, 'SEO (Google)', 'Titles, Search Console, Analytics, FAQ'],
+    sup && ['/admin/payments', F.FaIndianRupeeSign, 'Payments', 'UPI / Razorpay and who paid'],
+    sup && ['/admin/activity', F.FaClockRotateLeft, 'Activity log', 'Every request, change and login'],
+    sup && ['/admin/claude', F.FaRobot, 'Claude Help', 'Ask Claude to fix or build something'],
+  ].filter(Boolean)
+  return <div className="st">
+    <section className="st-me">
+      <span className="st-av">{(me.name || me.email || '?')[0].toUpperCase()}</span>
+      <span className="st-who"><b>{me.name || 'You'}</b><small>{me.email}</small><span className={`tag ${sup ? 't-approved' : 't-pending'}`}>{sup ? 'Super Admin' : 'Admin'}</span></span>
+      <span className="st-me-acts">
+        <a className="btn sm light" href={APP.base}><F.FaGlobe /> Website</a>
         <button type="button" className="btn sm ghost" onClick={logout}><F.FaRightFromBracket /> Logout</button>
+      </span>
+    </section>
+
+    <section className="panel st-form">
+      <h3><F.FaLink /> "Create My Card" form link</h3>
+      <p className="st-txt">Send this to a new customer. What they fill in comes to Cards as a New request.</p>
+      <div className="st-link"><input readOnly value={createLink()} onFocus={e => e.target.select()} aria-label="Form link" /><CopyBtn text={createLink()} /></div>
+      <a className="btn sm st-wa" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}><F.FaWhatsapp /> Share on WhatsApp</a>
+    </section>
+
+    <section className="panel">
+      <h3><F.FaTableCellsLarge /> Pages</h3>
+      <div className="st-links">
+        {links.map(([to, I, t, sub]) => <Link key={to} to={to} className="st-row"><i><I /></i><span><b>{t}</b><small>{sub}</small></span><F.FaChevronRight className="st-go" /></Link>)}
+        {sup && <a href={apiUrl('csv')} className="st-row"><i><F.FaFileCsv /></i><span><b>Download cards (CSV)</b><small>All cards with contact details</small></span><F.FaDownload className="st-go" /></a>}
       </div>
     </section>
+
+    <div className="st-two">
+      <form className="panel" onSubmit={changePw}>
+        <h3><F.FaKey /> Change password</h3>
+        <label className="f"><span>Current password</span><input type="password" autoComplete="current-password" required value={cp} onChange={e => setCp(e.target.value)} /></label>
+        <label className="f"><span>New password (8+ characters)</span><input type="password" autoComplete="new-password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)} /></label>
+        {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
+        <button className="btn sm">Update password</button>
+      </form>
+      <section className="panel">
+        <h3><F.FaMobileScreen /> Admin app</h3>
+        <p className="st-txt">Put the admin panel on your phone or laptop. It opens like an app and shows a number on its icon when something new comes in.</p>
+        <InstallButton className="btn sm" />
+      </section>
+    </div>
   </div>
 }
 
