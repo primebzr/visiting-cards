@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import * as F from 'react-icons/fa6'
 import { APP } from '../api'
 import Brand from './Brand'
+import AppTabBar from './AppTabBar'
 
 const SOCIAL = [['instagram', F.FaInstagram], ['facebook', F.FaFacebookF], ['youtube', F.FaYoutube], ['linkedin', F.FaLinkedinIn]]
 const phone = APP.whatsapp ? '+' + APP.whatsapp.replace(/^(\d{2})(\d{5})(\d+)$/, '$1 $2 $3') : ''
@@ -9,7 +10,7 @@ const phone = APP.whatsapp ? '+' + APP.whatsapp.replace(/^(\d{2})(\d{5})(\d+)$/,
 // Website footer: brand, quick links, legal pages, contact; social links come from Admin -> SEO -> Business info
 export default function SiteFooter() {
   const social = SOCIAL.filter(([k]) => APP.social?.[k])
-  return (
+  return (<>
     <footer className="s-foot">
       <div className="wrap s-foot-in">
         <div className="s-foot-brand">
@@ -51,5 +52,6 @@ export default function SiteFooter() {
         <Link to="/admin">Admin</Link>
       </div></div>
     </footer>
-  )
+    <AppTabBar />
+  </>)
 }

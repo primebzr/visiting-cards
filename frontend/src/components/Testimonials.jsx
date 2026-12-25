@@ -11,7 +11,9 @@ const Badge = ({ r }) => <span className={`rb rb-${tone(r)}`}>{r} <F.FaStar /></
 
 // Ratings & Reviews (like shopping sites): summary, star bars, customer photos, sortable list, write-a-review with photos.
 // Without `card` it shows reviews of the website (landing page); with `card` (a slug) the reviews of that customer card.
-export default function Testimonials({ card, preview = false }) {
+// limit = show only that many reviews until "Show all" is tapped (the home page keeps it short)
+export default function Testimonials({ card, preview = false, limit = 0 }) {
+  const [all, setAll] = useState(!limit)
   const [d, setD] = useState(null)            // summary: count, avg, dist, gallery, photoCount
   const [list, setList] = useState({ items: [], page: 0, more: false, loading: true })
   const [sort, setSort] = useState('recent')
@@ -76,7 +78,7 @@ export default function Testimonials({ card, preview = false }) {
             </div>}
           </div>
 
-          {d.count > 0 && <div className="rv-tools">
+          {d.count > 0 && all && <div className="rv-tools">
             <label>Sort by <select value={sort} onChange={e => setSort(e.target.value)}>
               {Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select></label>
@@ -84,7 +86,7 @@ export default function Testimonials({ card, preview = false }) {
           </div>}
 
           {!d.count && <p className="rv-empty">No reviews yet. Be the first to share your experience!</p>}
-          {list.items.map(r => (
+          {(all ? list.items : list.items.slice(0, limit)).map(r => (
             <article key={r.id} className="rv-item">
               <div className="rv-line"><Badge r={r.rating} />{r.title && <b>{r.title}</b>}</div>
               <p>{r.text}</p>
@@ -105,7 +107,8 @@ export default function Testimonials({ card, preview = false }) {
             </article>
           ))}
           {withPhotos && !list.loading && !list.items.length && <p className="rv-empty">No reviews with photos yet.</p>}
-          {list.more && <button className="rv-more" disabled={list.loading} onClick={() => load(list.page + 1)}>
+          {!all && (list.items.length > limit || list.more) && <button className="rv-more" onClick={() => setAll(true)}>Show all {d.count} reviews <F.FaChevronDown /></button>}
+          {all && list.more && <button className="rv-more" disabled={list.loading} onClick={() => load(list.page + 1)}>
             {list.loading ? 'Loading...' : <>Show more reviews <F.FaChevronDown /></>}</button>}
         </div>
 

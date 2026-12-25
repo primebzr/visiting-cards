@@ -8,6 +8,7 @@ import Testimonials from '../components/Testimonials'
 import WhatsAppFab from '../components/WhatsAppFab'
 import SiteHeader from '../components/SiteHeader'
 import SiteFooter from '../components/SiteFooter'
+import InstallButton from '../components/AppInstall'
 import './landing.css'
 
 // questions and answers are edited in Admin -> SEO (also sent to Google as FAQ data)
@@ -37,6 +38,7 @@ export default function Home() {
           <button className="btn big" onClick={() => nav('/create-my-card')}><F.FaIdCard /> Create My Card</button>
           <a className="btn big light" href="#designs"><F.FaEye /> See live cards</a>
         </div>
+        <InstallButton className="btn light s-hero-inst" />
         <ul className="s-hero-pts">
           <li><F.FaMobileScreen /> Works on every smartphone</li>
           <li><F.FaQrcode /> NFC chip + QR code</li>
@@ -76,7 +78,7 @@ export default function Home() {
         </div>
       </div></section>
 
-      <Testimonials />
+      <Testimonials limit={2} />
 
       <FromBlog />
 

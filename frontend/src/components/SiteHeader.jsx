@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import * as F from 'react-icons/fa6'
 import { APP } from '../api'
 import Brand from './Brand'
+import InstallButton from './AppInstall'
 
 // website pages in the menu (server pages are plain links, app pages use the router)
 export const MENU = [
@@ -30,6 +31,7 @@ export default function SiteHeader() {
             ? <Link key={p} to={`/${p}`} className={here(p) ? 'on' : ''} aria-current={here(p) ? 'page' : undefined}>{l}</Link>
             : <a key={p} href={`${APP.base}${p}`}>{l}</a>)}
           <Link className="btn sm s-menu-cta" to="/create-my-card"><F.FaIdCard /> Create My Card</Link>
+          <InstallButton className="btn sm light s-menu-cta" />
         </nav>
         <Link className="btn sm s-nav-cta" to="/create-my-card">Create My Card</Link>
         <button type="button" className="s-burger" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(!open)}>
