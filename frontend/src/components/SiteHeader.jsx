@@ -34,8 +34,8 @@ export default function SiteHeader() {
             : <a key={p} href={`${APP.base}${p}`}><I className="s-mi" />{l}</a>)}
           <Link to="/login"><F.FaCircleUser className="s-mi" />Login</Link>
           <Link className="btn sm s-menu-cta" to="/create-my-card"><F.FaIdCard /> Create My Card</Link>
-          <span className="s-menu-inst"><InstallButton className="btn sm light" /></span>
         </nav>
+        <span className="s-nav-inst" title="Install App"><InstallButton className="s-inst-btn" /></span>
         <Link className="btn sm s-nav-cta" to="/create-my-card">Create My Card</Link>
         <button type="button" className="s-burger" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(!open)}>
           {open ? <F.FaXmark /> : <F.FaBars />}

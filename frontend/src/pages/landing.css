@@ -324,16 +324,13 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){.site .wa-fab,.site .wa-fab::before,.site .wa-fab::after{animation:none}}
 
 /* phone menu: icon rows, dimmed page behind */
-.s-mi,.s-menu-inst,.s-backdrop{display:none}
+.s-mi,.s-backdrop{display:none}
 @media (max-width:960px){
   .s-menu{max-height:calc(100dvh - 64px);overflow-y:auto;gap:4px;padding:12px 16px 18px;border-radius:0 0 20px 20px;z-index:2}
   .s-menu a:not(.btn){display:flex;align-items:center;gap:14px;padding:11px 12px;border-radius:12px;font-weight:600}
   .s-mi{display:grid;place-items:center;width:36px;height:36px;padding:9px;border-radius:10px;background:var(--ink-900);color:var(--gold-500);flex:none;box-sizing:border-box}
   .s-menu a.on .s-mi{background:var(--btn-grad);color:#fff}
   .s-menu-cta{width:100%}
-  .s-menu-inst{display:block;margin-top:6px}
-  .s-menu-inst .app-inst{display:flex}
-  .s-menu-inst .btn{flex:1;justify-content:center;padding:12px}
   .s-backdrop{display:block;position:fixed;inset:64px 0 0;z-index:1;border:0;padding:0;background:rgba(31,23,8,.45);animation:fadeIn .2s ease-out;cursor:pointer}
   .menu-lock,.menu-lock body{overflow:hidden}
 }
@@ -349,3 +346,12 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 @keyframes waRingS{0%{transform:scale(1);opacity:.45}100%{transform:scale(1.45);opacity:0}}
 @media (max-width:575px){.site .wa-fab{animation:waGrow 2.6s ease-in-out infinite,waGlowS 2.6s ease-in-out infinite}.site .wa-fab::before,.site .wa-fab::after{animation-name:waRingS}}
 @media (max-width:575px) and (prefers-reduced-motion:reduce){.site .wa-fab,.site .wa-fab::before,.site .wa-fab::after{animation:none}}
+
+/* "Install App" as a round icon in the header, next to the menu button */
+.s-nav-inst{display:contents}
+.s-nav .app-inst{margin-left:auto}
+.s-nav .app-inst + .s-nav-cta,.s-nav-inst + .s-nav-cta{margin-left:8px}
+.s-inst-btn{width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--gold-500);font-size:18px;display:grid;place-items:center;cursor:pointer;padding:0}
+.s-inst-btn span{position:absolute!important;display:block!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.s-nav .app-tips{right:0;left:auto;top:52px}
+@media (max-width:960px){.s-nav .app-inst + .s-nav-cta{margin-left:8px}.s-burger{margin-left:8px!important}.s-nav .app-inst{margin-left:auto}}
