@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as F from 'react-icons/fa6'
 import { Icon } from '../icons'
 import { themeOf, themeVars } from '../themes'
+import { patternOf } from '../patterns'
 import { APP, apiUrl, digits, img, itemImg } from '../api'
 import { useInstall } from './install'
 import Qr from './Qr'
@@ -215,8 +216,9 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
   const pageBar = title => <div className="cv-pagebar"><button onClick={back} aria-label="Back"><F.FaArrowLeft /></button><b>{title}</b></div>
 
   const home = <>
-    {/* one layout for every card (as in the sample designs) - only the theme colours change */}
+    {/* one layout for every card (as in the sample designs): theme colours + a pattern that fits the trade */}
     <div className={`cv-hero ${t.mode}`}>
+      {patternOf(card) !== 'none' && <i className={`pat p-${patternOf(card)}`} aria-hidden="true" />}
       <div className="cv-top">
         <div className="cv-logo">{logo ? <img src={logo} alt="" /> : <Icon name={t.brandIcon} />}</div>
         <div className="cv-brand"><b>{brand}</b>{card.tagline && <small>{card.tagline}</small>}</div>

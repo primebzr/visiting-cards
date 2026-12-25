@@ -5,7 +5,7 @@ require __DIR__.'/mail.php';
 
 const STR_FIELDS = ['businessType','offerType','theme','primary','name','title','qualification','business','tagline','headline','footer','phone','whatsapp','email',
   'website','address','mapUrl','about','ctaLabel','ctaType','ctaUrl','promoTitle','promoButton','rating','reviewCount',
-  'instagram','facebook','youtube','linkedin','twitter','brandIcon','askType','askNote','askStep','seoTitle','seoDesc','seoKeywords']; // ask*: from "Create My Card" (the owner's words, how far they got); seo*: admin's own title / description for Google
+  'instagram','facebook','youtube','linkedin','twitter','brandIcon','pattern','askType','askNote','askStep','seoTitle','seoDesc','seoKeywords']; // ask*: from "Create My Card" (the owner's words, how far they got); seo*: admin's own title / description for Google
 const URL_FIELDS = ['website','mapUrl','ctaUrl','instagram','facebook','youtube','linkedin','twitter'];
 const ACTIONS    = ['call','whatsapp','email','location','website','booking','save','share'];
 const IMG_FIELDS = ['photo','logo','icon'];
