@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as F from 'react-icons/fa6'
 import { APP, api } from '../api'
-import { emptyCard, sampleFor } from '../themes'
+import { emptyCard, sampleFor, themeVars } from '../themes'
 import CardView from './CardView'
 import NfcCard from './NfcCard'
 import Phone from './Phone'
@@ -24,21 +24,26 @@ function useNearScreen() {
   return [ref, near]
 }
 
-// one customer: the digital card in a phone + their printed PVC card; the whole thing opens the live card
+// one customer: the digital card in a phone, and beside it their printed PVC card, name and an "Open card" button.
+// The whole box is one link to the live card. No tilt or zoom on hover (moving layers make the card text blurry).
 export function Item({ c }) {
   const [ref, near] = useNearScreen()
+  const who = c.business || c.name
+  const sub = [c.business && c.business !== c.name ? c.name : '', c.title].filter(Boolean).join(' · ')
+  const inner = <>
+    <div className="s-design-phone">{near ? <Phone url={c.url}><CardView card={c} preview /></Phone> : <div className="phone sk" />}</div>
+    <div className="s-side">
+      <div className="s-pvc">{near ? <NfcCard card={c} url={c.url} /> : <div className="nfc sk" />}</div>
+      <div className="s-info">
+        <b className="s-design-name">{who}</b>
+        {sub && <small>{sub}</small>}
+        {c.url && <span className="s-open">Open card <F.FaArrowRight /></span>}
+      </div>
+    </div>
+  </>
   return (
-    <div ref={ref} className="s-design">
-      {(() => {
-        const inner = <>
-          <div className="s-design-phone">{near ? <Phone url={c.url}><CardView card={c} preview /></Phone> : <div className="phone sk" />}</div>
-          {/* the customer's printed PVC card, beside the phone */}
-          <div className="s-pvc">{near && <NfcCard card={c} url={c.url} />}</div>
-        </>
-        return c.url ? <a className="s-duo" href={c.url} aria-label={`Open ${c.business || c.name} card`}>{inner}</a> : <div className="s-duo">{inner}</div>
-      })()}
-      {c.url ? <a className="s-design-name" href={c.url}>{c.business || c.name}</a> : <b>{c.business || c.name}</b>}
-      {c.url && <a className="s-open" href={c.url}>Open card <F.FaArrowUpRightFromSquare /></a>}
+    <div ref={ref} className="s-design" style={themeVars(c)}>
+      {c.url ? <a className="s-duo" href={c.url} aria-label={`Open ${who} card`}>{inner}</a> : <div className="s-duo">{inner}</div>}
     </div>
   )
 }

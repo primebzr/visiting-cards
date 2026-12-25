@@ -46,13 +46,6 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .s-arrows{display:flex;gap:8px}
 .s-arrows button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(184,147,42,.45);background:var(--ink-800);color:var(--gold-300);display:grid;place-items:center}
 .s-designs{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 18px;scrollbar-width:thin;scrollbar-color:var(--gold-700) transparent}
-.s-design{flex:0 0 560px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none}
-.s-design:hover .phone{transform:translateY(-4px)}
-.s-design .phone{transition:transform .25s}
-.s-open{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:600;color:var(--gold-300)}
-.s-design-phone{width:100%;pointer-events:none}
-.s-design .phone{max-width:230px;box-shadow:0 0 0 2px #3a3122,0 20px 40px rgba(60,40,10,.3)}
-.s-design>b{font-size:14px;color:var(--gold-200)}
 
 /* how it works */
 .s-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:26px}
@@ -145,23 +138,11 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .policy h2{margin:0 0 6px;font-size:17px;color:var(--head)}
 .policy p{margin:0;color:var(--txt);line-height:1.7;font-size:15px}
 
-/* card designs: PVC card beside the phone (never covering it); stacked under the phone on small screens */
-.s-duo{position:relative;display:block;width:100%;height:600px;color:inherit;text-decoration:none}
-.s-duo .s-design-phone{position:absolute;right:0;top:0;width:282px}
-.s-duo .phone{max-width:282px}
 .phone.sk{aspect-ratio:9/19;background:linear-gradient(110deg,#e9dcc0 30%,#f6eedc 50%,#e9dcc0 70%);background-size:200% 100%;animation:sk 1.4s infinite linear}
 @keyframes sk{to{background-position:-200% 0}}
-.s-pvc{position:absolute;left:0;bottom:60px;width:258px;aspect-ratio:85.6/54;z-index:2}
-.s-pvc .nfc{box-shadow:0 16px 34px rgba(60,40,10,.28)}
-.s-pvc img{display:block;width:100%;height:100%;object-fit:contain}
 .s-count{color:var(--gold-300);white-space:nowrap}
 .s-loading{justify-content:center;flex-basis:120px!important}
 @media (max-width:560px){
-  .s-design{flex-basis:86vw}
-  .s-duo{height:auto;display:flex;flex-direction:column;align-items:center;gap:18px}
-  .s-duo .s-design-phone{position:static;width:200px}
-  .s-duo .s-design-phone,.s-duo .phone{width:200px;max-width:200px}
-  .s-pvc{position:relative;left:auto;bottom:auto;width:min(300px,82%)}
 }
 .enq h2{display:flex;align-items:center;gap:10px;color:var(--head);font-size:22px}
 
@@ -258,8 +239,6 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .s-hero-pts{list-style:none;padding:0;margin:22px 0 0;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;font-size:14px;color:var(--txt)}
 .s-hero-pts li{display:inline-flex;align-items:center;gap:7px}
 .s-hero-pts svg{color:var(--gold-400)}
-.s-design-name{font-size:14px;font-weight:700;color:var(--gold-200);text-decoration:none}
-.s-design-name:hover,.s-open:hover{text-decoration:underline}
 #designs.first{padding-top:24px}
 @media(max-width:600px){.s-hero{padding:34px 0 8px}.s-hero-acts .btn{flex:1 1 100%;justify-content:center}}
 
@@ -413,10 +392,7 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .d-crumbs a{color:var(--muted);text-decoration:none}.d-crumbs a:hover{color:var(--gold-300)}
 .d-crumbs svg{font-size:10px}
 .designs h1.s-title{margin-top:4px}
-.d-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:28px 24px;margin-top:26px;justify-items:center}
-.d-grid .s-design{flex:none;width:100%;max-width:560px;padding:18px 0 22px;border-radius:24px;background:var(--ink-900);border:1px solid var(--line)}
-.d-grid .s-duo{width:calc(100% - 36px)}
-@media (min-width:561px){.d-grid .s-pvc{width:min(258px,calc(100% - 300px))}}
+.d-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr));gap:24px;margin-top:26px}
 .d-more{display:grid;place-items:center;padding:30px 0}
 .d-empty{color:var(--muted);padding:30px 0}
 .d-cta{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:24px;border-radius:22px;background:linear-gradient(135deg,#2a2318,#1c1710);color:#efe4c8}
@@ -424,5 +400,51 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .d-cta p{margin:4px 0 0;color:#cfc3a6;font-size:14.5px}
 @media (max-width:640px){
   .d-grid{grid-template-columns:1fr;gap:18px}
-  .d-grid .s-design{padding:16px 0 18px}
+}
+
+/* customer card box (home slider + Card designs page): phone on the left; PVC card, name and "Open card" on the right */
+.s-design{flex:0 0 600px;scroll-snap-align:start;border-radius:24px;border:1px solid var(--line);background:linear-gradient(150deg,color-mix(in srgb,var(--p,#b8932a) 10%,#fff),#fffdf8 62%);box-shadow:0 10px 28px rgba(60,40,10,.08);transition:box-shadow .25s,border-color .25s}
+.s-design:hover{box-shadow:0 18px 44px rgba(60,40,10,.16);border-color:color-mix(in srgb,var(--p,#b8932a) 45%,var(--line))}
+.s-duo{display:flex;align-items:center;gap:24px;padding:22px;color:inherit;text-decoration:none}
+.s-design-phone{flex:none;width:240px;pointer-events:none}
+.s-design .phone{max-width:240px;box-shadow:0 0 0 2px #3a3122,0 18px 36px rgba(60,40,10,.25)}
+.s-side{flex:1;min-width:0;display:flex;flex-direction:column;gap:18px}
+.s-pvc{width:100%}
+.s-pvc .nfc{box-shadow:0 14px 30px rgba(60,40,10,.22)}
+.nfc.sk{background:#efe5cf;box-shadow:none}
+.s-info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.s-design-name{font-size:19px;line-height:1.25;font-weight:800;color:var(--head);overflow-wrap:anywhere}
+.s-info small{color:var(--muted);font-size:14px;line-height:1.4}
+.s-open{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:10px 16px;border-radius:99px;background:var(--btn-grad);color:#fff;font-size:14px;font-weight:700;box-shadow:0 8px 18px rgba(125,97,22,.25)}
+.s-design:hover .s-open{filter:brightness(1.06)}
+.d-grid .s-design{flex:none;width:100%}
+@media (max-width:640px){
+  .s-design{flex-basis:86vw}
+  .s-duo{flex-direction:column;gap:18px;padding:18px}
+  .s-design-phone{width:210px}
+  .s-design .phone{max-width:210px}
+  .s-side{width:100%;align-items:stretch}
+  .s-info{align-items:center;text-align:center}
+  .s-open{align-self:center}
+}
+
+/* Create My Card form: "Basic details" / "More details" tabs */
+.sf-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px;border-radius:14px;background:var(--ink-800);border:1px solid var(--line)}
+.sf-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-size:14.5px;font-weight:700;cursor:pointer}
+.sf-tabs button small{font-weight:500;font-size:11.5px;opacity:.8}
+.sf-tabs button.on{background:#fff;color:var(--head);box-shadow:0 4px 12px rgba(60,40,10,.12)}
+.sf-tabs button:focus-visible{outline:2px solid var(--gold-400);outline-offset:2px}
+.sf-pane[hidden]{display:none!important}
+.sf-next{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;border:1px dashed var(--line);background:var(--ink-900);color:var(--head);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.sf-next small{color:var(--muted);font-weight:400}
+.sf-next svg{color:var(--gold-500)}
+@media (max-width:400px){.sf-tabs button small{display:none}}
+
+/* "Account" stands out in the header: a gold pill on computers, a gold row in the phone menu */
+.s-menu a.s-acc{margin-left:6px;border-radius:99px;padding:8px 16px;background:var(--btn-grad);color:#fff;box-shadow:0 6px 16px rgba(125,97,22,.28)}
+.s-menu a.s-acc:hover,.s-menu a.s-acc.on{background:var(--btn-grad);color:#fff;filter:brightness(1.07)}
+.s-menu a.s-acc .s-mi{color:inherit}
+@media (max-width:960px){
+  .s-menu a.s-acc{margin:6px 0 0;border-radius:12px}
+  .s-menu a.s-acc .s-mi{background:rgba(255,255,255,.2);color:#fff}
 }

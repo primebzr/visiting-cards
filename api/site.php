@@ -39,7 +39,7 @@ function siteHeader(){
   $site = origin().basePath(); $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
   $here = explode('/', trim(substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen(basePath()) - 1), '/'))[0];
   echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'" aria-label="'.$e(SITE_NAME).' home"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
-    .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.($here === $m[0] ? ' class="on" aria-current="page"' : '').'>'.'<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'.$m[2].'"/></svg>'.$m[1].'</a>', SITE_MENU))
+    .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.(($c = trim(($m[0] === 'account' ? 'acc ' : '').($here === $m[0] ? 'on' : ''))) ? ' class="'.$c.'"' : '').($here === $m[0] ? ' aria-current="page"' : '').'>'.'<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'.$m[2].'"/></svg>'.$m[1].'</a>', SITE_MENU))
     .'</nav>'
     .'<button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu" onclick="var o=document.body.classList.toggle(\'menu-open\');this.setAttribute(\'aria-expanded\',o)">'
     .'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></header>';
@@ -224,6 +224,8 @@ const NAV_CSS = <<<'CSS'
 .menu{display:flex;align-items:center;gap:4px;margin-left:auto}
 .menu a:not(.btn){padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14.5px;color:#1f1708}
 .menu a:not(.btn):hover,.menu a.on{background:rgba(201,160,44,.16);color:#7d6116}
+.menu a.acc{margin-left:6px;border:1.5px solid #c9a02c;border-radius:99px!important;padding:7px 16px!important;background:linear-gradient(135deg,#c9a02c 0%,#a57d18 55%,#7d6116 100%);color:#fff!important;box-shadow:0 6px 16px rgba(125,97,22,.28)}
+.menu a.acc:hover,.menu a.acc.on{filter:brightness(1.07);color:#fff!important}
 .menu-cta{display:none!important}
 .menu .mi{display:none}
 .top-cta{margin-left:8px}
@@ -235,6 +237,8 @@ const NAV_CSS = <<<'CSS'
   .menu a:not(.btn){display:flex;align-items:center;gap:14px;padding:11px 12px!important;border-radius:12px}
   .menu .mi{display:block;width:36px;height:36px;padding:9px;border-radius:10px;background:#f7f2e8;fill:#a57d18;flex:none;box-sizing:border-box}
   .menu a.on .mi{background:linear-gradient(135deg,#c9a02c 0%,#a57d18 55%,#7d6116 100%);fill:#fff}
+  .menu a.acc{margin:6px 0 0;border-radius:12px!important;padding:11px 12px!important;justify-content:flex-start}
+  .menu a.acc .mi{background:rgba(255,255,255,.2);fill:#fff}
   .menu-cta{width:100%;justify-content:center}
   .menu{border-radius:0 0 20px 20px;max-height:calc(100dvh - 64px);overflow-y:auto;z-index:2}
   .menu-open::after{content:"";position:fixed;inset:64px 0 0;background:rgba(31,23,8,.45);z-index:19}

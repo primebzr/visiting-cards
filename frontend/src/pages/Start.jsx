@@ -34,8 +34,8 @@ export function CardForm({ title = 'Create My Card' }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(null)
-  // "Add more details" starts open only when a saved draft already has some of them (decided once, so it never closes by itself)
-  const [moreOpen] = useState(() => !!(f.title || f.email || f.whatsapp || f.items || f.about || f._photo || f._logo || f.website || f.mapUrl || f.instagram || f.facebook || f.youtube || f.askNote))
+  // two tabs: the 5 needed details, and the optional ones
+  const [part, setPart] = useState('basic')
   const form = useRef()
   const latest = useRef(f)
   latest.current = f
@@ -75,9 +75,13 @@ export function CardForm({ title = 'Create My Card' }) {
   }
 
   async function next(e) {
-    e.preventDefault() // the browser has already checked the required fields
-    if (!f.businessType) return setErr('Please choose your type of business.')
-    if (f.phone.replace(/\D/g, '').length < 10) return setErr('Please enter a valid mobile number.')
+    e.preventDefault() // checked here (not by the browser), so a missing detail on the other tab can be shown
+    const bad = (tab, msg) => { setPart(tab); setErr(msg) }
+    if (!f.name.trim() || !f.business.trim()) return bad('basic', 'Please enter your name and business name.')
+    if (!f.businessType) return bad('basic', 'Please choose your type of business.')
+    if (f.phone.replace(/\D/g, '').length < 10) return bad('basic', 'Please enter a valid mobile number.')
+    if (!f.address.trim()) return bad('basic', 'Please enter your city or area.')
+    if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return bad('more', 'Please enter a valid email.')
     setErr(''); setBusy(true)
     try {
       latest.current = { ...f, step: 0 }
@@ -112,14 +116,18 @@ export function CardForm({ title = 'Create My Card' }) {
           <Link className="btn full light" to="/">Back to home</Link>
         </div>
 
-        : <form ref={form} className="auth auth-page sf anim-up" onSubmit={next}>
+        : <form ref={form} className="auth auth-page sf anim-up" onSubmit={next} noValidate>
           {title && <h1 className="sf-title">{title}</h1>}
           <p className="sf-lead">Fill 5 quick details - we design your card and send it to you. Takes about 1 minute.</p>
 
           {/* live preview of the printed card, changes as they type */}
           <div className="sf-preview" aria-hidden="true"><NfcCard card={preview} url={APP.home || 'https://example.com'} /></div>
 
-          <div className="sf-body">
+          <div className="sf-tabs" role="tablist" aria-label="Your details">
+            <button type="button" role="tab" id="sf-tab-basic" aria-selected={part === 'basic'} aria-controls="sf-basic" className={part === 'basic' ? 'on' : ''} onClick={() => setPart('basic')}><F.FaIdCard /> Basic details</button>
+            <button type="button" role="tab" id="sf-tab-more" aria-selected={part === 'more'} aria-controls="sf-more" className={part === 'more' ? 'on' : ''} onClick={() => setPart('more')}><F.FaPlus /> More details <small>optional</small></button>
+          </div>
+          <div className="sf-body sf-pane" id="sf-basic" role="tabpanel" aria-labelledby="sf-tab-basic" hidden={part !== 'basic'}>
             <label className="f"><span>Your name *</span><input required autoComplete="name" maxLength={80} placeholder="e.g. Rakesh Soni" value={f.name} onChange={set('name')} /></label>
             <label className="f"><span>Business name *</span><input required maxLength={120} placeholder="Your shop, clinic or company" value={f.business} onChange={set('business')} /></label>
             <div className="f"><span>Type of business *</span>
@@ -130,8 +138,9 @@ export function CardForm({ title = 'Create My Card' }) {
               <label className="f"><span>City / area *</span><input required maxLength={200} placeholder="e.g. Karol Bagh, Delhi" value={f.address} onChange={set('address')} /></label>
             </div>
 
-            <details className="sf-more" open={moreOpen || undefined}>
-              <summary><F.FaPlus /> Add more details <small>(optional)</small></summary>
+            <button type="button" className="sf-next" onClick={() => setPart('more')}>Add photo, services, email and more <small>(optional)</small> <F.FaArrowRight /></button>
+          </div>
+          <div className="sf-body sf-pane" id="sf-more" role="tabpanel" aria-labelledby="sf-tab-more" hidden={part !== 'more'}>
               <label className="f"><span>Your designation</span><input maxLength={80} placeholder="e.g. Owner, Doctor, Manager" value={f.title} onChange={set('title')} /></label>
               <div className="sf-row">
                 <label className="f"><span>Email</span><input type="email" autoComplete="email" maxLength={120} placeholder="you@example.com" value={f.email} onChange={set('email')} /></label>
@@ -151,7 +160,6 @@ export function CardForm({ title = 'Create My Card' }) {
                 <label className="f"><span>YouTube</span><input maxLength={200} placeholder="Channel link" value={f.youtube} onChange={set('youtube')} /></label>
               </div>
               <label className="f"><span>Anything else?</span><textarea rows={2} maxLength={300} placeholder="e.g. card colour you like, timings" value={f.askNote} onChange={set('askNote')} /></label>
-            </details>
           </div>
 
           {err && <div className="alert err">{err}</div>}
