@@ -97,27 +97,26 @@ export function ClaudeHelp() {
   const c = d.counts || {}
 
   return <>
-    <div className="ch-stats">
-      {Object.entries(CH_STATUS).map(([k, [l, t]]) => <span key={k} className={`tag ${t}`}>{l}: {c[k] || 0}</span>)}
-    </div>
     <form className="panel ch-form" onSubmit={add}>
-      <h3><F.FaRobot /> Ask Claude to fix or build something</h3>
-      <p className="hint">Write in Hindi, Hinglish or English. Add screenshots if it helps. Claude reads new queries every few minutes, fixes the site and writes back here.</p>
-      <label className="f"><span>Short title *</span><input required maxLength={160} placeholder="e.g. Home page button is not working" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>
-      <label className="f"><span>What should be done? *</span><textarea required rows={5} maxLength={8000} placeholder="Explain what is wrong or what you want..." value={f.body} onChange={e => setF({ ...f, body: e.target.value })} /></label>
-      <div className="team-grid">
-        <label className="f"><span>Page link (optional)</span><input maxLength={255} placeholder="https://visiting.primebzr.com/..." value={f.page} onChange={e => setF({ ...f, page: e.target.value })} /></label>
+      <h3><F.FaRobot /> What should Claude do?</h3>
+      <textarea required rows={4} maxLength={8000} placeholder={'Hindi, Hinglish ya English mein likho.\ne.g. Home page ka button kaam nahi kar raha'} value={f.body} onChange={e => setF({ ...f, body: e.target.value })} aria-label="What should Claude do?" />
+      <details className="ch-more">
+        <summary>More options (title, page link, priority)</summary>
+        <label className="f"><span>Title</span><input maxLength={160} placeholder="Leave empty - the first line is used" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>
+        <label className="f"><span>Page link</span><input maxLength={255} placeholder="https://visiting.primebzr.com/..." value={f.page} onChange={e => setF({ ...f, page: e.target.value })} /></label>
         <label className="f"><span>Priority</span><select value={f.priority} onChange={e => setF({ ...f, priority: e.target.value })}>
           {Object.entries(PRIORITY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-      </div>
-      <label className="ch-files"><F.FaPaperclip /> {files.length ? `${files.length} file(s) attached` : 'Attach screenshots or PDF (up to 6)'}
-        <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={e => setFiles([...e.target.files].slice(0, 6))} /></label>
+      </details>
       {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
-      <button className="btn" disabled={busy}>{busy ? 'Sending...' : <><F.FaPaperPlane /> Send to Claude</>}</button>
+      <div className="ch-send">
+        <label className="btn light"><F.FaPaperclip /> {files.length ? `${files.length} photo(s)` : 'Add photo'}
+          <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={e => setFiles([...e.target.files].slice(0, 6))} /></label>
+        <button className="btn" disabled={busy}>{busy ? 'Sending...' : <><F.FaPaperPlane /> Send</>}</button>
+      </div>
     </form>
 
-    <h3 className="adm-sub">Your queries</h3>
-    {!d.items.length && <p className="hint">No queries yet.</p>}
+    <h3 className="adm-sub">Your queries {(c.open || 0) + (c.working || 0) > 0 && <small className="ch-count">{(c.open || 0) + (c.working || 0)} open</small>}</h3>
+    {!d.items.length && <p className="hint">No queries yet. Claude checks every few minutes and replies here.</p>}
     <div className="ch-list">
       {d.items.map(q => <Query key={q.id} q={q} open={open === q.id} toggle={() => setOpen(open === q.id ? 0 : q.id)} reload={load} />)}
     </div>

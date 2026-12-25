@@ -349,8 +349,15 @@
 .team-row .who{display:flex;align-items:center;gap:12px;min-width:0}
 .team-av{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:#8a7a5a}
 .team-av.r-superadmin{background:linear-gradient(135deg,#c9a02c,#7d6116)}
-.ch-stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-.ch-form textarea{resize:vertical}
+.ch-form{display:flex;flex-direction:column;gap:12px}
+.ch-form h3{margin:0}
+.ch-form textarea{width:100%;resize:vertical;border:1px solid rgba(125,97,22,.3);border-radius:12px;padding:12px 14px;font:inherit;font-size:15px}
+.ch-more summary{cursor:pointer;color:#7d6116;font-size:13.5px;font-weight:600}
+.ch-more[open]{display:flex;flex-direction:column;gap:10px}
+.ch-more[open] summary{margin-bottom:2px}
+.ch-send{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.ch-send .btn{cursor:pointer}
+.ch-count{font-size:12px;font-weight:600;color:#9a3412;background:#ffedd5;border-radius:99px;padding:2px 10px;margin-left:6px;vertical-align:middle}
 .ch-files{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;margin:2px 0 12px;border:1px dashed rgba(125,97,22,.4);border-radius:12px;cursor:pointer;font-weight:600;color:#7d6116}
 .ch-list{display:flex;flex-direction:column;gap:10px}
 .ch-q{padding:0;overflow:hidden}

@@ -803,7 +803,8 @@ case 'chAdd': // multipart: title, body, priority, page, files[]
   throttle('chAdd', 60);
   $title = mb_substr(trim((string)($_POST['title'] ?? '')), 0, 160);
   $body = mb_substr(trim((string)($_POST['body'] ?? '')), 0, 8000);
-  if($title === '' || $body === '') fail('Write a short title and what you want.');
+  if($body === '') fail('Please write what you want.');
+  if($title === '') { $first = trim(strtok($body, "\n")); $title = mb_strlen($first) > 70 ? rtrim(mb_substr($first, 0, 67)).'...' : $first; } // no title given: use the first line
   $pri = in_array($_POST['priority'] ?? '', ['urgent', 'normal', 'low']) ? $_POST['priority'] : 'normal';
   $files = chFiles();
   db()->prepare('INSERT INTO claude_help(title, body, page_url, priority, files, claude_note, created_by, created_at) VALUES(?,?,?,?,?,\'\',?,?)')
