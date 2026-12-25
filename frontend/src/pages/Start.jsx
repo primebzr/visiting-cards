@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as F from 'react-icons/fa6'
 import { APP, api, cardFormData, shrink } from '../api'
-import { businessOf } from '../businesses'
+import { businessOf, cardForBusiness } from '../businesses'
+import { emptyCard } from '../themes'
+import NfcCard from '../components/NfcCard'
 import BizSelect from '../components/BizSelect'
 import { dataToFile, fileToData, useDraft } from '../draft'
 import SiteHeader from '../components/SiteHeader'
@@ -12,12 +14,11 @@ import './landing.css'
 import { MSG, waUrl } from '../messages'
 
 const STEPS = [
-  [F.FaPenToSquare, 'Fill in your details', 'Takes about 2 minutes'],
+  [F.FaPenToSquare, 'Fill in your details', 'Takes about 1 minute'],
   [F.FaHeadset, 'We design your card', 'Design, buttons and photos of your services'],
   [F.FaCircleCheck, 'Your card goes live', 'On your own link, ready to share'],
   [F.FaIdCard, 'Get your NFC card', 'Tap it on any phone to share your card'],
 ]
-const PARTS = [[F.FaUser, 'You'], [F.FaAddressBook, 'Contact'], [F.FaStore, 'Services']]
 // t = private token of the request saved on our server; _photo / _logo = picked images as data URLs (so they stay in the draft),
 // _photoUp / _logoUp = the image last uploaded (not sent again)
 const EMPTY = { step: 0, t: '', name: '', title: '', business: '', businessType: '', askType: '', phone: '', whatsapp: '', email: '', website: '', address: '', mapUrl: '',
@@ -32,13 +33,13 @@ export default function Start() {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(null)
+  // "Add more details" starts open only when a saved draft already has some of them (decided once, so it never closes by itself)
+  const [moreOpen] = useState(() => !!(f.title || f.email || f.whatsapp || f.items || f.about || f._photo || f._logo || f.website || f.mapUrl || f.instagram || f.facebook || f.youtube || f.askNote))
   const form = useRef()
   const latest = useRef(f)
   latest.current = f
   const queue = useRef(Promise.resolve())
   const set = k => e => { const x = e.target.value; setF(v => ({ ...v, [k]: x })) }
-  const step = Math.min(f.step, PARTS.length - 1) // older drafts could be on a 4th step
-  const last = step === PARTS.length - 1
   useEffect(() => { document.title = APP.titles?.create || `Create My Card - ${APP.siteName}` }, [])
 
   // saves to the server, one save at a time (the first one creates the request and gives back its token)
@@ -66,10 +67,6 @@ export default function Start() {
     return () => clearTimeout(tm)
   }, [sig]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  function go(to) {
-    setErr(''); setF(v => ({ ...v, step: to }))
-    form.current?.scrollIntoView({ block: 'start' })
-  }
   async function pick(k, file) {
     const s = file && await shrink(file, 800)
     if (!s) return file && setErr('That file is not a readable image. Use JPG, PNG or WEBP.')
@@ -78,14 +75,13 @@ export default function Start() {
   }
 
   async function next(e) {
-    e.preventDefault() // the browser has already checked the required fields of this step
-    if (step === 0 && !f.businessType) return setErr('Please choose your type of business.')
-    if (step === 1 && f.phone.replace(/\D/g, '').length < 10) return setErr('Please enter a valid mobile number.')
+    e.preventDefault() // the browser has already checked the required fields
+    if (!f.businessType) return setErr('Please choose your type of business.')
+    if (f.phone.replace(/\D/g, '').length < 10) return setErr('Please enter a valid mobile number.')
     setErr(''); setBusy(true)
     try {
-      latest.current = { ...f, step: last ? step : step + 1 }
-      await save(last)
-      if (!last) { setBusy(false); return go(step + 1) }
+      latest.current = { ...f, step: 0 }
+      await save(true)
       const who = { name: f.name, phone: f.phone, business: f.business }
       clearDraft(); setF(EMPTY); setSent(who); scrollTo(0, 0)
       // phones: open WhatsApp with the message ready (back in the browser they see the thank-you screen); computers stay on it
@@ -93,6 +89,12 @@ export default function Start() {
     } catch (x) { setErr(x.message) }
     setBusy(false)
   }
+
+  // what the printed card would look like with what they typed so far
+  const base = cardForBusiness(f.businessType)
+  const preview = { ...emptyCard(base.theme || 'tech'), ...base, name: f.name || 'Your Name', business: f.business || 'Your Business',
+    title: f.title || base.title || '', phone: f.phone || '+91 98765 43210', email: f.email, address: f.address || 'Your city', website: f.website,
+    _blobs: f._logo ? { logo: f._logo } : {} }
 
   const photo = (k, label, Icon) => <label className="sf-file">
     {f[k] ? <img src={f[k]} alt="" /> : <Icon />}
@@ -114,55 +116,49 @@ export default function Start() {
 
         : <form ref={form} className="auth auth-page sf anim-up" onSubmit={next}>
           <h1 className="sf-title">Create My Card</h1>
-          <p className="sf-lead">Step {step + 1} of {PARTS.length} · takes about 2 minutes · only fields with * are needed</p>
-          <ol className="sf-steps" style={{ '--n': PARTS.length }}>
-            {PARTS.map(([I, t], i) => <li key={t} className={i === step ? 'on' : i < step ? 'done' : ''}>
-              <button type="button" disabled={i > step} onClick={() => go(i)} aria-label={`Step ${i + 1}: ${t}`}>{i < step ? <F.FaCheck /> : <I />}</button><span>{t}</span>
-            </li>)}
-          </ol>
+          <p className="sf-lead">Fill 5 quick details - we design your card and send it to you. Takes about 1 minute.</p>
 
-          <div className="sf-body" key={step}>
-            {step === 0 && <>
-              <label className="f"><span>Your name *</span><input required autoComplete="name" maxLength={80} value={f.name} onChange={set('name')} /></label>
+          {/* live preview of the printed card, changes as they type */}
+          <div className="sf-preview" aria-hidden="true"><NfcCard card={preview} url={APP.home || 'https://example.com'} /></div>
+
+          <div className="sf-body">
+            <label className="f"><span>Your name *</span><input required autoComplete="name" maxLength={80} placeholder="e.g. Rakesh Soni" value={f.name} onChange={set('name')} /></label>
+            <label className="f"><span>Business name *</span><input required maxLength={120} placeholder="Your shop, clinic or company" value={f.business} onChange={set('business')} /></label>
+            <div className="f"><span>Type of business *</span>
+              {/* only the business types we make cards for: admin then applies that design in one click */}
+              <BizSelect value={f.businessType} onChange={k => setF(v => ({ ...v, businessType: k, askType: businessOf(k)?.label || '' }))} /></div>
+            <div className="sf-row">
+              <label className="f"><span>Mobile number *</span><input required type="tel" autoComplete="tel" inputMode="tel" placeholder="98765 43210" value={f.phone} onChange={set('phone')} /></label>
+              <label className="f"><span>City / area *</span><input required maxLength={200} placeholder="e.g. Karol Bagh, Delhi" value={f.address} onChange={set('address')} /></label>
+            </div>
+
+            <details className="sf-more" open={moreOpen || undefined}>
+              <summary><F.FaPlus /> Add more details <small>(optional)</small></summary>
               <label className="f"><span>Your designation</span><input maxLength={80} placeholder="e.g. Owner, Doctor, Manager" value={f.title} onChange={set('title')} /></label>
-              <label className="f"><span>Business name *</span><input required maxLength={120} placeholder="Your shop, clinic or company" value={f.business} onChange={set('business')} /></label>
-              <div className="f"><span>Type of business *</span>
-                {/* only the business types we make cards for: admin then applies that design in one click */}
-                <BizSelect value={f.businessType} onChange={k => setF(v => ({ ...v, businessType: k, askType: businessOf(k)?.label || '' }))} /></div>
-            </>}
-            {step === 1 && <>
-              <label className="f"><span>Mobile number *</span><input required type="tel" autoComplete="tel" placeholder="+91 98765 43210" value={f.phone} onChange={set('phone')} /></label>
-              <label className="f"><span>WhatsApp number</span><input type="tel" placeholder="Only if different from mobile" value={f.whatsapp} onChange={set('whatsapp')} /></label>
-              <label className="f"><span>Email</span><input type="email" autoComplete="email" maxLength={120} placeholder="Enquiries from your card come here" value={f.email} onChange={set('email')} /></label>
-              <label className="f"><span>Address / city *</span><input required maxLength={200} placeholder="Shop no., area, city" value={f.address} onChange={set('address')} /></label>
-              <details className="sf-more" open={!!(f.mapUrl || f.website) || undefined}>
-                <summary><F.FaPlus /> Add Google Maps link or website <small>(optional)</small></summary>
-                <label className="f"><span>Google Maps link</span><input maxLength={300} placeholder="Paste the link from Google Maps" value={f.mapUrl} onChange={set('mapUrl')} /></label>
-                <label className="f"><span>Website</span><input maxLength={200} placeholder="e.g. www.yourshop.com" value={f.website} onChange={set('website')} /></label>
-              </details>
-            </>}
-            {step === 2 && <>
-              <label className="f"><span>Your services / products</span>
-                <textarea rows={5} maxLength={2000} placeholder={'One per line, price is optional\ne.g. Hair Cut - 200\nFacial - 800'} value={f.items} onChange={set('items')} /></label>
-              <label className="f"><span>About your business</span><textarea rows={3} maxLength={1000} placeholder="What you do, since when, what makes you special" value={f.about} onChange={set('about')} /></label>
+              <div className="sf-row">
+                <label className="f"><span>Email</span><input type="email" autoComplete="email" maxLength={120} placeholder="you@example.com" value={f.email} onChange={set('email')} /></label>
+                <label className="f"><span>WhatsApp number</span><input type="tel" inputMode="tel" placeholder="If different from mobile" value={f.whatsapp} onChange={set('whatsapp')} /></label>
+              </div>
               <div className="sf-files">{photo('_photo', 'Your photo', F.FaUser)}{photo('_logo', 'Business logo', F.FaImage)}</div>
-              <details className="sf-more" open={!!(f.instagram || f.facebook || f.youtube || f.askNote) || undefined}>
-                <summary><F.FaPlus /> Add social media or a note <small>(optional)</small></summary>
-                <label className="f"><span>Instagram</span><input maxLength={200} placeholder="Link to your page" value={f.instagram} onChange={set('instagram')} /></label>
-                <label className="f"><span>Facebook</span><input maxLength={200} placeholder="Link to your page" value={f.facebook} onChange={set('facebook')} /></label>
-                <label className="f"><span>YouTube</span><input maxLength={200} placeholder="Link to your channel" value={f.youtube} onChange={set('youtube')} /></label>
-                <label className="f"><span>Anything else?</span><textarea rows={2} maxLength={300} placeholder="e.g. card colour you like, timings" value={f.askNote} onChange={set('askNote')} /></label>
-              </details>
-            </>}
+              <label className="f"><span>Your services / products</span>
+                <textarea rows={4} maxLength={2000} placeholder={'One per line, price is optional\ne.g. Hair Cut - 200'} value={f.items} onChange={set('items')} /></label>
+              <label className="f"><span>About your business</span><textarea rows={3} maxLength={1000} placeholder="What you do, since when, what makes you special" value={f.about} onChange={set('about')} /></label>
+              <div className="sf-row">
+                <label className="f"><span>Website</span><input maxLength={200} placeholder="www.yourshop.com" value={f.website} onChange={set('website')} /></label>
+                <label className="f"><span>Google Maps link</span><input maxLength={300} placeholder="Paste from Google Maps" value={f.mapUrl} onChange={set('mapUrl')} /></label>
+              </div>
+              <div className="sf-row three">
+                <label className="f"><span>Instagram</span><input maxLength={200} placeholder="Page link" value={f.instagram} onChange={set('instagram')} /></label>
+                <label className="f"><span>Facebook</span><input maxLength={200} placeholder="Page link" value={f.facebook} onChange={set('facebook')} /></label>
+                <label className="f"><span>YouTube</span><input maxLength={200} placeholder="Channel link" value={f.youtube} onChange={set('youtube')} /></label>
+              </div>
+              <label className="f"><span>Anything else?</span><textarea rows={2} maxLength={300} placeholder="e.g. card colour you like, timings" value={f.askNote} onChange={set('askNote')} /></label>
+            </details>
           </div>
 
           {err && <div className="alert err">{err}</div>}
-          <div className="sf-nav">
-            {step > 0 && <button type="button" className="btn light" onClick={() => go(step - 1)}><F.FaArrowLeft /> Back</button>}
-            {last ? <button className="btn big st-wa" disabled={busy}>{busy ? 'Sending...' : <><F.FaWhatsapp /> Submit on WhatsApp</>}</button>
-              : <button className="btn big" disabled={busy}>{busy ? 'Saving...' : <>Next <F.FaArrowRight /></>}</button>}
-          </div>
-          <p className="sf-saved"><F.FaLock /><span>What you type is sent to our team as you go, so we can help you set up your card. See our <a href={`${APP.base}privacy-policy`}>privacy policy</a>.</span></p>
+          <button className="btn big full st-wa" disabled={busy}>{busy ? 'Sending...' : <><F.FaWhatsapp /> Create my card</>}</button>
+          <p className="sf-saved"><F.FaLock /><span>Your details go only to our team, to make your card. See our <a href={`${APP.base}privacy-policy`}>privacy policy</a>.</span></p>
         </form>}
 
         <section className="start-info">

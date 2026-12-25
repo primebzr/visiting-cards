@@ -106,8 +106,7 @@ a{color:inherit;text-decoration:none}
 .cta p{margin:0 0 20px;opacity:.85}
 .cta .btn{background:#ffc531;color:#14213d}
 .empty{text-align:center;color:#64748b;padding:40px}
-footer{text-align:center;color:#94a3b8;font-size:13px;padding:0 16px 30px}
-@media (max-width:700px){.how{grid-template-columns:1fr}.arrow{display:none}.slide{flex-basis:78vw;max-width:300px}}
+@media (max-width:700px){.how{grid-template-columns:1fr;gap:10px;margin:30px auto}.how div{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center;padding:14px 16px}.how i{grid-row:span 2;margin:0}.how b{margin:0}.arrow{display:none}.slide{flex-basis:78vw;max-width:300px}}
 
 /* Tip-Top-NFC brand: cream + gold (same as tip-top-nfc cream theme) */
 :root{--gold-grad:linear-gradient(135deg,#6f5310 0%,#c49a26 45%,#7d6116 100%);--btn-grad:linear-gradient(135deg,#c9a02c 0%,#a57d18 55%,#7d6116 100%);--line:rgba(125,97,22,.25)}
@@ -133,7 +132,7 @@ body{background:#f5ecd9;color:#262626;font-family:Inter,system-ui,sans-serif}
 .cta h2{font-family:Cinzel,'Playfair Display',Georgia,serif}
 .cta p{color:#6b6b6b}
 .cta .btn{background:var(--btn-grad);color:#fff}
-.empty,footer{color:#6b6b6b}
+.empty{color:#6b6b6b}
 .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;margin-bottom:8px}.legal a{color:#262626}.legal a:hover{color:#8a6914}
 <?= NAV_CSS ?>
 <?= FOOT_CSS ?>

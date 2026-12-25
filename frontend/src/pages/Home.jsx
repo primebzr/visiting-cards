@@ -35,7 +35,8 @@ export default function Home() {
         <p className="s-hero-p">One tap on your card opens your business on any phone: call, WhatsApp, location, services and reviews. No app needed.</p>
         <div className="s-hero-acts">
           <button className="btn big" onClick={() => nav('/create-my-card')}><F.FaIdCard /> Create My Card</button>
-          <a className="btn big light" href="#designs"><F.FaEye /> See live cards</a>
+          {/* the page has <base href=".../dist/">, so a bare "#designs" link would open /dist/ (403): scroll in place instead */}
+          <a className="btn big light" href={`${APP.base}#designs`} onClick={e => { const el = document.getElementById('designs'); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth' }) } }}><F.FaEye /> See live cards</a>
         </div>
         <ul className="s-hero-pts">
           <li><F.FaMobileScreen /> Works on every smartphone</li>

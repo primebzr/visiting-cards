@@ -214,7 +214,7 @@ const NAV_CSS = <<<'CSS'
   .tabbar .tb-main{color:#1f1708}
   .tabbar .tb-main i{width:52px;height:52px;margin-top:-28px;border-radius:50%;background:linear-gradient(135deg,#c9a02c 0%,#a57d18 55%,#7d6116 100%);color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px rgba(125,97,22,.35);border:4px solid #fffdf8}
   .tabbar .tb-main i svg{width:18px;height:18px}
-  body:has(.tabbar){padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+  body:has(.tabbar) .sfoot-bar{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
   .top-cta{display:none}.burger{margin-left:auto}
 }
 .top{position:sticky;top:0;z-index:20;background:#f5ecd9;border-bottom:1px solid rgba(125,97,22,.22)}
