@@ -525,7 +525,7 @@ case 'dash': // admin home: counts for the badges + what needs attention
     'latestEnq' => array_map('enqOut', db()->query('SELECT e.*, c.slug FROM enquiries e LEFT JOIN cards c ON c.id=e.card_id ORDER BY e.id DESC LIMIT 6')->fetchAll()),
     'today' => $one('SELECT COUNT(*) FROM activity WHERE created > CURDATE()'),
     'activity' => array_map(fn($r) => ['type' => $r['type'], 'text' => $r['text'], 'created' => $r['created'], 'card' => (($c = json_decode($r['data'] ?? '{}', true) ?: [])['business'] ?? '') ?: ($c['name'] ?? '')],
-      db()->query('SELECT a.*, c.data FROM activity a LEFT JOIN cards c ON c.id=a.card_id ORDER BY a.id DESC LIMIT 7')->fetchAll()),
+      db()->query("SELECT a.*, c.data FROM activity a LEFT JOIN cards c ON c.id=a.card_id WHERE a.type <> 'login' ORDER BY a.id DESC LIMIT 6")->fetchAll()), // logins are in Team
     'top' => array_map($brief, db()->query("SELECT * FROM cards WHERE status='approved' ORDER BY views DESC LIMIT 5")->fetchAll()),
   ] + (isSuper() ? ['super' => [
     'team' => array_map(fn($r) => ['email' => $r['email'], 'name' => $r['name'], 'role' => $r['role'], 'active' => (int)$r['active'], 'lastLogin' => $r['last_login']],
@@ -535,6 +535,8 @@ case 'dash': // admin home: counts for the badges + what needs attention
     'failedLogins' => $one("SELECT COUNT(*) FROM activity WHERE type='login' AND text LIKE 'Failed login%' AND created > NOW() - INTERVAL 1 DAY"),
     'posts' => $one("SELECT COUNT(*) FROM posts WHERE status='published'"),
     'cardsTotal' => $one('SELECT COUNT(*) FROM cards'),
+    'payPending' => $one("SELECT COUNT(*) FROM payments WHERE status='claimed'"),
+    'paidMonth' => $one("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status IN ('paid','verified') AND created > NOW() - INTERVAL 30 DAY"),
   ]] : []));
 
 case 'activity': // Super Admin: the activity log, 30 per page, newest first; ?f=type

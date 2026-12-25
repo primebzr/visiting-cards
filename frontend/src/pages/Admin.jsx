@@ -160,90 +160,110 @@ function Dashboard({ d }) {
   if (!d) return <div className="spinner" />
   if (d.error) return <Failed msg={d.error} />
   const copy = () => navigator.clipboard?.writeText(createLink()).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })
-  const c = d.cards
+  const c = d.cards, s = d.super
   const total = Object.values(c).reduce((a, b) => a + b, 0)
-  const tiles = [
-    ['New requests', c.request || 0, 'cards?f=request', F.FaInbox, 'warn', d.unfinished ? `${d.unfinished} not finished` : 'From "Create My Card"'],
-    ['Waiting for approval', c.pending || 0, 'cards?f=pending', F.FaHourglassHalf, 'warn', 'Owners sent their details'],
-    ['Live cards', c.approved || 0, 'cards?f=approved', F.FaCircleCheck, 'ok', `+${d.cardsMonth} in 30 days`],
-    ['Card views', d.views, 'cards', F.FaEye, '', 'All cards together'],
-    ['Reviews', d.reviews, 'reviews', F.FaStar, '', `${d.reviewsWeek} this week`],
-    ['Owner to fill', c.draft || 0, 'cards?f=draft', F.FaPenToSquare, '', 'Owner link sent'],
-    ['All cards', total, 'cards', F.FaIdCard, '', `${c.rejected || 0} rejected`],
-    isSuper() ? ['Activity today', d.today, 'activity', F.FaClockRotateLeft, 'info', 'Requests, reviews, changes']
-      : ['Enquiries this week', d.enqWeek, 'cards?f=approved', F.FaInbox, 'info', 'Sent to card owners'],
+  const hr = new Date().getHours()
+  const hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening'
+  // only what needs a person now; each row opens the right list
+  const todo = [
+    [c.request || 0, 'New card requests', d.unfinished ? `${d.unfinished} not finished by the customer` : 'From "Create My Card"', 'cards?f=request', F.FaInbox],
+    [c.pending || 0, 'Waiting for your approval', 'Owners sent their details', 'cards?f=pending', F.FaHourglassHalf],
+    [c.draft || 0, 'Owner still has to fill', 'Owner link was sent', 'cards?f=draft', F.FaPenToSquare],
+    s && [s.payPending, 'UPI payments to check', 'Customer says paid - match the UTR', 'payments', F.FaIndianRupeeSign],
+    s && [s.claudeOpen, 'Claude Help open', 'Claude is on it', 'claude', F.FaRobot],
+    s && [s.failedLogins, 'Wrong password tries (24h)', 'Check the activity log', 'activity?f=login', F.FaShieldHalved],
+  ].filter(x => x && x[0] > 0)
+  const stats = [
+    ['Live cards', c.approved || 0, `+${d.cardsMonth} in 30 days`, 'cards?f=approved', F.FaCircleCheck, 'ok'],
+    ['Card views', d.views, 'All cards together', 'cards', F.FaEye, 'info'],
+    ['Reviews', d.reviews, `${d.reviewsWeek} this week`, 'reviews', F.FaStar, 'gold'],
+    ['Enquiries', d.enqWeek, 'Last 7 days', 'cards?f=approved', F.FaEnvelopeOpenText, 'rose'],
   ]
-  const s = d.super
-  return <>
-    <div className="dash-hello">
-      <b>Hello{me.name ? `, ${me.name}` : ''} 👋</b>
-      <span className={`tag ${s ? 't-approved' : 't-pending'}`}>{s ? 'Super Admin' : 'Admin'}</span>
-    </div>
-    {s && <>
-      <h3 className="adm-sub first">Super Admin</h3>
-      <div className="kpis">
-        {[['Claude Help open', s.claudeOpen, 'claude', F.FaRobot, s.claudeOpen ? 'warn' : '', `${s.claudeFixed} fixed`],
-          ['Team logins', s.team.filter(t => t.active).length, 'team', F.FaUsersGear, '', `${s.team.filter(t => t.role === 'superadmin').length} Super Admin`],
-          ['Failed logins (24h)', s.failedLogins, 'activity?f=login', F.FaShieldHalved, s.failedLogins ? 'warn' : 'ok', 'Wrong passwords tried'],
-          ['Blog posts', s.posts, 'blog', F.FaNewspaper, '', 'Published']]
-          .map(([l, n, to, I, tone, sub]) => <Link key={l} to={`/admin/${to}`} className={`kpi ${tone} ${tone === 'warn' && n ? 'hot' : ''}`}><i><I /></i><b>{n}</b><span>{l}</span><small>{sub}</small></Link>)}
+  const small = [
+    ['All cards', total, 'cards'], ['Rejected', c.rejected || 0, 'cards?f=rejected'],
+    isSuper() && ['Activity today', d.today, 'activity'], s && ['Blog posts', s.posts, 'blog'],
+    s && ['Paid (30 days)', `₹${(s.paidMonth || 0).toLocaleString('en-IN')}`, 'payments'], s && ['Claude fixed', s.claudeFixed, 'claude'],
+  ].filter(Boolean)
+
+  return <div className="dh">
+    <section className="dh-hero">
+      <div className="dh-hi">
+        <small>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</small>
+        <h2>{hello}{me.name ? `, ${me.name}` : ''} <span className="dh-role">{s ? 'Super Admin' : 'Admin'}</span></h2>
+        <p>{todo.length ? <>You have <b>{todo.reduce((a, t) => a + t[0], 0)}</b> thing{todo.reduce((a, t) => a + t[0], 0) > 1 ? 's' : ''} to look at today.</> : 'All clear - nothing is waiting for you.'}</p>
       </div>
-    </>}
-    <h3 className={`adm-sub ${s ? '' : 'first'}`}>Overview</h3>
-    <div className="kpis">
-      {tiles.map(([l, n, to, I, tone, sub], i) => <Link key={l} to={`/admin/${to}`} className={`kpi ${tone} ${tone === 'warn' && n ? 'hot' : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
-        <i><I /></i><b>{n}</b><span>{l}</span><small>{sub}</small>
+      <div className="dh-acts">
+        <Link className="dh-btn main" to="/admin/new"><F.FaPlus /> New card</Link>
+        <a className="dh-btn" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}><F.FaWhatsapp /> Send form link</a>
+        <button type="button" className="dh-btn" onClick={copy}>{copied ? <><F.FaCheck /> Copied</> : <><F.FaCopy /> Copy form link</>}</button>
+        <a className="dh-btn" href={APP.base}><F.FaGlobe /> Website</a>
+      </div>
+    </section>
+
+    <div className="dh-stats">
+      {stats.map(([l, n, sub, to, I, tone], i) => <Link key={l} to={`/admin/${to}`} className={`dh-stat ${tone}`} style={{ animationDelay: `${i * 50}ms` }}>
+        <i><I /></i><span>{l}</span><b>{n}</b><small>{sub}</small>
       </Link>)}
     </div>
 
-    <h3 className="adm-sub">Quick actions</h3>
-    <div className="quick">
-      <Link className="qa main" to="/admin/new"><i><F.FaPlus /></i><b>New card</b><small>Make a card yourself</small></Link>
-      <a className="qa" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}>
-        <i className="wa"><F.FaWhatsapp /></i><b>Send form link</b><small>Owner fills "Create My Card"</small></a>
-      <button type="button" className="qa" onClick={copy}><i>{copied ? <F.FaCheck /> : <F.FaCopy />}</i><b>{copied ? 'Copied!' : 'Copy form link'}</b><small>Paste it anywhere</small></button>
-      <a className="qa" href={APP.base}><i><F.FaGlobe /></i><b>View website</b><small>See it like customers</small></a>
-    </div>
-    <h3 className="adm-sub">Latest</h3>
+    <div className="dh-grid">
+      <div className="dh-col">
+        <section className="panel dh-todo">
+          <h3><F.FaBell /> Needs you now</h3>
+          {!todo.length && <div className="dh-clear"><F.FaCircleCheck /><span><b>All clear</b><small>New requests, approvals and payments show up here.</small></span></div>}
+          {todo.map(([n, l, sub, to, I]) => <Link key={l} to={`/admin/${to}`} className="dh-row">
+            <i><I /></i><span className="who"><b>{l}</b><small>{sub}</small></span><em>{n}</em><F.FaChevronRight className="dh-go" />
+          </Link>)}
+        </section>
 
-    <div className="panels">
-      <section className="panel">
-        <h3><F.FaInbox /> Needs your attention <Link to="/admin/cards?f=request">All</Link></h3>
-        {!d.requests.length && <p className="hint">Nothing waiting. New requests show up here.</p>}
-        {d.requests.map(r => <Link key={r.id} to={`/admin/edit/${r.id}`} className="mini">
-          <Avatar c={r} />
-          <span className="who"><b>{r.business || r.name}</b><small>{r.name}{r.askType && ` · ${r.askType}`}</small></span>
-          <span className={`tag t-${r.status}`}>{r.status === 'request' && r.askStep !== 'done' ? 'Not finished' : CARD_STATUS[r.status]}</span>
-        </Link>)}
-      </section>
-      {s && <section className="panel">
-        <h3><F.FaUsersGear /> Team <Link to="/admin/team">Manage</Link></h3>
-        {s.team.map(t => <div key={t.email} className="mini">
-          <span className="mini-ic"><F.FaUser /></span>
-          <span className="who"><b>{t.name || t.email}</b><small>{t.role === 'superadmin' ? 'Super Admin' : 'Admin'} · last login {t.lastLogin ? when(t.lastLogin) : 'never'}</small></span>
-          {!t.active && <span className="tag t-rejected">Blocked</span>}
-        </div>)}
-      </section>}
-      <section className="panel">
-        <h3><F.FaClockRotateLeft /> Recent activity {isSuper() && <Link to="/admin/activity">All</Link>}</h3>
-        {!d.activity.length && <p className="hint">Nothing yet.</p>}
-        {d.activity.map((a, i) => { const I = (ACT[a.type] || ACT.card)[1]
-          return <div key={i} className="mini">
-            <span className="mini-ic"><I /></span>
-            <span className="who"><b>{actText(a)}</b><small>{a.card && `${a.card} · `}{when(a.created)}</small></span>
-          </div> })}
-      </section>
-      <section className="panel">
-        <h3><F.FaChartLine /> Most viewed cards <Link to="/admin/cards?f=approved">All</Link></h3>
-        {!d.top.length && <p className="hint">No live cards yet.</p>}
-        {d.top.map((c, i) => <a key={c.id} href={c.url} className="mini">
-          <span className="mini-rank">{i + 1}</span><Avatar c={c} />
-          <span className="who"><b>{c.business || c.name}</b><small>/{c.slug}</small></span>
-          <span className="mini-n"><F.FaEye /> {c.views}</span>
-        </a>)}
-      </section>
+        <section className="panel">
+          <h3><F.FaInbox /> Latest requests <Link to="/admin/cards?f=request">See all</Link></h3>
+          {!d.requests.length && <p className="hint">Nothing waiting. New requests show up here.</p>}
+          {d.requests.map(r => <Link key={r.id} to={`/admin/edit/${r.id}`} className="mini">
+            <Avatar c={r} />
+            <span className="who"><b>{r.business || r.name}</b><small>{[r.business && r.name !== r.business ? r.name : '', r.askType, when(r.created)].filter(Boolean).join(' · ')}</small></span>
+            <span className={`tag t-${r.status}`}>{r.status === 'request' && r.askStep !== 'done' ? 'Not finished' : CARD_STATUS[r.status]}</span>
+          </Link>)}
+        </section>
+
+        <section className="panel">
+          <h3><F.FaClockRotateLeft /> Recent activity {isSuper() && <Link to="/admin/activity">See all</Link>}</h3>
+          {!d.activity.length && <p className="hint">Nothing yet.</p>}
+          {d.activity.map((a, i) => { const I = (ACT[a.type] || ACT.card)[1]
+            return <div key={i} className="mini dh-act">
+              <span className="mini-ic"><I /></span>
+              <span className="who"><b>{actText(a)}</b><small>{a.card && `${a.card} · `}{when(a.created)}</small></span>
+            </div> })}
+        </section>
+      </div>
+
+      <div className="dh-col">
+        <section className="panel dh-nums">
+          <h3><F.FaChartPie /> At a glance</h3>
+          <div className="dh-small">{small.map(([l, n, to]) => <Link key={l} to={`/admin/${to}`}><b>{n}</b><span>{l}</span></Link>)}</div>
+        </section>
+
+        <section className="panel">
+          <h3><F.FaChartLine /> Most viewed cards <Link to="/admin/cards?f=approved">See all</Link></h3>
+          {!d.top.length && <p className="hint">No live cards yet.</p>}
+          {d.top.map((c, i) => <a key={c.id} href={c.url} className="mini">
+            <span className="mini-rank">{i + 1}</span><Avatar c={c} />
+            <span className="who"><b>{c.business || c.name}</b><small>/{c.slug}</small></span>
+            <span className="mini-n"><F.FaEye /> {c.views}</span>
+          </a>)}
+        </section>
+
+        {s && <section className="panel">
+          <h3><F.FaUsersGear /> Team <Link to="/admin/team">Manage</Link></h3>
+          {s.team.map(t => <div key={t.email} className="mini">
+            <span className={`mini-ic ${t.role === 'superadmin' ? 'dh-sup' : ''}`}>{t.role === 'superadmin' ? <F.FaCrown /> : <F.FaUser />}</span>
+            <span className="who"><b>{t.name || t.email}</b><small>{t.role === 'superadmin' ? 'Super Admin' : 'Admin'} · {t.lastLogin ? `last login ${when(t.lastLogin)}` : 'never logged in'}</small></span>
+            {!t.active && <span className="tag t-rejected">Blocked</span>}
+          </div>)}
+        </section>}
+      </div>
     </div>
-  </>
+  </div>
 }
 
 // ---------- cards ----------
