@@ -522,3 +522,12 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .pay-price{flex-wrap:wrap}
 .pay-price s{color:#a99a7c;font-size:20px;font-weight:600}
 .pay-price em{font-style:normal;font-size:12.5px;font-weight:700;color:#17110a;background:#e9cf7a;padding:3px 9px;border-radius:99px;align-self:center}
+
+/* Card Designs: page numbers */
+.d-pages{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:32px}
+.d-pages button{min-width:42px;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--head);font:600 14.5px/1 inherit;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.d-pages button:hover:not(:disabled){border-color:var(--gold-500)}
+.d-pages button.on{background:var(--btn-grad);color:#fff;border-color:transparent}
+.d-pages button:disabled{opacity:.45;cursor:default}
+.d-nums{display:flex;align-items:center;gap:6px}.d-nums>span{display:flex;align-items:center;gap:6px}.d-nums i{color:var(--muted);font-style:normal}
+@media (max-width:560px){.d-pages{gap:8px}.d-pages>button{flex:1}.d-nums{order:-1;width:100%;justify-content:center}}

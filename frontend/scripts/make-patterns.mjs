@@ -25,21 +25,28 @@ const P = {
 
 const url = svg => `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}")`
 let css = `/* made by scripts/make-patterns.mjs - edit that file, not this one */
-/* pattern layer: <i class="pat p-NAME"> inside .nfc (printed card) and .cv-hero (digital card top) */
-.pat{position:absolute;inset:0;pointer-events:none;background:var(--p);-webkit-mask-repeat:var(--pr),no-repeat;mask-repeat:var(--pr),no-repeat;-webkit-mask-position:var(--pp),0 0;mask-position:var(--pp),0 0;-webkit-mask-composite:source-in;mask-composite:intersect}
-.nfc .pat{z-index:0;opacity:.2;-webkit-mask-image:var(--pi),linear-gradient(180deg,#000 30%,rgba(0,0,0,.7) 70%,transparent 90%);mask-image:var(--pi),linear-gradient(180deg,#000 30%,rgba(0,0,0,.7) 70%,transparent 90%);-webkit-mask-size:var(--pz),100% 100%;mask-size:var(--pz),100% 100%}
-.nfc.m-dark .pat{bottom:auto;height:26cqw;opacity:.5;-webkit-mask-image:var(--pi),linear-gradient(#000,#000);mask-image:var(--pi),linear-gradient(#000,#000)}
-.cv-hero .pat{z-index:-1;border-radius:inherit;opacity:.22;-webkit-mask-image:var(--pi),linear-gradient(180deg,#000 30%,transparent 100%);mask-image:var(--pi),linear-gradient(180deg,#000 30%,transparent 100%);-webkit-mask-size:var(--ph),100% 100%;mask-size:var(--ph),100% 100%}
-.cv-hero.dark .pat{opacity:.4}
-/* some patterns show better a little stronger or only in one place */
-.nfc:not(.m-dark) .pat.p-skyline{-webkit-mask-image:var(--pi),linear-gradient(#000,#000);mask-image:var(--pi),linear-gradient(#000,#000);-webkit-mask-position:0 54%,0 0;mask-position:0 54%,0 0;opacity:.22}
-.nfc:not(.m-dark) .pat.p-ecg{opacity:.3}
-.cv-hero .pat.p-mandala,.nfc .pat.p-mandala{opacity:.32}
-.nfc.m-dark .pat.p-mandala{opacity:.55}
+/* pattern layer: <i class="pat p-NAME"> inside .nfc (printed card) and .cv-hero (digital card top).
+   It sits only where there is no text: inside the coloured wave / top band, drawn in white, so the details stay easy to read. */
+.pat{position:absolute;pointer-events:none;-webkit-mask-repeat:var(--pr);mask-repeat:var(--pr);-webkit-mask-position:var(--pp);mask-position:var(--pp);-webkit-mask-image:var(--pi);mask-image:var(--pi)}
+/* light printed card: same shape as the wave at the bottom */
+.nfc .pat{z-index:0;left:-15%;right:-15%;bottom:-66%;height:80%;border-radius:50%;transform:rotate(-7deg);background:#fff;opacity:.28;-webkit-mask-size:var(--pz);mask-size:var(--pz);-webkit-mask-position:0 0;mask-position:0 0}
+/* dark printed card: inside the dark top band, behind the name */
+.nfc.m-dark .pat{left:0;right:0;top:0;bottom:auto;height:26cqw;border-radius:0 0 50% 50%/0 0 6cqw 6cqw;transform:none;background:var(--p);opacity:.3}
+/* digital card: soft, only in the upper part of the top area */
+.cv-hero .pat{inset:0;z-index:-1;border-radius:inherit;background:var(--p);opacity:.1;-webkit-mask-image:var(--pi),linear-gradient(180deg,#000,transparent 75%);mask-image:var(--pi),linear-gradient(180deg,#000,transparent 75%);-webkit-mask-size:var(--ph),100% 100%;mask-size:var(--ph),100% 100%;-webkit-mask-repeat:var(--pr),no-repeat;mask-repeat:var(--pr),no-repeat;-webkit-mask-position:var(--pp),0 0;mask-position:var(--pp),0 0;-webkit-mask-composite:source-in;mask-composite:intersect}
+.cv-hero.dark .pat{opacity:.2}
+/* one-picture patterns: placed in a corner */
+.nfc .pat.p-mandala{-webkit-mask-size:30cqw;mask-size:30cqw;-webkit-mask-position:62% 12%;mask-position:62% 12%;opacity:.35}
+.nfc.m-dark .pat.p-mandala{-webkit-mask-size:34cqw;mask-size:34cqw;-webkit-mask-position:100% 40%;mask-position:100% 40%;opacity:.3}
+.nfc .pat.p-skyline{-webkit-mask-position:0 6%;mask-position:0 6%}
+.nfc.m-dark .pat.p-skyline{-webkit-mask-position:0 100%;mask-position:0 100%}
+.nfc .pat.p-ecg{-webkit-mask-repeat:repeat-x;mask-repeat:repeat-x;-webkit-mask-position:0 16%;mask-position:0 16%;opacity:.45}
+.nfc.m-dark .pat.p-ecg{-webkit-mask-position:0 55%;mask-position:0 55%}
+.cv-hero .pat.p-ecg{-webkit-mask-repeat:repeat-x,no-repeat;mask-repeat:repeat-x,no-repeat;-webkit-mask-position:0 18px,0 0;mask-position:0 18px,0 0;opacity:.18}
 /* classic frame (lawyers, CAs...): a thin double border instead of a drawing */
-.pat.p-frame{background:none;-webkit-mask:none;mask:none;opacity:.9}
-.nfc .pat.p-frame{inset:2.6cqw;height:auto;border:.25cqw solid var(--p);border-radius:2.4cqw;outline:.25cqw solid var(--p);outline-offset:-1.4cqw;z-index:2}
-.cv-hero .pat.p-frame{inset:7px 7px 2px;border:1px solid var(--p);border-radius:14px 14px 50% 50%/14px 14px 30px 30px;opacity:.75}
+.pat.p-frame{background:none;-webkit-mask:none;mask:none}
+.nfc .pat.p-frame,.nfc.m-dark .pat.p-frame{background:none;-webkit-mask:none;mask:none;inset:2.6cqw;height:auto;transform:none;border:.25cqw solid var(--p);border-radius:2.4cqw;outline:.25cqw solid var(--p);outline-offset:-1.4cqw;z-index:2;opacity:.75}
+.cv-hero .pat.p-frame,.cv-hero.dark .pat.p-frame{background:none;-webkit-mask:none;mask:none;inset:7px 7px 2px;border:1px solid var(--p);border-radius:14px 14px 50% 50%/14px 14px 30px 30px;opacity:.6}
 @media print{.pat{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `
 for (const [n, [svg, pz, ph, pr, pp]] of Object.entries(P)) css += `.p-${n}{--pi:${url(svg)};--pz:${pz};--ph:${ph};--pr:${pr};--pp:${pp}}\n`

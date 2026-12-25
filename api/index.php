@@ -423,7 +423,7 @@ case 'card':
   out(['card' => cardOut($c), 'stats' => ['count' => (int)$r['n'], 'avg' => round((float)$r['a'], 1)]]);
 
 case 'showcase': // approved customer cards for the landing page slider, 8 per page (newest first)
-  $per = 8; $pg = max(1, (int)($_GET['p'] ?? 1));
+  $per = max(1, min(24, (int)($_GET['n'] ?? 8))); $pg = max(1, (int)($_GET['p'] ?? 1)); // n: cards per page (Card Designs page uses 12)
   $rows = db()->query("SELECT * FROM cards WHERE status='approved' ORDER BY (data LIKE '%\"sample\":true%'), id DESC LIMIT ".($per + 1)." OFFSET ".(($pg - 1) * $per))->fetchAll();
   out(['cards' => array_map(fn($r) => array_diff_key(cardOut($r), ['views' => 1, 'status' => 1, 'id' => 1]), array_slice($rows, 0, $per)),
        'more' => count($rows) > $per, 'total' => (int)db()->query('SELECT COUNT(*) FROM cards WHERE '.REAL_CARDS)->fetchColumn(), // real customers only
