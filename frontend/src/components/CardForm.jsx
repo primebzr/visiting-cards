@@ -1,7 +1,6 @@
 import * as F from 'react-icons/fa6'
 import { Icon, ICONS } from '../icons'
 import { ACTIONS, THEMES, sampleFor } from '../themes'
-import { PATTERNS, patternOf } from '../patterns'
 import { img, itemImg, shrink } from '../api'
 import SeoPreview, { cardSeo } from './SeoPreview'
 
@@ -74,11 +73,6 @@ export default function CardForm({ card, onChange, admin = false, owner = false,
         <div className="grid">
           <label className="f"><span>Main colour</span>
             <div className="color"><input type="color" value={colour} onChange={e => set({ primary: e.target.value })} /><code>{card.primary || THEMES[card.theme]?.primary}</code></div></label>
-          <label className="f"><span>Pattern (fits the business type by itself)</span>
-            <select value={card.pattern || ''} onChange={e => set({ pattern: e.target.value })}>
-              <option value="">Automatic - {PATTERNS[patternOf({ ...card, pattern: '' })]}</option>
-              {Object.entries(PATTERNS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select></label>
           <label className="check"><input type="checkbox" checked={!!card.verified} onChange={e => set({ verified: e.target.checked })} /> Show verified tick on photo</label>
           <button type="button" className="btn sm light" onClick={() => set(sampleFor(card.theme))}><F.FaWandMagicSparkles /> Fill sample data for this theme</button>
         </div>

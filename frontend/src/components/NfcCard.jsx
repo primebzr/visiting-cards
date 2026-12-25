@@ -3,7 +3,6 @@ import { Icon } from '../icons'
 import { themeOf, themeVars } from '../themes'
 import { img } from '../api'
 import Qr from './Qr'
-import { patternOf } from '../patterns'
 
 // Front of the physical NFC / QR card (85.6 x 54 mm)
 export default function NfcCard({ card, url }) {
@@ -13,7 +12,6 @@ export default function NfcCard({ card, url }) {
   const sub = brand !== card.name ? card.name : card.qualification || card.title
   return (
     <div className={`nfc m-${t.mode}`} style={themeVars(card)}>
-      {patternOf(card) !== 'none' && <i className={`pat p-${patternOf(card)}`} aria-hidden="true" />}{/* a drawing that fits the trade */}
       <Icon name={t.brandIcon} className="nfc-mark" aria-hidden="true" />{/* the business's own icon, faint in the background */}
       <div className="nfc-l">
         <div className="nfc-brand">
