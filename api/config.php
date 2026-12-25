@@ -157,6 +157,6 @@ require __DIR__.'/dir.php';
 // Payment page settings (Super Admin -> Payment): price in rupees, UPI ID + name, Razorpay keys (the secret never leaves the server)
 function payCfg(){
   $c = json_decode(setting('pay') ?: '{}', true) ?: [];
-  return ['price' => max(1, (int)($c['price'] ?? 899)), 'upi' => (string)($c['upi'] ?? ''), 'payee' => (string)($c['payee'] ?? ''),
+  return ['price' => max(1, (int)($c['price'] ?? 899)), 'upi' => (string)($c['upi'] ?? ''), 'payee' => (string)($c['payee'] ?? ''), 'bank' => (string)($c['bank'] ?? ''),
           'rzpKey' => (string)($c['rzpKey'] ?? ''), 'rzpSecret' => (string)($c['rzpSecret'] ?? ''), 'noFestOffer' => !empty($c['noFestOffer'])];
 }

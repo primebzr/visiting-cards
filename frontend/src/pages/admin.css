@@ -523,3 +523,5 @@
   .st-links,.st-two{grid-template-columns:minmax(0,1fr)}
   .st-wa{align-self:stretch;justify-content:center}
 }
+.team-wide{grid-column:1/-1}
+.team-wide textarea{min-height:96px;resize:vertical}

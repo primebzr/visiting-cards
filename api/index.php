@@ -754,7 +754,7 @@ case 'blogImg': // a picture inside a post (from the editor)
 // ---------- Payment page: one price for a card, paid online (Razorpay) or by UPI ----------
 case 'payInfo': // public: what the Payment page shows (never the Razorpay secret)
   $c = payCfg(); $pp = payPrice();
-  out(['price' => $pp['price'], 'mrp' => $pp['mrp'], 'offer' => $pp['offer'], 'upi' => $c['upi'], 'payee' => $c['payee'] ?: SITE_NAME, 'online' => $c['rzpKey'] !== '' && $c['rzpSecret'] !== '', 'whatsapp' => SITE_WHATSAPP]);
+  out(['price' => $pp['price'], 'mrp' => $pp['mrp'], 'offer' => $pp['offer'], 'upi' => $c['upi'], 'bank' => $c['bank'], 'payee' => $c['payee'] ?: SITE_NAME, 'online' => $c['rzpKey'] !== '' && $c['rzpSecret'] !== '', 'whatsapp' => SITE_WHATSAPP]);
 
 case 'payOrder': // public: starts an online payment - makes a Razorpay order for the price set by admin (not by the browser)
   throttle('pay', 20);
@@ -783,16 +783,17 @@ case 'payVerify': // public: Razorpay sends back order + payment id + signature;
   }
   out(['ok' => 1, 'id' => (int)$row['id']]);
 
-case 'payUpi': // public: buyer paid by UPI and types the transaction ID (UTR); admin checks it in the bank / UPI app
+case 'payUpi': // public: buyer paid by UPI or bank transfer and types the transaction ID (UTR); admin checks it in the bank / UPI app
   throttle('payupi', 10);
   $c = payCfg();
+  $how = ($in['method'] ?? '') === 'bank' ? 'bank' : 'upi';
   $name = trim(mb_substr((string)($in['name'] ?? ''), 0, 80)); $phone = trim(mb_substr((string)($in['phone'] ?? ''), 0, 30)); $biz = trim(mb_substr((string)($in['business'] ?? ''), 0, 120));
   $utr = preg_replace('/[^A-Za-z0-9]/', '', (string)($in['utr'] ?? ''));
   if($name === '' || strlen(preg_replace('/\D/', '', $phone)) < 10) fail('Please enter your name and a valid mobile number');
-  if(strlen($utr) < 8 || strlen($utr) > 30) fail('Please enter the UPI transaction ID (UTR / reference number) from your UPI app');
-  db()->prepare("INSERT INTO payments(name,phone,business,amount,method,utr,status) VALUES(?,?,?,?, 'upi', ?, 'claimed')")->execute([$name, $phone, $biz, $price = payPrice()['price'], $utr]);
+  if(strlen($utr) < 6 || strlen($utr) > 30) fail($how === 'bank' ? 'Please enter the transaction / reference number (UTR) from your bank app' : 'Please enter the UPI transaction ID (UTR / reference number) from your UPI app');
+  db()->prepare("INSERT INTO payments(name,phone,business,amount,method,utr,status) VALUES(?,?,?,?,?,?, 'claimed')")->execute([$name, $phone, $biz, $price = payPrice()['price'], $how, $utr]);
   $id = (int)db()->lastInsertId();
-  logAct('payment', 'UPI payment to check: Rs '.$price.' - '.$name.' ('.$phone.'), UTR '.$utr, null, $id);
+  logAct('payment', ($how === 'bank' ? 'Bank transfer' : 'UPI payment').' to check: Rs '.$price.' - '.$name.' ('.$phone.'), UTR '.$utr, null, $id);
   out(['ok' => 1, 'id' => $id]);
 
 case 'payList': // admin: 30 per page, newest first
@@ -806,14 +807,14 @@ case 'paySet': // admin: a UPI payment checked in the bank -> verified, or not r
   needAdmin();
   $s = (string)($in['status'] ?? '');
   if(!in_array($s, ['verified', 'failed', 'claimed'], true)) fail('Bad status');
-  $q = db()->prepare("UPDATE payments SET status=? WHERE id=? AND method='upi'"); $q->execute([$s, (int)($in['id'] ?? 0)]);
+  $q = db()->prepare("UPDATE payments SET status=? WHERE id=? AND method IN ('upi','bank')"); $q->execute([$s, (int)($in['id'] ?? 0)]);
   if($q->rowCount()) logAct('payment', 'UPI payment #'.(int)$in['id'].' marked '.$s.' by '.($_SESSION['email'] ?? 'admin'), null, (int)$in['id']);
   out(['ok' => 1]);
 
 case 'payCfgGet': // Super Admin: settings, the secret only as "saved"
   needSuper();
   $c = payCfg();
-  out(['price' => $c['price'], 'upi' => $c['upi'], 'payee' => $c['payee'], 'rzpKey' => $c['rzpKey'], 'hasSecret' => $c['rzpSecret'] !== '', 'festOffer' => !$c['noFestOffer']]);
+  out(['price' => $c['price'], 'upi' => $c['upi'], 'payee' => $c['payee'], 'bank' => $c['bank'], 'rzpKey' => $c['rzpKey'], 'hasSecret' => $c['rzpSecret'] !== '', 'festOffer' => !$c['noFestOffer']]);
 
 case 'payCfgSave':
   needSuper();
@@ -824,6 +825,7 @@ case 'payCfgSave':
   if($key !== '' && !preg_match('/^rzp_(live|test)_\w{6,40}$/', $key)) fail('Razorpay Key ID starts with rzp_live_ or rzp_test_');
   $sec = trim((string)($in['rzpSecret'] ?? ''));
   $n = ['price' => max(1, min(100000, (int)($in['price'] ?? 899))), 'upi' => $upi, 'payee' => trim(mb_substr((string)($in['payee'] ?? ''), 0, 60)),
+        'bank' => trim(mb_substr(str_replace("\r", '', strip_tags((string)($in['bank'] ?? ''))), 0, 400)),
         'rzpKey' => $key, 'rzpSecret' => $key === '' ? '' : ($sec !== '' ? mb_substr($sec, 0, 80) : $c['rzpSecret']), 'noFestOffer' => empty($in['festOffer'])];
   db()->prepare("REPLACE INTO settings VALUES('pay', ?)")->execute([json_encode($n, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
   logAct('login', 'Payment settings changed by '.($_SESSION['email'] ?? 'Super Admin'));

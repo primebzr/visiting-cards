@@ -27,7 +27,8 @@ const loadRzp = () => window.Razorpay ? Promise.resolve() : new Promise((ok, no)
 
 export default function Pay() {
   const [cfg, setCfg] = useState(null)
-  const [f, setF] = useState({ name: '', phone: '', business: '', utr: '' })
+  const [f, setF] = useState({ name: '', phone: '', business: '', utr: '', bref: '' })
+  const [copied, setCopied] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(null) // 'paid' (online) or 'upi' (waiting for our check)
@@ -68,6 +69,17 @@ export default function Pay() {
     try { await api.post('payUpi', f); setDone('upi') } catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
 
+  async function sentBank(e) {
+    e.preventDefault()
+    const bad = who(); if (bad) return setErr(bad)
+    if (f.bref.replace(/[^a-z0-9]/gi, '').length < 6) return setErr('Please enter the transaction / reference number (UTR) from your bank app after paying.')
+    setErr(''); setBusy(true)
+    try { await api.post('payUpi', { ...f, utr: f.bref, method: 'bank' }); setF(v => ({ ...v, utr: v.bref })); setDone('bank') } catch (x) { setErr(x.message) } finally { setBusy(false) }
+  }
+  const copy = (t, k) => navigator.clipboard?.writeText(t).then(() => { setCopied(k); setTimeout(() => setCopied(''), 1500) })
+  // "A/c No.: 123" lines -> label + value, so each value can be copied
+  const bankLines = (cfg?.bank || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^([^:]{2,30}):\s*(.+)$/); return m ? [m[1], m[2]] : ['', l] })
+
   const upiLink = cfg?.upi ? `upi://pay?${new URLSearchParams({ pa: cfg.upi, pn: cfg.payee, am: String(cfg.price), cu: 'INR', tn: 'NFC visiting card' })}` : ''
 
   return (
@@ -77,7 +89,7 @@ export default function Pay() {
         <header className="pay-head">
           <span className="kicker">Payment</span>
           <h1 className="sf-title">Pay for your NFC Visiting Card</h1>
-          <p className="sf-lead">Pay by UPI (Google Pay, PhonePe, Paytm, BHIM) {cfg?.online ? 'or online' : ''} - and get help on WhatsApp at any step.</p>
+          <p className="sf-lead">Pay by {cfg?.bank && !cfg?.upi ? 'bank transfer (NEFT / IMPS / UPI to account)' : 'UPI (Google Pay, PhonePe, Paytm, BHIM)'}{cfg?.online ? ' or online' : ''} - and get help on WhatsApp at any step.</p>
         </header>
 
         {!cfg ? <div className="spinner" />
@@ -86,8 +98,8 @@ export default function Pay() {
             <span className="sf-ok"><F.FaCircleCheck /></span>
             <h2>{done === 'paid' ? 'Payment received - thank you!' : 'Thank you! We are checking your payment'}</h2>
             <p>{done === 'paid' ? <>We got your payment of <b>{rupee(cfg.price)}</b>. Our team will contact you on <b>{f.phone}</b> about your card.</>
-              : <>We will check UPI transaction <b>{f.utr}</b> and contact you on <b>{f.phone}</b> soon.</>}</p>
-            <a className="btn full big st-wa" href={wa(`Hi ${APP.siteName}, I have paid ${rupee(cfg.price)} for my NFC visiting card.\nName: ${f.name}\nMobile: ${f.phone}${f.utr ? `\nUPI ref: ${f.utr}` : ''}`)} target="_blank" rel="noopener"><F.FaWhatsapp /> Message us on WhatsApp</a>
+              : <>We will check {done === 'bank' ? 'bank transfer' : 'UPI transaction'} <b>{f.utr}</b> and contact you on <b>{f.phone}</b> soon.</>}</p>
+            <a className="btn full big st-wa" href={wa(`Hi ${APP.siteName}, I have paid ${rupee(cfg.price)} for my NFC visiting card.\nName: ${f.name}\nMobile: ${f.phone}${f.utr ? `\n${done === 'bank' ? 'Bank' : 'UPI'} ref: ${f.utr}` : ''}`)} target="_blank" rel="noopener"><F.FaWhatsapp /> Message us on WhatsApp</a>
             <Link className="btn full light" to="/create-my-card">Send your card details</Link>
           </div>
 
@@ -130,7 +142,21 @@ export default function Pay() {
                 <button className="btn big full st-wa" disabled={busy}>{busy ? 'Sending...' : <><F.FaCircleCheck /> I have paid</>}</button>
               </form>}
 
-              {!cfg.online && !cfg.upi && <>
+              {cfg.bank && <form className="pay-bank" onSubmit={sentBank} noValidate>
+                {(cfg.online || cfg.upi) && <div className="pay-or"><span>or pay by bank transfer</span></div>}
+                <div className="pay-bank-box">
+                  <b className="pay-bank-h"><F.FaBuildingColumns /> Send {rupee(cfg.price)} to this bank account</b>
+                  <small className="pay-bank-sub">NEFT · IMPS · RTGS, or "Pay to bank account" in any UPI app</small>
+                  {bankLines.map(([k, v], i) => <div key={i} className="pay-bank-row">
+                    {k && <span>{k}</span>}<b>{v}</b>
+                    <button type="button" onClick={() => copy(v, i)} aria-label={`Copy ${k || 'detail'}`}>{copied === i ? <F.FaCheck /> : <F.FaCopy />}</button>
+                  </div>)}
+                </div>
+                <label className="f"><span>After paying: transaction / reference number (UTR) *</span><input maxLength={30} placeholder="From your bank app or SMS" value={f.bref} onChange={set('bref')} /></label>
+                <button className="btn big full st-wa" disabled={busy}>{busy ? 'Sending...' : <><F.FaCircleCheck /> I have paid</>}</button>
+              </form>}
+
+              {!cfg.online && !cfg.upi && !cfg.bank && <>
                 <p className="hint">Message us on WhatsApp - we will share the UPI details to pay {rupee(cfg.price)}.</p>
                 <a className="btn big full st-wa" href={wa(helpMsg)} target="_blank" rel="noopener"><F.FaWhatsapp /> Pay via WhatsApp</a>
               </>}
