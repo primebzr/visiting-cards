@@ -21,10 +21,11 @@ export default function NfcCard({ card, url }) {
         {card.title && brand !== card.name && <div className="nfc-title">{card.title}</div>}
         {card.tagline && <em className="nfc-tag">{card.tagline}</em>}
         <ul>
-          {card.address && <li><F.FaLocationDot />{card.address}</li>}
-          {card.phone && <li><F.FaPhone />{card.phone}</li>}
+          {card.address && <li><F.FaLocationDot /><span>{card.address}</span></li>}
+          {card.phone && <li><F.FaPhone /><span>{card.phone}</span></li>}
+          {card.email && <li><F.FaEnvelope /><span>{card.email}</span></li>}
           {/* only the company website is printed; the QR code and NFC chip open the digital card */}
-          {card.website && <li><F.FaGlobe />{card.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</li>}
+          {card.website && <li><F.FaGlobe /><span>{card.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</span></li>}
         </ul>
       </div>
       <div className="nfc-r">

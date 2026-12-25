@@ -78,7 +78,7 @@ function siteFooterHtml(){
     .'<nav><b>Explore</b>'.$link('how-it-works', 'How it works').$link('customers', 'Card designs').$link('cards', 'All cards').$link('blog', 'Blog').$link('faq', 'FAQ').'</nav>'
     .'<nav><b>Company</b>'.$link('about-us', 'About us').$link('contact-us', 'Contact us').$link('create-my-card', 'Create My Card').'</nav>'
     .'<nav><b>Policies</b>'.$link('privacy-policy', 'Privacy Policy').$link('terms-and-conditions', 'Terms &amp; Conditions').$link('refund-policy', 'Refund Policy').'</nav>'
-    .'<div class="sfoot-contact"><b>Contact</b><a href="https://wa.me/'.$e(SITE_WHATSAPP).'" target="_blank" rel="noopener">WhatsApp '.$e($phone).'</a>'
+    .'<div class="sfoot-contact"><b>Contact</b><a href="https://wa.me/'.$e(SITE_WHATSAPP).'" target="_blank" rel="noopener" aria-label="WhatsApp '.$e($phone).'"><svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.2 2.9 1.1 3.4.9 4.1.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>'.$e($phone).'</a>'
       .($org['email'] ? '<a href="mailto:'.$e($org['email']).'">'.$e($org['email']).'</a>' : '').($social ? '<div class="sfoot-social">'.$social.'</div>' : '').'</div>'
     .'</div><div class="sfoot-bar"><div><span>© '.date('Y').' '.$e(SITE_NAME).'. All rights reserved.</span><a href="'.$e($site).'login">Admin login</a></div></div></footer>'
     .siteTabBar()
@@ -143,6 +143,32 @@ a.wa svg{width:30px;height:30px;fill:#fff}
   .sfoot-brand p{margin-inline:auto}
   .sfoot nav{align-items:center}
   .sfoot-bar>div{justify-content:center;padding:0 16px 64px}
+}
+.sfoot-contact>a[href*="wa.me"]{white-space:nowrap}
+@media (max-width:560px){.sfoot-bar>div{flex-direction:column;align-items:flex-start;gap:4px;padding:0 16px}}
+/* premium dark footer */
+.sfoot{background:linear-gradient(180deg,#221a0c 0%,#17110a 100%);border-top:0;color:#cbbd9f;position:relative}
+.sfoot::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,#c9a02c 20%,#e9cf7a 50%,#c9a02c 80%,transparent)}
+.sfoot b{color:#e9cf7a!important;letter-spacing:.14em}
+.sfoot nav a,.sfoot-contact>a{color:#efe6d2!important}
+.sfoot nav a:hover,.sfoot-contact>a:hover{color:#e9cf7a!important}
+.sfoot-brand p{color:#bfb091}
+.sfoot-logo{color:#e9cf7a!important}
+.sfoot-social a{background:rgba(255,255,255,.06)!important;border:1px solid rgba(212,175,55,.35)!important;color:#e9cf7a!important}
+.sfoot-social a:hover{background:linear-gradient(135deg,#c9a02c,#a57d18)!important;color:#fff!important}
+.sfoot-contact>a[href*="wa.me"]{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:#25d366;color:#fff!important;font-weight:700;text-decoration:none}
+.sfoot-contact>a[href*="wa.me"] svg{color:#fff!important;fill:#fff}
+.sfoot-contact>a[href*="wa.me"]:hover{background:#1ebe5a;color:#fff!important;transform:none}
+.sfoot-bar{border-top:1px solid rgba(212,175,55,.18);background:rgba(0,0,0,.25);color:#a8997a}
+.sfoot-bar a{color:#e9cf7a!important}
+@media (max-width:560px){
+  .sfoot-in{text-align:left;gap:26px 16px}
+  .sfoot-brand,.sfoot-contact{align-items:flex-start!important}
+  .sfoot-brand p{margin-inline:0!important}
+  .sfoot nav{align-items:flex-start!important}
+  .sfoot nav:nth-of-type(3){grid-column:1/-1;flex-direction:row!important;flex-wrap:wrap;gap:8px 18px!important}
+  .sfoot nav:nth-of-type(3) b{width:100%}
+  .sfoot-contact>a[href*="wa.me"]{align-self:stretch;justify-content:center}
 }
 CSS;
 

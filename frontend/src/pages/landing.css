@@ -346,3 +346,31 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 @media (max-width:575px){.site .wa-fab{animation:waGrow 2.6s ease-in-out infinite,waGlowS 2.6s ease-in-out infinite}.site .wa-fab::before,.site .wa-fab::after{animation-name:waRingS}}
 @media (max-width:575px) and (prefers-reduced-motion:reduce){.site .wa-fab,.site .wa-fab::before,.site .wa-fab::after{animation:none}}
 
+
+/* premium dark footer */
+.s-foot{background:linear-gradient(180deg,#221a0c 0%,#17110a 100%);border-top:0;color:#cbbd9f;position:relative}
+.s-foot::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,#c9a02c 20%,#e9cf7a 50%,#c9a02c 80%,transparent)}
+.s-foot b{color:#e9cf7a!important;letter-spacing:.14em}
+.s-foot nav a,.s-foot-contact>a{color:#efe6d2!important}
+.s-foot nav a:hover,.s-foot-contact>a:hover{color:#e9cf7a!important}
+.s-foot-brand p{color:#bfb091}
+.s-foot-brand .btn{box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.s-social a{background:rgba(255,255,255,.06)!important;border:1px solid rgba(212,175,55,.35)!important;color:#e9cf7a!important}
+.s-social a:hover{background:linear-gradient(135deg,#c9a02c,#a57d18)!important;color:#fff!important}
+.s-foot-contact>a[href*="wa.me"]{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:#25d366;color:#fff!important;font-weight:700;text-decoration:none}
+.s-foot-contact>a[href*="wa.me"] svg{color:#fff!important;fill:#fff}
+.s-foot-contact>a[href*="wa.me"]:hover{background:#1ebe5a;color:#fff!important;transform:none}
+.s-foot-bar{border-top:1px solid rgba(212,175,55,.18);background:rgba(0,0,0,.25);color:#a8997a}
+.s-foot-bar a{color:#e9cf7a!important}
+@media (max-width:560px){
+  .s-foot-in{text-align:left;gap:26px 16px}
+  .s-foot-brand,.s-foot-contact{align-items:flex-start!important}
+  .s-foot-brand p{margin-inline:0!important}
+  .s-foot nav{align-items:flex-start!important}
+  .s-foot nav[aria-label="Policies"]{grid-column:1/-1;flex-direction:row!important;flex-wrap:wrap;gap:8px 18px!important}
+  .s-foot nav[aria-label="Policies"] b{width:100%}
+  .s-foot-contact>a[href*="wa.me"]{align-self:stretch;justify-content:center}
+}
+.s-foot-contact>a[href*="wa.me"]{white-space:nowrap}
+.s-foot .gold-text{background:linear-gradient(90deg,#e9cf7a,#f5e2a0,#d4af37);-webkit-background-clip:text;background-clip:text;color:transparent}
+@media (max-width:560px){.s-foot-bar .wrap{flex-direction:column;align-items:flex-start;gap:4px;padding:0 16px!important;text-align:left}}

@@ -156,6 +156,10 @@ img{max-width:100%}
 .nfc ul{list-style:none;margin:auto 0 9cqw;padding:0;font-size:2.9cqw;font-weight:500;line-height:1.55}
 .nfc li{display:flex;align-items:center;gap:1.6cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nfc li svg{flex:none;color:var(--dk)}
+.nfc li span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* more contact lines (address, phone, email, website): tighter so they never run into the tagline */
+.nfc ul:has(li:nth-child(3)){margin-bottom:6cqw;line-height:1.45}
+.nfc ul:has(li:nth-child(4)){margin-bottom:4.5cqw;line-height:1.38;font-size:2.75cqw}
 .nfc-r{width:30cqw;border-left:.3cqw solid rgba(0,0,0,.25);margin:5cqw 0 9cqw;padding:0 4cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.8cqw}
 .nfc-waves{transform:rotate(90deg);font-size:7cqw;align-self:flex-end;color:var(--dk)}
 .nfc.m-dark .nfc-waves{color:#fff}
