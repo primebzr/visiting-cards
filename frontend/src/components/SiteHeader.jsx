@@ -30,6 +30,7 @@ export default function SiteHeader() {
           {MENU.map(([p, l, app]) => app
             ? <Link key={p} to={`/${p}`} className={here(p) ? 'on' : ''} aria-current={here(p) ? 'page' : undefined}>{l}</Link>
             : <a key={p} href={`${APP.base}${p}`}>{l}</a>)}
+          <Link to="/login" className="s-menu-login"><F.FaCircleUser /> Login</Link>
           <Link className="btn sm s-menu-cta" to="/create-my-card"><F.FaIdCard /> Create My Card</Link>
           <InstallButton className="btn sm light s-menu-cta" />
         </nav>

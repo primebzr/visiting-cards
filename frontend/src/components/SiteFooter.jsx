@@ -49,7 +49,7 @@ export default function SiteFooter() {
       </div>
       <div className="s-foot-bar"><div className="wrap">
         <span>© {new Date().getFullYear()} {APP.siteName}. All rights reserved.</span>
-        <Link to="/admin">Admin</Link>
+        <Link to="/login">Admin login</Link>
       </div></div>
     </footer>
     <AppTabBar />

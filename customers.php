@@ -107,8 +107,6 @@ a{color:inherit;text-decoration:none}
 .cta .btn{background:#ffc531;color:#14213d}
 .empty{text-align:center;color:#64748b;padding:40px}
 footer{text-align:center;color:#94a3b8;font-size:13px;padding:0 16px 30px}
-.wa-fab{position:fixed;right:18px;bottom:18px;z-index:90;width:60px;height:60px;border-radius:50%;background:#25d366;color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px rgba(37,211,102,.45)}
-.wa-fab svg{width:32px;height:32px}
 @media (max-width:700px){.how{grid-template-columns:1fr}.arrow{display:none}.slide{flex-basis:78vw;max-width:300px}}
 
 /* Tip-Top-NFC brand: cream + gold (same as tip-top-nfc cream theme) */
@@ -139,8 +137,6 @@ body{background:#f5ecd9;color:#262626;font-family:Inter,system-ui,sans-serif}
 .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;margin-bottom:8px}.legal a{color:#262626}.legal a:hover{color:#8a6914}
 <?= NAV_CSS ?>
 <?= FOOT_CSS ?>
-.wa{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 8px 24px rgba(37,211,102,.4);z-index:30}
-.wa svg{width:30px;height:30px;fill:#fff}
 </style>
 </head>
 <body>

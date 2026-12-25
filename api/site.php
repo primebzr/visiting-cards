@@ -31,6 +31,7 @@ function siteHeader(){
   $here = explode('/', trim(substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen(basePath()) - 1), '/'))[0];
   echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'" aria-label="'.$e(SITE_NAME).' home"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
     .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.($here === $m[0] ? ' class="on" aria-current="page"' : '').'>'.$m[1].'</a>', SITE_MENU))
+    .'<a class="menu-login" href="'.$e($site).'login">Login</a>'
     .'<a class="btn menu-cta" href="'.$e($site).'create-my-card">Create My Card</a></nav>'
     .'<a class="btn top-cta" href="'.$e($site).'create-my-card">Create My Card</a>'
     .'<button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu" onclick="var o=document.body.classList.toggle(\'menu-open\');this.setAttribute(\'aria-expanded\',o)">'
@@ -71,9 +72,9 @@ function siteFooterHtml(){
     .'<nav><b>Policies</b>'.$link('privacy-policy', 'Privacy Policy').$link('terms-and-conditions', 'Terms &amp; Conditions').$link('refund-policy', 'Refund Policy').'</nav>'
     .'<div class="sfoot-contact"><b>Contact</b><a href="https://wa.me/'.$e(SITE_WHATSAPP).'" target="_blank" rel="noopener">WhatsApp '.$e($phone).'</a>'
       .($org['email'] ? '<a href="mailto:'.$e($org['email']).'">'.$e($org['email']).'</a>' : '').($social ? '<div class="sfoot-social">'.$social.'</div>' : '').'</div>'
-    .'</div><div class="sfoot-bar"><div><span>© '.date('Y').' '.$e(SITE_NAME).'. All rights reserved.</span><a href="'.$e($site).'admin">Admin</a></div></div></footer>'
+    .'</div><div class="sfoot-bar"><div><span>© '.date('Y').' '.$e(SITE_NAME).'. All rights reserved.</span><a href="'.$e($site).'login">Admin login</a></div></div></footer>'
     .siteTabBar()
-    .'<a class="wa" href="https://api.whatsapp.com/send?phone='.$e(SITE_WHATSAPP).'&amp;text='.rawurlencode("Hi ".SITE_NAME." 👋\n\nI want a *digital visiting card* for my business.\nPlease share the details.\n\nThank you!").'" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">'
+    .'<a class="wa" href="https://api.whatsapp.com/send?phone='.$e(SITE_WHATSAPP).'&amp;text='.rawurlencode("Hi ".SITE_NAME." 👋\n\nI want a *digital visiting card* for my business.\nPlease share the details.\n\nThank you!").'" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"><span class="wa-tip">Chat with us</span>'
     .'<svg viewBox="0 0 32 32"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.2 2.9 1.1 3.4.9 4.1.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg></a>';
 }
 function siteFooter(){ echo siteFooterHtml().'</body></html>'; }
@@ -84,19 +85,31 @@ function siteTabBar(){
   $here = explode('/', trim(substr(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/', strlen($b)), '/'))[0];
   $svg = fn($d, $vb = '0 0 24 24') => '<svg viewBox="'.$vb.'" aria-hidden="true"><path fill-rule="evenodd" d="'.$d.'"/></svg>';
   $tab = fn($path, $label, $icon, $cls = '') => '<a href="'.$e($b.$path).'" class="'.trim($cls.($here === $path ? ' on' : '')).'"'.($here === $path ? ' aria-current="page"' : '').'>'.$icon.'<span>'.$label.'</span></a>';
-  $wa = SITE_WHATSAPP
-    ? '<a class="tb-wa" href="https://api.whatsapp.com/send?phone='.$e(SITE_WHATSAPP).'&amp;text='.rawurlencode('Hi '.SITE_NAME.' 👋').'" target="_blank" rel="noopener">'.$svg('M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.2 2.9 1.1 3.4.9 4.1.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z', '0 0 32 32').'<span>WhatsApp</span></a>'
-    : $tab('contact-us', 'Contact', $svg('M12 2a10 10 0 0 0-10 10v6a3 3 0 0 0 3 3h2v-8H4v-1a8 8 0 0 1 16 0v1h-3v8h3v1h-6v2h6a2 2 0 0 0 2-2v-9A10 10 0 0 0 12 2z'));
   return '<nav class="tabbar" aria-label="Quick menu">'
     .$tab('', 'Home', $svg('M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z'))
     .$tab('customers', 'Designs', $svg('M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm2 4v2h7V9zm0 4v2h9v-2zm11.5-4v5H19V9z'))
     .$tab('create-my-card', 'Create', '<i>'.$svg('M10.6 4h2.8v6.6H20v2.8h-6.6V20h-2.8v-6.6H4v-2.8h6.6z').'</i>', 'tb-main')
     .$tab('blog', 'Blog', $svg('M4 4h13v3h3v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2 2v12h10V6zm2 2h6v2H8zm0 4h6v2H8z'))
-    .$wa.'</nav>';
+    .$tab('login', 'Login', $svg('M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 14a8 8 0 0 1-6.2-2.9C7 15.4 9.4 14.5 12 14.5s5 .9 6.2 2.6A8 8 0 0 1 12 20z')).'</nav>';
 }
 
 // footer styles (also used by customers.php, which has its own page styles)
 const FOOT_CSS = <<<'CSS'
+/* sticky WhatsApp button with a soft pulse (same as PrimeBzr) */
+a.wa{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:96;width:60px;height:60px;border-radius:50%;background:#25d366;color:#fff!important;display:flex;align-items:center;justify-content:center;font-size:32px;text-decoration:none;box-shadow:0 10px 28px rgba(37,211,102,.45);transition:transform .25s ease,box-shadow .25s ease;animation:waGrow 2.6s ease-in-out infinite,waGlow 2.6s ease-in-out infinite}
+a.wa::before,a.wa::after{content:"";position:absolute;inset:0;border-radius:50%;background:#25d366;z-index:-1;animation:waRing 2.6s ease-out infinite}
+a.wa::after{animation-delay:1.3s}
+a.wa:hover{transform:scale(1.12);box-shadow:0 14px 34px rgba(37,211,102,.6);animation-play-state:paused}
+a.wa svg{filter:drop-shadow(0 0 4px rgba(255,255,255,.7))}
+.wa-tip{position:absolute;right:72px;white-space:nowrap;background:#1f1708;color:#fff;font-size:13px;font-weight:600;padding:7px 12px;border-radius:8px;opacity:0;transform:translateX(8px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
+a.wa:hover .wa-tip{opacity:1;transform:none}
+@keyframes waGrow{0%,100%{transform:scale(1) rotate(0)}40%{transform:scale(1.08) rotate(0)}46%{transform:scale(1.08) rotate(-12deg)}52%{transform:scale(1.08) rotate(10deg)}58%{transform:scale(1.08) rotate(-6deg)}64%{transform:scale(1.04) rotate(0)}}
+@keyframes waGlow{0%,100%{box-shadow:0 0 0 0 rgba(37,211,102,.55),0 8px 22px rgba(37,211,102,.35)}50%{box-shadow:0 0 18px 6px rgba(37,211,102,.75),0 0 42px 14px rgba(37,211,102,.35),0 12px 30px rgba(37,211,102,.5)}}
+@keyframes waRing{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.9);opacity:0}}
+@media (max-width:575px){a.wa{right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:54px;height:54px;font-size:29px}.wa-tip{display:none}}
+@media (max-width:760px){.tabbar ~ a.wa{bottom:calc(82px + env(safe-area-inset-bottom,0px))}}
+@media (prefers-reduced-motion:reduce){a.wa,a.wa::before,a.wa::after{animation:none}}
+a.wa svg{width:30px;height:30px;fill:#fff}
 .sfoot{background:#f5ecd9;border-top:1px solid rgba(125,97,22,.22);color:#6b6b6b;font:14.5px/1.6 Inter,system-ui,sans-serif}
 .sfoot-in{max-width:1140px;margin:0 auto;padding:44px 16px 34px;display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr 1.2fr;gap:28px 36px}
 .sfoot-logo{display:flex;align-items:center;gap:8px;text-decoration:none;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:18px;color:#7d6116}
@@ -150,8 +163,6 @@ h2.sec{font-family:Cinzel,Georgia,serif;color:var(--ink);font-size:24px;margin:3
 .cta{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:10px 0 30px;padding:22px;border-radius:20px;background:linear-gradient(135deg,#2a2318,#1c1710);color:#efe4c8}
 .cta b{display:block;font-family:Cinzel,serif;font-size:21px;color:#f1d68a}
 .cta p{margin:4px 0 0;color:#cfc3a6;font-size:14.5px}
-.wa{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 8px 24px rgba(37,211,102,.4);z-index:30}
-.wa svg{width:30px;height:30px;fill:#fff}
 @media (max-width:600px){.grid{grid-template-columns:1fr}.cta{padding:18px}}
 CSS;
 
@@ -166,8 +177,6 @@ const NAV_CSS = <<<'CSS'
   .tabbar .tb-main{color:#1f1708}
   .tabbar .tb-main i{width:52px;height:52px;margin-top:-28px;border-radius:50%;background:linear-gradient(135deg,#c9a02c 0%,#a57d18 55%,#7d6116 100%);color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px rgba(125,97,22,.35);border:4px solid #fffdf8}
   .tabbar .tb-main i svg{width:18px;height:18px}
-  .tabbar .tb-wa svg{fill:#25d366}
-  .tabbar ~ .wa{display:none!important}
   body:has(.tabbar){padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
   .top-cta{display:none}.burger{margin-left:auto}
 }
