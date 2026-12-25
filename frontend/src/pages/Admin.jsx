@@ -319,8 +319,8 @@ function Cards({ onChange }) {
           {c.status !== 'approved' && <button className="btn xs" onClick={() => act([c.id], 'approved')}><F.FaCheck /> Make live</button>}
           <Link className="btn xs light" to={`/admin/edit/${c.id}`}><F.FaPen /> Edit</Link>
           {c.status !== 'approved' && <OwnerLink id={c.id} name={c.name} />}
-          {c.phone && <a className="btn xs light" href={`https://wa.me/${waNum(c.phone)}`} target="_blank" rel="noopener" aria-label="WhatsApp owner"><F.FaWhatsapp /></a>}
-          <a className="btn xs light" href={c.url} aria-label="Open card"><F.FaEye /></a>
+          {c.phone && <a className="btn xs light" href={`https://wa.me/${waNum(c.phone)}`} target="_blank" rel="noopener" aria-label="WhatsApp owner"><F.FaWhatsapp /><span className="lbl">WhatsApp</span></a>}
+          <a className="btn xs light" href={c.url} aria-label="Open card"><F.FaEye /><span className="lbl">Open</span></a>
           <Link className="btn xs light" to={`/admin/print/${c.id}`}><F.FaPrint /> Print</Link>
         </div>
       </div>)}
