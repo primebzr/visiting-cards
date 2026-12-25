@@ -28,18 +28,42 @@ const PAGES_CSS = <<<'CSS'
 .faqs summary::after{content:'+';float:right;font-size:20px;line-height:1;color:var(--gold)}
 .faqs details[open] summary::after{content:'−'}
 .faqs details p{margin:0 0 15px;color:var(--muted)}
-.contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-.contact-box{display:flex;flex-direction:column;gap:2px;padding:18px;border-radius:16px;background:#fff;border:1px solid var(--line);text-decoration:none;color:var(--txt)}
-.contact-box b{color:var(--ink);font-size:17px}
-.contact-box span{font-weight:600;color:var(--gold);word-break:break-word}
-.contact-box small{color:var(--muted)}
-.wa-box{border-color:#25d366;background:#f1fbf4}
-.cform{display:grid;gap:12px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px}
-.cform label{display:grid;gap:5px;font-weight:600;font-size:14.5px;color:var(--ink)}
-.cform input,.cform select,.cform textarea{font:inherit;font-weight:400;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#fffdf8;width:100%}
-.cform small{color:var(--muted)}
-.cform .btn{justify-self:start;background:#25d366;box-shadow:none}
-@media (max-width:600px){.page .lead{font-size:17px}.cform .btn{justify-self:stretch}}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.cbox{display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;background:#fff;border:1px solid var(--line);text-decoration:none;color:var(--txt);box-shadow:0 6px 18px rgba(60,40,10,.06);transition:transform .15s,box-shadow .2s}
+a.cbox:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(60,40,10,.12)}
+.cb-ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#f4ead2;color:#8a6914}
+.cb-ic svg{width:22px;height:22px;fill:currentColor}
+.cb-wa .cb-ic,.cf-head .cb-ic{background:#25d366;color:#fff}
+.cb-wa{border-color:#bfe9cd;background:linear-gradient(135deg,#f3fcf6,#fff)}
+.cb-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.cb-tx b{color:var(--ink);font-size:16px}
+.cb-tx span{font-weight:700;color:var(--gold);word-break:break-word}
+.cb-tx small{color:var(--muted);font-size:13px}
+.cb-go{flex:none;font-style:normal;font-size:26px;line-height:1;color:#c9b27a}
+.chelp{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.chelp>div{padding:16px 18px;border-radius:16px;background:#fbf6ea;border:1px solid var(--line)}
+.chelp b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.chelp p{margin:0;color:var(--muted);font-size:15px!important}
+.cform{display:grid;gap:14px;background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 18px 44px rgba(60,40,10,.1)}
+.cf-head{display:flex;gap:12px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.cf-head b{display:block;color:var(--ink);font-size:17px}
+.cf-head small{color:var(--muted);font-size:13.5px}
+.cf-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cform label{display:grid;gap:6px;font-weight:600;font-size:14.5px;color:var(--ink)}
+.cform input:not([type=radio]),.cform textarea{font:inherit;font-weight:400;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#fffdf8;width:100%;transition:border-color .15s,box-shadow .15s}
+.cform input:focus,.cform textarea:focus{outline:0;border-color:#c9a54a;box-shadow:0 0 0 3px rgba(201,165,74,.2)}
+.cf-pills{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.cf-pills legend{font-weight:600;font-size:14.5px;color:var(--ink);margin-bottom:6px;padding:0}
+.cf-pills label{display:block;position:relative}
+.cf-pills input{position:absolute;opacity:0;pointer-events:none}
+.cf-pills span{display:block;padding:9px 14px;border-radius:99px;border:1px solid var(--line);background:#fffdf8;font-weight:600;font-size:14px;color:var(--txt);cursor:pointer}
+.cf-pills input:checked+span{background:#2a2318;border-color:#2a2318;color:#f1d68a}
+.cf-pills input:focus-visible+span{outline:2px solid #c9a54a;outline-offset:2px}
+.cf-send{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;background:#25d366!important;box-shadow:0 10px 22px rgba(37,211,102,.3)!important;font-size:16px}
+.cf-send svg{width:20px;height:20px;fill:currentColor}
+.cf-note{color:var(--muted);text-align:center;font-size:13px}
+.cmore{margin-top:12px;color:var(--muted)}
+@media (max-width:600px){.page .lead{font-size:17px}.cf-row{grid-template-columns:1fr}.cform{padding:16px}.cbox{padding:14px}}
 CSS;
 $base = basePath();
 $site = origin().$base;
@@ -110,22 +134,48 @@ case 'about':
   break;
 
 case 'contact':
-  $intro = 'Questions about a card, an order or a change? Message us - a real person replies.';
-  $sections[] = ['Talk to us', '<div class="contact-grid">'
-    .'<a class="contact-box wa-box" href="'.$e($wa).'" target="_blank" rel="noopener"><b>WhatsApp</b><span>'.$e($phone).'</span><small>Fastest reply</small></a>'
-    .'<a class="contact-box" href="tel:+'.$e(SITE_WHATSAPP).'"><b>Call</b><span>'.$e($phone).'</span><small>Talk to our team</small></a>'
-    .($email ? '<a class="contact-box" href="mailto:'.$e($email).'"><b>Email</b><span>'.$e($email).'</span><small>For details and documents</small></a>' : '')
-    .($place ? '<div class="contact-box"><b>Address</b><span>'.$e($place).'</span></div>' : '')
+  $intro = 'Questions about a card, an order or a change? Message us - a real person from our team replies.';
+  $ic = fn($d, $vb = '0 0 24 24') => '<svg viewBox="'.$vb.'" aria-hidden="true"><path d="'.$d.'"/></svg>';
+  $icWa = $ic('M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.2 2.9 1.1 3.4.9 4.1.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z', '0 0 32 32');
+  $icPhone = $ic('M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z');
+  $icMail = $ic('M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm8 7.2L4 6.5V8l8 4.7L20 8V6.5z');
+  $icPin = $ic('M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z');
+  $go = '<i class="cb-go" aria-hidden="true">›</i>';
+  $box = fn($cls, $href, $icon, $t, $v, $sub, $ext = false) => ($href ? '<a class="cbox '.$cls.'" href="'.$e($href).'"'.($ext ? ' target="_blank" rel="noopener"' : '').'>' : '<div class="cbox '.$cls.'">')
+    .'<span class="cb-ic">'.$icon.'</span><span class="cb-tx"><b>'.$e($t).'</b><span>'.$e($v).'</span><small>'.$e($sub).'</small></span>'.($href ? $go.'</a>' : '</div>');
+  $sections[] = ['Talk to us', '<div class="cgrid">'
+    .$box('cb-wa', $wa, $icWa, 'WhatsApp', $phone, 'Fastest reply - chat with our team', true)
+    .$box('cb-call', 'tel:+'.SITE_WHATSAPP, $icPhone, 'Call us', $phone, 'Talk to a real person')
+    .($email ? $box('cb-mail', 'mailto:'.$email, $icMail, 'Email', $email, 'For details and documents') : '')
+    .($place ? $box('cb-pin', '', $icPin, 'Address', $place, 'Our office') : '')
     .'</div>'];
-  $sections[] = ['Send a message', '<form class="cform" id="cform"><label>Your name<input name="n" required maxlength="80" autocomplete="name"></label>'
-    .'<label>Business name<input name="b" maxlength="120"></label>'
-    .'<label>What do you need?<select name="t"><option>A new NFC card</option><option>A change on my card</option><option>A question</option><option>Something else</option></select></label>'
-    .'<label>Message<textarea name="m" rows="4" maxlength="800" required></textarea></label>'
-    .'<button class="btn" type="submit">Send on WhatsApp</button><small>Your message opens in WhatsApp, ready to send. We do not store it on this website.</small></form>'
+  $sections[] = ['We can help with', '<div class="chelp">'
+    .'<div><b>A new NFC card</b><p>Tell us your business and we suggest a design. Or fill the <a href="'.$e($site).'create-my-card">Create My Card</a> form yourself.</p></div>'
+    .'<div><b>A change on your card</b><p>New number, new services, new photos or prices - send the change and your card link.</p></div>'
+    .'<div><b>Orders and delivery</b><p>Ask about your order, printing, delivery or a damaged card. See our <a href="'.$e($site).'refund-policy">Refund Policy</a>.</p></div>'
+    .'</div>'];
+  $sections[] = ['Send a message', '<form class="cform" id="cform">'
+    .'<div class="cf-head"><span class="cb-ic">'.$icWa.'</span><span><b>Write to us on WhatsApp</b><small>Fill this in and it opens WhatsApp with your message ready to send.</small></span></div>'
+    .'<div class="cf-row"><label>Your name *<input name="n" required maxlength="80" autocomplete="name" placeholder="e.g. Rakesh Soni"></label>'
+    .'<label>Business name<input name="b" maxlength="120" placeholder="Your shop, clinic or company"></label></div>'
+    .'<fieldset class="cf-pills"><legend>What do you need?</legend>'
+    .implode('', array_map(fn($o, $i) => '<label><input type="radio" name="t" value="'.$e($o).'"'.($i ? '' : ' checked').'><span>'.$e($o).'</span></label>', $topics = ['A new NFC card', 'A change on my card', 'A question', 'Something else'], array_keys($topics)))
+    .'</fieldset>'
+    .'<label>Message *<textarea name="m" rows="4" maxlength="800" required placeholder="Write your question or the change you need"></textarea></label>'
+    .'<button class="btn cf-send" type="submit">'.$icWa.' Send on WhatsApp</button>'
+    .'<small class="cf-note">Your message is not stored on this website - it goes straight to WhatsApp.</small></form>'
     .'<script>document.getElementById("cform").addEventListener("submit",function(e){e.preventDefault();var f=e.target;'
     .'var t="Hi '.$e($name).' 👋\n\nName: "+f.n.value+(f.b.value?"\nBusiness: "+f.b.value:"")+"\nAbout: "+f.t.value+"\n\n"+f.m.value;'
     .'location.href="https://api.whatsapp.com/send?phone='.$e(SITE_WHATSAPP).'&text="+encodeURIComponent(t)})</script>'];
-  $sections[] = ['Quick links', '<p><a href="'.$e($site).'create-my-card">Create My Card</a> · <a href="'.$e($site).'faq">FAQ</a> · <a href="'.$e($site).'how-it-works">How it works</a> · <a href="'.$e($site).'refund-policy">Refund Policy</a></p>'];
+  $sections[] = ['Before you message', '<ul class="ticks"><li>Your name and business name</li><li>Your card link, if you already have a card</li>'
+    .'<li>For a change: the new text, or a screenshot of what to change</li><li>For a damaged card: photos of the card (within 7 days of delivery)</li></ul>'];
+  $cq = [
+    ['How long does it take?', 'Your digital card is usually ready soon after you send your details and approve the design. Printing and delivery of the NFC card take a few more days depending on your location.'],
+    ['Can I share my card without the physical card?', 'Yes. Your digital card has its own link and QR code - share it on WhatsApp, Instagram, email or print the QR on your shop counter.'],
+    ['Is my information safe?', 'We use your details only to make and show your card and to contact you about it. We never sell your information.'],
+  ];
+  $sections[] = ['Common questions', '<div class="faqs">'.implode('', array_map(fn($f) => '<details><summary>'.$e($f[0]).'</summary><p>'.$e($f[1]).'</p></details>', $cq))
+    .'</div><p class="cmore">More answers on our <a href="'.$e($site).'faq">FAQ page</a> · <a href="'.$e($site).'how-it-works">How it works</a> · <a href="'.$e($site).'customers">Card designs</a></p>'];
   $ld[] = ['@context' => 'https://schema.org', '@type' => 'ContactPage', 'name' => $h1, 'url' => $canon,
     'mainEntity' => array_filter(['@type' => 'Organization', 'name' => $org['name'], 'url' => $site, 'email' => $email ?: null,
       'contactPoint' => ['@type' => 'ContactPoint', 'telephone' => '+'.SITE_WHATSAPP, 'contactType' => 'customer service', 'areaServed' => 'IN', 'availableLanguage' => ['en', 'hi']]])];

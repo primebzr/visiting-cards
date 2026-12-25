@@ -28,7 +28,8 @@ const typed = ({ t, step, _photoUp, _logoUp, ...v }) => JSON.stringify(v) // esl
 
 // "Create My Card": the owner sends everything we need for the card, step by step; admin picks the design, adds item photos and approves.
 // Saved on our server as they go (admin sees even a half-filled form) and kept as a draft on the phone until it is sent.
-export default function Start() {
+// the form itself: used on Create My Card and in the "Create account" tab of the Account page
+export function CardForm({ title = 'Create My Card' }) {
   const [f, setF, clearDraft] = useDraft('create-card', EMPTY)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -40,7 +41,6 @@ export default function Start() {
   latest.current = f
   const queue = useRef(Promise.resolve())
   const set = k => e => { const x = e.target.value; setF(v => ({ ...v, [k]: x })) }
-  useEffect(() => { document.title = APP.titles?.create || `Create My Card - ${APP.siteName}` }, [])
 
   // saves to the server, one save at a time (the first one creates the request and gives back its token)
   function save(final = false) {
@@ -103,9 +103,7 @@ export default function Start() {
   </label>
 
   return (
-    <div className="site lp start">
-      <SiteHeader />
-      <main className="wrap start-in">
+    <>
         {sent ? <div className="auth auth-page sf-done anim-up">
           <span className="sf-ok"><F.FaCircleCheck /></span>
           <h2>Thank you, {sent.name.split(' ')[0]}!</h2>
@@ -115,7 +113,7 @@ export default function Start() {
         </div>
 
         : <form ref={form} className="auth auth-page sf anim-up" onSubmit={next}>
-          <h1 className="sf-title">Create My Card</h1>
+          {title && <h1 className="sf-title">{title}</h1>}
           <p className="sf-lead">Fill 5 quick details - we design your card and send it to you. Takes about 1 minute.</p>
 
           {/* live preview of the printed card, changes as they type */}
@@ -160,7 +158,17 @@ export default function Start() {
           <button className="btn big full st-wa" disabled={busy}>{busy ? 'Sending...' : <><F.FaWhatsapp /> Create my card</>}</button>
           <p className="sf-saved"><F.FaLock /><span>Your details go only to our team, to make your card. See our <a href={`${APP.base}privacy-policy`}>privacy policy</a>.</span></p>
         </form>}
+    </>
+  )
+}
 
+export default function Start() {
+  useEffect(() => { document.title = APP.titles?.create || `Create My Card - ${APP.siteName}` }, [])
+  return (
+    <div className="site lp start">
+      <SiteHeader />
+      <main className="wrap start-in">
+        <CardForm />
         <section className="start-info">
           <h2 className="sf-how">How it works</h2>
           <ol className="start-steps">

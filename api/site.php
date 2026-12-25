@@ -33,15 +33,14 @@ const SITE_MENU = [
   ['blog', 'Blog', 'M4 4h13v3h3v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2 2v12h10V6zm2 2h6v2H8zm0 4h6v2H8z'],
   ['about-us', 'About', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v2h-2zm0 4h2v6h-2z'],
   ['contact-us', 'Contact', 'M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z'],
-  ['login', 'Login', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 14a8 8 0 0 1-6.2-2.9C7 15.4 9.4 14.5 12 14.5s5 .9 6.2 2.6A8 8 0 0 1 12 20z'],
+  ['account', 'Account', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 14a8 8 0 0 1-6.2-2.9C7 15.4 9.4 14.5 12 14.5s5 .9 6.2 2.6A8 8 0 0 1 12 20z'],
 ];
 function siteHeader(){
   $site = origin().basePath(); $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
   $here = explode('/', trim(substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen(basePath()) - 1), '/'))[0];
   echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'" aria-label="'.$e(SITE_NAME).' home"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
     .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.($here === $m[0] ? ' class="on" aria-current="page"' : '').'>'.'<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'.$m[2].'"/></svg>'.$m[1].'</a>', SITE_MENU))
-    .'<a class="btn menu-cta" href="'.$e($site).'create-my-card">Create My Card</a></nav>'
-    .'<a class="btn top-cta" href="'.$e($site).'create-my-card">Create My Card</a>'
+    .'</nav>'
     .'<button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu" onclick="var o=document.body.classList.toggle(\'menu-open\');this.setAttribute(\'aria-expanded\',o)">'
     .'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></header>';
 }
@@ -98,7 +97,7 @@ function siteTabBar(){
     .$tab('customers', 'Designs', $svg('M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm2 4v2h7V9zm0 4v2h9v-2zm11.5-4v5H19V9z'))
     .$tab('create-my-card', 'Create', '<i>'.$svg('M10.6 4h2.8v6.6H20v2.8h-6.6V20h-2.8v-6.6H4v-2.8h6.6z').'</i>', 'tb-main')
     .$tab('blog', 'Blog', $svg('M4 4h13v3h3v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2 2v12h10V6zm2 2h6v2H8zm0 4h6v2H8z'))
-    .$tab('login', 'Login', $svg('M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 14a8 8 0 0 1-6.2-2.9C7 15.4 9.4 14.5 12 14.5s5 .9 6.2 2.6A8 8 0 0 1 12 20z')).'</nav>';
+    .$tab('account', 'Account', $svg('M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 14a8 8 0 0 1-6.2-2.9C7 15.4 9.4 14.5 12 14.5s5 .9 6.2 2.6A8 8 0 0 1 12 20z')).'</nav>';
 }
 
 // footer styles (also used by customers.php, which has its own page styles)
@@ -230,7 +229,7 @@ const NAV_CSS = <<<'CSS'
 .top-cta{margin-left:8px}
 .burger{display:none;width:44px;height:44px;border:1px solid rgba(125,97,22,.22);border-radius:12px;background:#fff;color:#1f1708;place-items:center;cursor:pointer}
 @media (max-width:960px){
-  .burger{display:grid}.top-cta{margin-left:auto}
+  .burger{display:grid;margin-left:auto}
   .menu{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;padding:10px 16px 16px;background:#fffdf8;border-bottom:1px solid rgba(125,97,22,.22);box-shadow:0 18px 30px rgba(60,40,10,.12)}
   .menu-open .menu{display:flex}
   .menu a:not(.btn){display:flex;align-items:center;gap:14px;padding:11px 12px!important;border-radius:12px}

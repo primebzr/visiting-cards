@@ -12,7 +12,7 @@ export default function AppTabBar() {
       <a href={`${APP.base}customers`}><F.FaIdCard /><span>Designs</span></a>
       <Link to="/create-my-card" className={`tb-main ${p === 'create-my-card' ? 'on' : ''}`}><i><F.FaPlus /></i><span>Create</span></Link>
       <a href={`${APP.base}blog`}><F.FaNewspaper /><span>Blog</span></a>
-      <Link to="/login" className={p === 'login' ? 'on' : ''}><F.FaCircleUser /><span>Login</span></Link>
+      <Link to="/account" className={p === 'account' || p === 'login' ? 'on' : ''}><F.FaCircleUser /><span>Account</span></Link>
     </nav>
   )
 }

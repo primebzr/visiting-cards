@@ -12,7 +12,7 @@ $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
 
 if($path === '/robots.txt'){
   header('Content-Type: text/plain; charset=utf-8');
-  echo "User-agent: *\n".($seo['noindex'] ? "Disallow: /\n" : "Disallow: {$base}admin\nDisallow: {$base}login\nDisallow: {$base}fill/\nDisallow: {$base}dashboard\n")."\nSitemap: {$site}sitemap.xml\n";
+  echo "User-agent: *\n".($seo['noindex'] ? "Disallow: /\n" : "Disallow: {$base}admin\nDisallow: {$base}login\nDisallow: {$base}account\nDisallow: {$base}fill/\nDisallow: {$base}dashboard\n")."\nSitemap: {$site}sitemap.xml\n";
   exit;
 }
 if($path === '/sitemap.xml'){
@@ -48,9 +48,9 @@ if($slug && !$card){
 // card fields with empty defaults (older cards don't have every field)
 $d = $card ? (json_decode($card['data'], true) ?: []) + array_fill_keys(['name', 'title', 'qualification', 'business', 'tagline', 'about', 'phone', 'email', 'address',
   'mapUrl', 'photo', 'logo', 'icon', 'primary', 'offerType', 'seoTitle', 'seoDesc', 'seoKeywords'], '') : null;
-$appKey = !$card && preg_match('#^/(admin|login)(/|$)#', $path) ? 'admin' : ''; // the admin panel installs as its own app
+$appKey = !$card && preg_match('#^/(admin|login|account)(/|$)#', $path) ? 'admin' : ''; // the admin panel installs as its own app
 $installable = $card || $appKey; // only digital cards and the admin panel are apps - the public website is not
-$private = (bool)preg_match('#^/(admin|login|fill|dashboard)(/|$)#', $path);
+$private = (bool)preg_match('#^/(admin|login|account|fill|dashboard)(/|$)#', $path);
 $pageKey = array_search(trim($path, '/'), array_map(fn($p) => $p[0], SEO_PAGES), true);
 $found = $card || $private || $pageKey !== false;
 $sample = !empty($d['sample']); // sample card: kept out of Google
