@@ -88,7 +88,7 @@ export function ClaudeHelp() {
     const fd = new FormData()
     Object.entries(f).forEach(([k, v]) => fd.append(k, v))
     files.forEach(x => fd.append('files[]', x))
-    try { const r = await api.post('chAdd', fd); setF({ title: '', body: '', priority: 'normal', page: '' }); setFiles([]); setMsg({ ok: `Sent as #${r.id}. Claude checks every few minutes.` }); load() }
+    try { const r = await api.post('chAdd', fd); setF({ title: '', body: '', priority: 'normal', page: '' }); setFiles([]); setMsg({ ok: `Sent. Claude will reply here soon.` }); load() }
     catch (x) { setMsg({ err: x.message }) }
     setBusy(false)
   }
@@ -98,15 +98,8 @@ export function ClaudeHelp() {
 
   return <>
     <form className="panel ch-form" onSubmit={add}>
-      <h3><F.FaRobot /> What should Claude do?</h3>
-      <textarea required rows={4} maxLength={8000} placeholder={'Hindi, Hinglish ya English mein likho.\ne.g. Home page ka button kaam nahi kar raha'} value={f.body} onChange={e => setF({ ...f, body: e.target.value })} aria-label="What should Claude do?" />
-      <details className="ch-more">
-        <summary>More options (title, page link, priority)</summary>
-        <label className="f"><span>Title</span><input maxLength={160} placeholder="Leave empty - the first line is used" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>
-        <label className="f"><span>Page link</span><input maxLength={255} placeholder="https://visiting.primebzr.com/..." value={f.page} onChange={e => setF({ ...f, page: e.target.value })} /></label>
-        <label className="f"><span>Priority</span><select value={f.priority} onChange={e => setF({ ...f, priority: e.target.value })}>
-          {Object.entries(PRIORITY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-      </details>
+      <h3><F.FaRobot /> What do you need?</h3>
+      <textarea required rows={4} maxLength={8000} placeholder="e.g. The button on the home page is not working" value={f.body} onChange={e => setF({ ...f, body: e.target.value })} aria-label="What should Claude do?" />
       {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
       <div className="ch-send">
         <label className="btn light"><F.FaPaperclip /> {files.length ? `${files.length} photo(s)` : 'Add photo'}
@@ -148,7 +141,7 @@ function Query({ q, open, toggle, reload }) {
         {x.file.endsWith('.pdf') ? <span className="ch-pdf"><F.FaFilePdf /> {x.name}</span> : <img src={apiUrl('chFile', { f: x.file })} alt={x.name} loading="lazy" />}</a>)}</div>}
       {q.note && <div className="ch-note"><b><F.FaRobot /> Claude</b><pre className="ch-text">{q.note}</pre></div>}
       <form onSubmit={send} className="ch-reply">
-        <textarea rows={2} required maxLength={4000} placeholder="Reply or ask for a change (opens the query again)" value={reply} onChange={e => setReply(e.target.value)} />
+        <textarea rows={2} required maxLength={4000} placeholder="Write a reply" value={reply} onChange={e => setReply(e.target.value)} />
         <div className="acts">
           <label className="btn sm light"><F.FaPaperclip /> {files.length || ''}<input type="file" multiple hidden accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setFiles([...e.target.files].slice(0, 6))} /></label>
           <button className="btn sm"><F.FaReply /> Send reply</button>
