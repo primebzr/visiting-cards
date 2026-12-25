@@ -48,7 +48,8 @@ if($slug && !$card){
 // card fields with empty defaults (older cards don't have every field)
 $d = $card ? (json_decode($card['data'], true) ?: []) + array_fill_keys(['name', 'title', 'qualification', 'business', 'tagline', 'about', 'phone', 'email', 'address',
   'mapUrl', 'photo', 'logo', 'icon', 'primary', 'offerType', 'seoTitle', 'seoDesc', 'seoKeywords'], '') : null;
-$appKey = !$card && preg_match('#^/admin(/|$)#', $path) ? 'admin' : ''; // the admin panel installs as its own app
+$appKey = !$card && preg_match('#^/(admin|login)(/|$)#', $path) ? 'admin' : ''; // the admin panel installs as its own app
+$installable = $card || $appKey; // only digital cards and the admin panel are apps - the public website is not
 $private = (bool)preg_match('#^/(admin|login|fill|dashboard)(/|$)#', $path);
 $pageKey = array_search(trim($path, '/'), array_map(fn($p) => $p[0], SEO_PAGES), true);
 $found = $card || $private || $pageKey !== false;
@@ -152,10 +153,10 @@ $head = '<base href="'.$e($base).'dist/">'
   .($canon ? '<meta property="og:url" content="'.$e($canon).'">' : '')
   .($img ? '<meta property="og:image" content="'.$e($img).'"><meta name="twitter:image" content="'.$e($img).'">' : '')
   .'<meta name="twitter:card" content="'.($img && !$card ? 'summary_large_image' : 'summary').'"><meta name="twitter:title" content="'.$e($title).'"><meta name="twitter:description" content="'.$e($desc).'">'
-  .'<link rel="manifest" href="'.$e($base.'api/?r=manifest'.($card ? '&slug='.$card['slug'] : ($appKey ? '&app='.$appKey : ''))).'">'
+  .($installable ? '<link rel="manifest" href="'.$e($base.'api/?r=manifest'.($card ? '&slug='.$card['slug'] : '&app='.$appKey)).'">' : '')
   .'<meta name="theme-color" content="'.$e($color).'">'
   .'<link rel="icon" href="'.$e($d && !empty($d['icon']) ? $icon : $base.'dist/brand/favicon.png').'"><link rel="apple-touch-icon" href="'.$e($icon).'">'
-  .'<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
+  .($installable ? '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">' : '')
   .'<meta name="apple-mobile-web-app-title" content="'.$e($d ? ($d['business'] ?: $d['name']) : ($appKey ? 'Admin' : SITE_NAME)).'">'
   .implode('', array_map(fn($j) => '<script type="application/ld+json">'.json_encode($j, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG).'</script>', $ld))
   .'<script>window.__APP__='.json_encode($app, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG).'</script>'

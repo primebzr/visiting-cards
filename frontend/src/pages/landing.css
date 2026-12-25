@@ -282,7 +282,6 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 
 /* ---------- phones: app-like layout ---------- */
 .tabbar{display:none}
-.lp .app-inst .btn span{display:inline}
 @media (max-width:760px){
   .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:95;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:#fffdf8;border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(60,40,10,.08);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
   .tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted);text-decoration:none;padding:4px 0;-webkit-tap-highlight-color:transparent}
@@ -347,11 +346,3 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 @media (max-width:575px){.site .wa-fab{animation:waGrow 2.6s ease-in-out infinite,waGlowS 2.6s ease-in-out infinite}.site .wa-fab::before,.site .wa-fab::after{animation-name:waRingS}}
 @media (max-width:575px) and (prefers-reduced-motion:reduce){.site .wa-fab,.site .wa-fab::before,.site .wa-fab::after{animation:none}}
 
-/* "Install App" as a round icon in the header, next to the menu button */
-.s-nav-inst{display:contents}
-.s-nav .app-inst{margin-left:auto}
-.s-nav .app-inst + .s-nav-cta,.s-nav-inst + .s-nav-cta{margin-left:8px}
-.s-inst-btn{width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--gold-500);font-size:18px;display:grid;place-items:center;cursor:pointer;padding:0}
-.s-inst-btn span{position:absolute!important;display:block!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.s-nav .app-tips{right:0;left:auto;top:52px}
-@media (max-width:960px){.s-nav .app-inst + .s-nav-cta{margin-left:8px}.s-burger{margin-left:8px!important}.s-nav .app-inst{margin-left:auto}}

@@ -7,9 +7,11 @@ import { useInstall } from './install'
 // (also after moving here inside the site) and offer an "Install App" button while it is not installed.
 export function useAppManifest(app) {
   useEffect(() => {
-    const link = document.querySelector('link[rel=manifest]')
+    // the public website has no manifest (it is not an app): add one when moving here from it
+    let link = document.querySelector('link[rel=manifest]')
+    if (!link) { link = document.createElement('link'); link.rel = 'manifest'; document.head.appendChild(link) }
     const href = `${APP.base}api/?r=manifest&app=${app}`
-    if (link && !link.href.endsWith(href)) link.href = href
+    if (!link.href.endsWith(href)) link.href = href
   }, [app])
 }
 
