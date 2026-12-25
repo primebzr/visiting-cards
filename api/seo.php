@@ -39,7 +39,7 @@ function seoDefaults(){
   return [
     'h1' => 'Smart NFC & QR Digital Visiting Cards',
     'ogImage' => '', 'google' => '', 'bing' => '', 'ga' => '', 'noindex' => false, 'headCode' => '',
-    'org' => ['name' => SITE_NAME, 'phone' => '+'.SITE_WHATSAPP, 'email' => '', 'address' => '', 'city' => '', 'state' => '', 'pincode' => '',
+    'org' => ['name' => SITE_NAME, 'phone' => '+'.SITE_WHATSAPP, 'email' => 'connect@primebzr.com', 'address' => '', 'city' => '', 'state' => '', 'pincode' => '',
               'instagram' => '', 'facebook' => '', 'youtube' => '', 'linkedin' => ''],
     'pages' => $pages,
     'faq' => SEO_FAQ,
