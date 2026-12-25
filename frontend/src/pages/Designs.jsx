@@ -22,7 +22,7 @@ export default function Designs() {
     busy.current = true
     const p = s.page + 1
     api.get('showcase', { p })
-      .then(d => setS(v => ({ ...v, page: p, more: d.more, total: d.total, done: true,
+      .then(d => setS(v => ({ ...v, page: p, more: d.more, total: d.total, designs: d.designs || 0, done: true,
         cards: [...v.cards, ...d.cards.map(c => ({ ...emptyCard(c.theme), ...c }))] })))
       .catch(() => setS(v => ({ ...v, more: false, done: true, err: true })))
       .finally(() => { busy.current = false })
@@ -45,7 +45,7 @@ export default function Designs() {
           <span className="kicker">Real customer cards</span>
           <h1 className="s-title left">Card Designs</h1>
           <p className="s-sub left">The printed NFC card and the digital card it opens, for each of our customers. Tap any card to open it live.
-            {s.total > 0 && <> <b className="s-count">{s.total.toLocaleString('en-IN')} {s.total === 1 ? 'customer' : 'customers'}</b></>}</p>
+            {s.designs > 1 && <> <b className="s-count">{s.designs.toLocaleString('en-IN')} card designs</b></>}</p>
 
           {!s.done ? <div className="spinner" />
             : !s.cards.length ? <p className="d-empty">{s.err ? 'Could not load the cards. Please try again.' : 'No customer cards yet.'}</p>

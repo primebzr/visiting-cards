@@ -94,7 +94,8 @@ export default function Pay() {
           : <div className="pay-grid">
             <section className="pay-plan">
               <span className="pay-tag">NFC Visiting Card</span>
-              <div className="pay-price"><b>{rupee(cfg.price)}</b></div>
+              {cfg.offer && <div className="pay-offer"><span>{cfg.offer.emoji}</span><span><b>{cfg.offer.name} offer: {cfg.offer.pct}% off</b><small>Only till {cfg.offer.till}</small></span></div>}
+              <div className="pay-price">{cfg.offer && <s>{rupee(cfg.mrp)}</s>}<b>{rupee(cfg.price)}</b>{cfg.offer && <em>You save {rupee(cfg.mrp - cfg.price)}</em>}</div>
               <ul className="pay-gets">
                 {GETS.map(([I, t, d]) => <li key={t}><span className="start-ic"><I /></span><span><b>{t}</b><small>{d}</small></span></li>)}
               </ul>

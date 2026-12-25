@@ -514,3 +514,11 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 @media (max-width:860px){.pay-grid{grid-template-columns:1fr}.pay-plan{position:static}}
 @media (max-width:520px){.pay-sm{display:none}}
 @media (max-width:420px){.pay-qr{flex-direction:column;text-align:center}.pay-qr>div{align-items:center}.pay-qr .btn{align-self:center}}
+
+/* Payment page: festival offer */
+.pay-offer{display:flex;align-items:center;gap:10px;margin:12px 0 2px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(233,207,122,.22),rgba(233,207,122,.08));border:1px dashed rgba(233,207,122,.55)}
+.pay-offer>span:first-child{font-size:26px;line-height:1}
+.pay-offer b{display:block;color:#fff;font-size:14.5px}.pay-offer small{color:#e9cf7a;font-size:12.5px}
+.pay-price{flex-wrap:wrap}
+.pay-price s{color:#a99a7c;font-size:20px;font-weight:600}
+.pay-price em{font-style:normal;font-size:12.5px;font-weight:700;color:#17110a;background:#e9cf7a;padding:3px 9px;border-radius:99px;align-self:center}

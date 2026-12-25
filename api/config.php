@@ -158,5 +158,5 @@ require __DIR__.'/dir.php';
 function payCfg(){
   $c = json_decode(setting('pay') ?: '{}', true) ?: [];
   return ['price' => max(1, (int)($c['price'] ?? 899)), 'upi' => (string)($c['upi'] ?? ''), 'payee' => (string)($c['payee'] ?? ''),
-          'rzpKey' => (string)($c['rzpKey'] ?? ''), 'rzpSecret' => (string)($c['rzpSecret'] ?? '')];
+          'rzpKey' => (string)($c['rzpKey'] ?? ''), 'rzpSecret' => (string)($c['rzpSecret'] ?? ''), 'noFestOffer' => !empty($c['noFestOffer'])];
 }

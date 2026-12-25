@@ -76,44 +76,118 @@ function festivalToday($on = null){ // $on: 'Y-m-d' to check another day (tests)
       $day = new DateTime($yy.'-'.$md, $tz);
       $from = (clone $day)->modify("-$before day");
       $to = (clone $day)->modify("+$after day");
-      if($today >= $from && $today <= $to) return $on ? ['slug' => $slug] : $hit = ['slug' => $slug, 'name' => $name, 'greet' => $greet, 'look' => FEST_LOOK[$slug]];
+      if($today >= $from && $today <= $to) return $on ? ['slug' => $slug] : $hit = ['slug' => $slug, 'name' => $name, 'greet' => $greet, 'look' => FEST_LOOK[$slug],
+        'to' => $to->format('Y-m-d'), 'end' => (new DateTime($to->format('Y-m-d').' 23:59:59', $tz))->getTimestamp(), 'pct' => festOfferPct($slug)];
     }
   }
   return null;
 }
 
-// greeting bar + lights + falling items; '' when no festival today. Put it right after <body>.
+// festival offer: % off the card price during the festival days (Super Admin -> Payments can turn offers off)
+const FEST_PCT = ['diwali' => 15, 'new_year' => 15, 'holi' => 15, 'christmas' => 15, 'dussehra' => 12, 'navratri' => 12, 'eid' => 12,
+  'independence' => 12, 'republic' => 12, 'raksha' => 12, 'ganesh' => 12, 'womens_day' => 5, 'teachers' => 5, 'gandhi' => 5, 'childrens' => 5];
+function festOfferPct($slug){ return function_exists('payCfg') && !empty(payCfg()['noFestOffer']) ? 0 : (FEST_PCT[$slug] ?? 10); }
+
+// the card price today: ['price' => what to pay, 'mrp' => normal price, 'offer' => null or [name, pct, till (j M), end (unix)]]
+function payPrice(){
+  $mrp = payCfg()['price'];
+  $f = festivalToday();
+  if(!$f || $f['pct'] <= 0) return ['price' => $mrp, 'mrp' => $mrp, 'offer' => null];
+  return ['price' => (int)round($mrp * (100 - $f['pct']) / 100), 'mrp' => $mrp,
+          'offer' => ['name' => $f['name'], 'pct' => $f['pct'], 'till' => date('j M', $f['end']), 'end' => $f['end'], 'emoji' => festEmoji($f['slug'])]];
+}
+
+// emoji for the greeting card and the picture that moves along the top bar
+function festEmoji($slug){
+  return ['new_year' => '🎉', 'lohri' => '🔥', 'sankranti' => '🪁', 'republic' => '🇮🇳', 'shivratri' => '🔱', 'womens_day' => '🌸', 'eid' => '🌙',
+    'holi' => '🎨', 'baisakhi' => '🌾', 'ram_navami' => '🏹', 'independence' => '🇮🇳', 'raksha' => '🎀', 'janmashtami' => '🦚', 'ganesh' => '🌺',
+    'teachers' => '📚', 'navratri' => '🪔', 'gandhi' => '🕊️', 'dussehra' => '🏹', 'karwa_chauth' => '🌕', 'diwali' => '🪔', 'bhai_dooj' => '🪔',
+    'guru_nanak' => '🙏', 'childrens' => '🎈', 'christmas' => '🎄'][$slug] ?? '🎉';
+}
+function festRide($slug){
+  return ['christmas' => '🦌🦌🛷🎅', 'new_year' => '🎈🎉🎈', 'sankranti' => '🪁 🪁', 'lohri' => '🔥🪁', 'diwali' => '🪔✨🪔', 'holi' => '🎨💦🎨',
+    'independence' => '🪁 🪁', 'republic' => '🎈🇮🇳🎈', 'eid' => '🌙⭐', 'raksha' => '🎀', 'ganesh' => '🌺🪔', 'navratri' => '🪔🌺',
+    'dussehra' => '🏹🔥', 'childrens' => '🎈🎈🎈', 'janmashtami' => '🦚🪈'][$slug] ?? '';
+}
+
+// greeting bar (offer + countdown + button), lights, a picture moving along the bar, falling items and a greeting card
+// that opens once per festival. '' when no festival today. Put it right after <body>.
 function festivalHtml(){
   $f = festivalToday();
   if(!$f) return '';
   [$c1, $c2, $items, $cols] = $f['look'];
   $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-  $js = json_encode(['s' => $f['slug'], 'i' => $items, 'c' => $cols, 'l' => [$c1, $c2, '#facc15', '#ffffff']], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+  $pp = payPrice(); $o = $pp['offer'];
+  $site = defined('SITE_NAME') ? SITE_NAME : '';
+  $pay = (function_exists('basePath') ? basePath() : '/').'payment';
+  $rs = fn($n) => '₹'.number_format($n);
+  $em = festEmoji($f['slug']); $ride = festRide($f['slug']);
+  $js = json_encode(['s' => $f['slug'], 'i' => $items, 'c' => $cols, 'l' => [$c1, $c2, '#facc15', '#ffffff'], 'end' => $f['end'] * 1000], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
   return '<style>'
-    .'.fx-fest{position:relative;z-index:60;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 44px 14px;background:linear-gradient(90deg,var(--f1),var(--f2));color:#fff;font:600 14px/1.3 Inter,system-ui,sans-serif;text-align:center;letter-spacing:.01em}'
-    .'.fx-fest b{font-weight:800}.fx-fest small{opacity:.9;font-weight:500;font-size:13px}'
-    .'.fx-fest button{position:absolute;right:8px;top:50%;transform:translateY(-60%);width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:18px;line-height:1;cursor:pointer}'
+    .'.fx-fest{position:relative;z-index:60;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 14px;padding:9px 46px 16px;background:linear-gradient(90deg,var(--f1),var(--f2));color:#fff;font:600 14px/1.35 Inter,system-ui,sans-serif;text-align:center;overflow:hidden}'
+    .'.fx-fest b{font-weight:800}.fx-g{display:inline-flex;align-items:center;gap:7px}.fx-g i{font-style:normal;font-size:18px}'
+    .'.fx-o{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}.fx-o s{opacity:.75;font-weight:500}'
+    .'.fx-cd{font-size:12.5px;background:rgba(0,0,0,.18);padding:3px 9px;border-radius:99px;font-variant-numeric:tabular-nums}'
+    .'.fx-btn{display:inline-block;background:#fff;color:var(--f1)!important;font-weight:800;font-size:13px;padding:6px 14px;border-radius:99px;text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.18);animation:fxPulse 2s ease-in-out infinite}'
+    .'@keyframes fxPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}'
+    .'.fx-x{position:absolute;right:8px;top:50%;transform:translateY(-60%);width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;font-size:18px;line-height:1;cursor:pointer;z-index:2}'
     .'.fx-lights{position:absolute;left:0;right:0;bottom:0;height:9px;display:flex;justify-content:space-around;overflow:hidden;pointer-events:none}'
     .'.fx-lights i{width:7px;height:7px;border-radius:50%;margin-top:1px;box-shadow:0 0 6px 1px currentColor;background:currentColor;animation:fxTw 1.6s ease-in-out infinite}'
     .'.fx-lights i:nth-child(2n){animation-delay:.4s}.fx-lights i:nth-child(3n){animation-delay:.8s}'
     .'@keyframes fxTw{0%,100%{opacity:1}50%{opacity:.35}}'
+    .'.fx-g,.fx-o{position:relative;z-index:1}.fx-ride{position:absolute;z-index:0;top:50%;left:0;font-size:20px;white-space:nowrap;pointer-events:none;opacity:.55;animation:fxRide 22s linear infinite;transform:translate(-120%,-55%)}'
+    .'@keyframes fxRide{to{transform:translate(calc(100vw + 20%),-55%)}}'
     .'.fx-fall{position:fixed;inset:0;z-index:45;pointer-events:none;overflow:hidden}'
     .'.fx-fall span{position:absolute;top:-8%;opacity:.85;animation:fxFall linear forwards;will-change:transform}'
     .'@keyframes fxFall{to{transform:translate3d(var(--x),112vh,0) rotate(var(--r))}}'
+    // greeting card (once per festival)
+    .'.fx-pop{position:fixed;inset:0;z-index:500;display:none;place-items:center;padding:18px;background:rgba(20,14,4,.55);animation:fxIn .3s ease-out}'
+    .'.fx-pop.on{display:grid}@keyframes fxIn{from{opacity:0}}'
+    .'.fx-card{position:relative;width:min(380px,100%);border-radius:24px;overflow:hidden;background:#fff;text-align:center;font:15px/1.5 Inter,system-ui,sans-serif;color:#2a2418;box-shadow:0 30px 80px rgba(0,0,0,.4);animation:fxUp .45s cubic-bezier(.2,.9,.3,1.3)}'
+    .'@keyframes fxUp{from{transform:translateY(30px) scale(.92);opacity:0}}'
+    .'.fx-top{padding:26px 20px 22px;background:linear-gradient(135deg,var(--f1),var(--f2));color:#fff;position:relative}'
+    .'.fx-top i{display:block;font-style:normal;font-size:56px;line-height:1;animation:fxBob 2.4s ease-in-out infinite}@keyframes fxBob{50%{transform:translateY(-6px) rotate(-4deg)}}'
+    .'.fx-top b{display:block;font-size:26px;font-weight:800;margin-top:8px;font-family:Cinzel,Georgia,serif}.fx-top small{opacity:.9}'
+    .'.fx-body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:10px;align-items:center}'
+    .'.fx-pct{display:inline-block;background:#fff4d6;color:#8a5a14;border:1px dashed #d4a63a;border-radius:12px;padding:6px 14px;font-weight:800;font-size:17px}'
+    .'.fx-price{font-size:14px}.fx-price s{color:#8b8170;margin-right:6px}.fx-price b{font-size:24px;color:#1f7a3a}'
+    .'.fx-body .fx-cd{background:#fdecec;color:#b91c1c;font-weight:700}'
+    .'.fx-go{display:block;width:100%;padding:13px;border-radius:14px;background:linear-gradient(135deg,var(--f1),var(--f2));color:#fff!important;font-weight:800;text-decoration:none}'
+    .'.fx-later{border:0;background:none;color:#8b8170;font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}'
+    .'.fx-pop .fx-x{top:12px;transform:none;right:12px}'
     .'.fx-off .fx-fest,.fx-off .fx-fall{display:none}'
-    .'@media (max-width:560px){.fx-fest{font-size:13px;padding:7px 40px 13px}.fx-fest small{display:none}}'
-    .'@media (prefers-reduced-motion:reduce){.fx-fall{display:none}.fx-lights i{animation:none}}'
-    .'@media print{.fx-fest,.fx-fall{display:none}}'
+    .'@media (max-width:560px){.fx-fest{font-size:13px;padding:8px 40px 15px;gap:5px 10px}.fx-o s,.fx-hide-m,.fx-ride{display:none}}'
+    .'@media (prefers-reduced-motion:reduce){.fx-fall,.fx-ride{display:none}.fx-lights i,.fx-btn,.fx-top i{animation:none}}'
+    .'@media print{.fx-fest,.fx-fall,.fx-pop{display:none}}'
     .'</style>'
-    .'<div class="fx-fest" role="note" style="--f1:'.$h($c1).';--f2:'.$h($c2).'"><span><b>'.$h($f['greet']).'</b> <small>from '.$h(defined('SITE_NAME') ? SITE_NAME : 'us').'</small></span>'
-    .'<button type="button" aria-label="Hide festival greeting">&times;</button><span class="fx-lights" aria-hidden="true"></span></div>'
+    .'<div class="fx-fest" role="note" style="--f1:'.$h($c1).';--f2:'.$h($c2).'">'
+    .($ride ? '<span class="fx-ride" aria-hidden="true">'.$h($ride).'</span>' : '')
+    .'<span class="fx-g"><i aria-hidden="true">'.$h($em).'</i><b>'.$h($f['greet']).'</b>'.($o ? '' : ' <span class="fx-hide-m">from '.$h($site).'</span>').'</span>'
+    .($o ? '<span class="fx-o"><span>'.$h($o['name']).' offer: <b>'.$o['pct'].'% off</b> · <s>'.$rs($pp['mrp']).'</s> <b>'.$rs($pp['price']).'</b></span>'
+      .'<span class="fx-cd" data-fx-end>ends in …</span><a class="fx-btn" href="'.$h($pay).'">Grab offer</a></span>' : '')
+    .'<button type="button" class="fx-x" aria-label="Hide festival greeting">&times;</button><span class="fx-lights" aria-hidden="true"></span></div>'
     .'<div class="fx-fall" aria-hidden="true"></div>'
-    .'<script>(function(F){var d=document,r=d.documentElement,k="fx-hide-"+F.s;try{if(sessionStorage.getItem(k)){r.className+=" fx-off";return}}catch(e){}'
+    .'<div class="fx-pop" role="dialog" aria-modal="true" aria-label="'.$h($f['greet']).'" style="--f1:'.$h($c1).';--f2:'.$h($c2).'"><div class="fx-card">'
+    .'<div class="fx-top"><button type="button" class="fx-x" aria-label="Close">&times;</button><i aria-hidden="true">'.$h($em).'</i><b>'.$h($f['greet']).'</b><small>Warm wishes from '.$h($site).'</small></div>'
+    .'<div class="fx-body">'
+    .($o ? '<span class="fx-pct">🎁 '.$o['pct'].'% OFF on your NFC card</span>'
+      .'<span class="fx-price"><s>'.$rs($pp['mrp']).'</s><b>'.$rs($pp['price']).'</b> only till '.$h($o['till']).'</span>'
+      .'<span class="fx-cd" data-fx-end>ends in …</span><a class="fx-go" href="'.$h($pay).'">🎁 Grab the offer</a>'
+      : '<span>May this festival bring joy and success to you and your business.</span>')
+    .'<button type="button" class="fx-later">'.($o ? 'Maybe later' : 'Close').'</button></div></div></div>'
+    .'<script>(function(F){var d=document,r=d.documentElement,k="fx-hide-"+F.s;'
+    // countdown on the bar and the card
+    .'function cd(){var t=F.end-Date.now(),el=d.querySelectorAll("[data-fx-end]");if(t<0)t=0;var dd=Math.floor(t/864e5),hh=Math.floor(t%864e5/36e5),mm=Math.floor(t%36e5/6e4),ss=Math.floor(t%6e4/1e3);'
+    .'var s="ends in "+(dd?dd+"d ":"")+hh+"h "+mm+"m "+(dd?"":ss+"s");for(var i=0;i<el.length;i++)el[i].textContent=s}cd();setInterval(cd,1000);'
+    // greeting card: once per festival per browser, after a moment, not on the payment page
+    .'var pop=d.querySelector(".fx-pop"),shut=function(){pop.classList.remove("on")};'
+    .'pop.querySelectorAll(".fx-x,.fx-later").forEach(function(b){b.onclick=shut});pop.onclick=function(e){if(e.target===pop)shut()};d.addEventListener("keydown",function(e){if(e.key==="Escape")shut()});'
+    .'try{if(!localStorage.getItem("fx-card-"+F.s)&&!/\/payment$/.test(location.pathname)){setTimeout(function(){pop.classList.add("on");localStorage.setItem("fx-card-"+F.s,1)},2500)}}catch(e){}'
+    .'try{if(sessionStorage.getItem(k)){r.className+=" fx-off";return}}catch(e){}'
     .'var bar=d.querySelector(".fx-fest"),L=bar.querySelector(".fx-lights"),n=Math.ceil(innerWidth/26),i;for(i=0;i<n;i++){var b=d.createElement("i");b.style.color=F.l[i%F.l.length];L.appendChild(b)}'
-    .'bar.querySelector("button").onclick=function(){r.className+=" fx-off";try{sessionStorage.setItem(k,1)}catch(e){}};'
+    .'bar.querySelector(".fx-x").onclick=function(){r.className+=" fx-off";try{sessionStorage.setItem(k,1)}catch(e){}};'
     .'if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;'
     .'var box=d.querySelector(".fx-fall"),max=innerWidth<600?9:16,live=0,made=0;'
-    // a few at a time, and only for the first ~40 seconds: festive, not in the way
     .'function one(){if(made>=max*3)return;if(live>=max){setTimeout(one,900);return}var s=d.createElement("span"),j=Math.floor(Math.random()*F.i.length),t=7+Math.random()*6;'
     .'s.textContent=F.i[j];if(F.c[j]){s.style.color=F.c[j]}s.style.left=(Math.random()*100)+"%";s.style.fontSize=(F.c[j]?10+Math.random()*10:14+Math.random()*12)+"px";'
     .'s.style.setProperty("--x",(Math.random()*80-40)+"px");s.style.setProperty("--r",(Math.random()*360-180)+"deg");s.style.animationDuration=t+"s";'

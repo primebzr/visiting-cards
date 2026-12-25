@@ -71,6 +71,7 @@ function PaySettings() {
       <label className="f"><span>Razorpay Key ID</span><input placeholder="rzp_live_..." value={c.rzpKey} onChange={set('rzpKey')} /></label>
       <label className="f"><span>Razorpay Key Secret {c.hasSecret && '(saved - empty = keep)'}</span><input type="password" autoComplete="off" value={c.rzpSecret} onChange={set('rzpSecret')} /></label>
     </div>
+    <label className="check"><input type="checkbox" checked={!!c.festOffer} onChange={e => setC({ ...c, festOffer: e.target.checked })} /> Festival offers: on festival days the price goes down by itself (Diwali, Holi, Christmas, New Year 15%, other big festivals 12%, the rest 10%) and the website shows the offer</label>
     {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
     <div className="acts"><button className="btn sm">Save</button></div>
   </form>

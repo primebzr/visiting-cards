@@ -60,7 +60,7 @@ export default function CustomerCards() {
     busy.current = true
     const p = s.page + 1
     api.get('showcase', { p })
-      .then(d => setS(v => ({ ...v, page: p, more: d.more, total: d.total, done: true,
+      .then(d => setS(v => ({ ...v, page: p, more: d.more, total: d.total, designs: d.designs || 0, done: true,
         cards: [...v.cards, ...d.cards.map(c => ({ ...emptyCard(c.theme), ...c }))] })))
       .catch(() => setS(v => ({ ...v, more: false, done: true })))
       .finally(() => { busy.current = false })
@@ -81,7 +81,7 @@ export default function CustomerCards() {
           <span className="kicker">Real customer cards</span>
           <h2 className="s-title left">Card Designs</h2>
           <p className="s-sub left">PVC cards and the digital cards they open - tap any card to see it live.
-            {s.total > 1 && <> <b className="s-count">{s.total.toLocaleString('en-IN')} customers</b></>}</p>
+            {s.designs > 1 && <> <b className="s-count">{s.designs.toLocaleString('en-IN')} card designs</b></>}</p>
           <Link className="s-all" to="/customers">See all card designs <F.FaArrowRight /></Link>
         </div>
         <div className="s-arrows"><button onClick={() => slide(-1)} aria-label="Previous"><F.FaChevronLeft /></button><button onClick={() => slide(1)} aria-label="Next"><F.FaChevronRight /></button></div>

@@ -426,7 +426,8 @@ case 'showcase': // approved customer cards for the landing page slider, 8 per p
   $per = 8; $pg = max(1, (int)($_GET['p'] ?? 1));
   $rows = db()->query("SELECT * FROM cards WHERE status='approved' ORDER BY (data LIKE '%\"sample\":true%'), id DESC LIMIT ".($per + 1)." OFFSET ".(($pg - 1) * $per))->fetchAll();
   out(['cards' => array_map(fn($r) => array_diff_key(cardOut($r), ['views' => 1, 'status' => 1, 'id' => 1]), array_slice($rows, 0, $per)),
-       'more' => count($rows) > $per, 'total' => (int)db()->query('SELECT COUNT(*) FROM cards WHERE '.REAL_CARDS)->fetchColumn()]); // total = real customers only
+       'more' => count($rows) > $per, 'total' => (int)db()->query('SELECT COUNT(*) FROM cards WHERE '.REAL_CARDS)->fetchColumn(), // real customers only
+       'designs' => (int)db()->query("SELECT COUNT(*) FROM cards WHERE status='approved'")->fetchColumn()]); // every design shown, samples too
 
 case 'enquiry': // public form on a card: booking / message / call back
   $c = approvedCard((string)($_POST['slug'] ?? '')) ?: fail('Card not found', 404);
@@ -733,8 +734,8 @@ case 'blogImg': // a picture inside a post (from the editor)
 
 // ---------- Payment page: one price for a card, paid online (Razorpay) or by UPI ----------
 case 'payInfo': // public: what the Payment page shows (never the Razorpay secret)
-  $c = payCfg();
-  out(['price' => $c['price'], 'upi' => $c['upi'], 'payee' => $c['payee'] ?: SITE_NAME, 'online' => $c['rzpKey'] !== '' && $c['rzpSecret'] !== '', 'whatsapp' => SITE_WHATSAPP]);
+  $c = payCfg(); $pp = payPrice();
+  out(['price' => $pp['price'], 'mrp' => $pp['mrp'], 'offer' => $pp['offer'], 'upi' => $c['upi'], 'payee' => $c['payee'] ?: SITE_NAME, 'online' => $c['rzpKey'] !== '' && $c['rzpSecret'] !== '', 'whatsapp' => SITE_WHATSAPP]);
 
 case 'payOrder': // public: starts an online payment - makes a Razorpay order for the price set by admin (not by the browser)
   throttle('pay', 20);
@@ -742,13 +743,14 @@ case 'payOrder': // public: starts an online payment - makes a Razorpay order fo
   if($c['rzpKey'] === '' || $c['rzpSecret'] === '') fail('Online payment is not set up yet. Please pay by UPI or message us on WhatsApp.');
   $name = trim(mb_substr((string)($in['name'] ?? ''), 0, 80)); $phone = trim(mb_substr((string)($in['phone'] ?? ''), 0, 30)); $biz = trim(mb_substr((string)($in['business'] ?? ''), 0, 120));
   if($name === '' || strlen(preg_replace('/\D/', '', $phone)) < 10) fail('Please enter your name and a valid mobile number');
+  $price = payPrice()['price']; // festival offer included, worked out here (never taken from the browser)
   $ch = curl_init('https://api.razorpay.com/v1/orders');
   curl_setopt_array($ch, [CURLOPT_POST => 1, CURLOPT_RETURNTRANSFER => 1, CURLOPT_TIMEOUT => 20, CURLOPT_USERPWD => $c['rzpKey'].':'.$c['rzpSecret'],
-    CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => json_encode(['amount' => $c['price'] * 100, 'currency' => 'INR', 'receipt' => 'card-'.time(), 'notes' => ['name' => $name, 'phone' => $phone]])]);
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => json_encode(['amount' => $price * 100, 'currency' => 'INR', 'receipt' => 'card-'.time(), 'notes' => ['name' => $name, 'phone' => $phone]])]);
   $res = json_decode((string)curl_exec($ch), true); curl_close($ch);
   if(empty($res['id'])) fail('Could not start the payment. Please try again or pay by UPI.', 502);
-  db()->prepare("INSERT INTO payments(name,phone,business,amount,method,order_id,status) VALUES(?,?,?,?, 'razorpay', ?, 'created')")->execute([$name, $phone, $biz, $c['price'], $res['id']]);
-  out(['order' => $res['id'], 'key' => $c['rzpKey'], 'amount' => $c['price'] * 100, 'name' => SITE_NAME]);
+  db()->prepare("INSERT INTO payments(name,phone,business,amount,method,order_id,status) VALUES(?,?,?,?, 'razorpay', ?, 'created')")->execute([$name, $phone, $biz, $price, $res['id']]);
+  out(['order' => $res['id'], 'key' => $c['rzpKey'], 'amount' => $price * 100, 'name' => SITE_NAME]);
 
 case 'payVerify': // public: Razorpay sends back order + payment id + signature; only a valid signature marks it paid
   $c = payCfg();
@@ -769,9 +771,9 @@ case 'payUpi': // public: buyer paid by UPI and types the transaction ID (UTR); 
   $utr = preg_replace('/[^A-Za-z0-9]/', '', (string)($in['utr'] ?? ''));
   if($name === '' || strlen(preg_replace('/\D/', '', $phone)) < 10) fail('Please enter your name and a valid mobile number');
   if(strlen($utr) < 8 || strlen($utr) > 30) fail('Please enter the UPI transaction ID (UTR / reference number) from your UPI app');
-  db()->prepare("INSERT INTO payments(name,phone,business,amount,method,utr,status) VALUES(?,?,?,?, 'upi', ?, 'claimed')")->execute([$name, $phone, $biz, $c['price'], $utr]);
+  db()->prepare("INSERT INTO payments(name,phone,business,amount,method,utr,status) VALUES(?,?,?,?, 'upi', ?, 'claimed')")->execute([$name, $phone, $biz, $price = payPrice()['price'], $utr]);
   $id = (int)db()->lastInsertId();
-  logAct('payment', 'UPI payment to check: Rs '.$c['price'].' - '.$name.' ('.$phone.'), UTR '.$utr, null, $id);
+  logAct('payment', 'UPI payment to check: Rs '.$price.' - '.$name.' ('.$phone.'), UTR '.$utr, null, $id);
   out(['ok' => 1, 'id' => $id]);
 
 case 'payList': // admin: 30 per page, newest first
@@ -792,7 +794,7 @@ case 'paySet': // admin: a UPI payment checked in the bank -> verified, or not r
 case 'payCfgGet': // Super Admin: settings, the secret only as "saved"
   needSuper();
   $c = payCfg();
-  out(['price' => $c['price'], 'upi' => $c['upi'], 'payee' => $c['payee'], 'rzpKey' => $c['rzpKey'], 'hasSecret' => $c['rzpSecret'] !== '']);
+  out(['price' => $c['price'], 'upi' => $c['upi'], 'payee' => $c['payee'], 'rzpKey' => $c['rzpKey'], 'hasSecret' => $c['rzpSecret'] !== '', 'festOffer' => !$c['noFestOffer']]);
 
 case 'payCfgSave':
   needSuper();
@@ -803,7 +805,7 @@ case 'payCfgSave':
   if($key !== '' && !preg_match('/^rzp_(live|test)_\w{6,40}$/', $key)) fail('Razorpay Key ID starts with rzp_live_ or rzp_test_');
   $sec = trim((string)($in['rzpSecret'] ?? ''));
   $n = ['price' => max(1, min(100000, (int)($in['price'] ?? 899))), 'upi' => $upi, 'payee' => trim(mb_substr((string)($in['payee'] ?? ''), 0, 60)),
-        'rzpKey' => $key, 'rzpSecret' => $key === '' ? '' : ($sec !== '' ? mb_substr($sec, 0, 80) : $c['rzpSecret'])];
+        'rzpKey' => $key, 'rzpSecret' => $key === '' ? '' : ($sec !== '' ? mb_substr($sec, 0, 80) : $c['rzpSecret']), 'noFestOffer' => empty($in['festOffer'])];
   db()->prepare("REPLACE INTO settings VALUES('pay', ?)")->execute([json_encode($n, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
   logAct('login', 'Payment settings changed by '.($_SESSION['email'] ?? 'Super Admin'));
   out(['ok' => 1]);
