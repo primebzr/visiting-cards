@@ -166,11 +166,17 @@ $head = '<base href="'.$e($base).'dist/">'
   .'<meta name="apple-mobile-web-app-title" content="'.$e($d ? ($d['business'] ?: $d['name']) : ($appKey ? 'Admin' : SITE_NAME)).'">'
   .implode('', array_map(fn($j) => '<script type="application/ld+json">'.json_encode($j, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG).'</script>', $ld))
   .'<script>window.__APP__='.json_encode($app, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG).'</script>'
-  .($body ? '<style>.ssr{max-width:760px;margin:0 auto;padding:28px 18px;font:16px/1.6 system-ui,sans-serif;color:#2a2418}.ssr a{color:#7d6116}</style>' : '')
+  // the page text below is for search engines and browsers without JavaScript; while the app loads, visitors see a branded loader instead of plain text
+  .'<script>document.documentElement.className+=" js"</script>'
+  .'<style>.ssr{max-width:760px;margin:0 auto;padding:28px 18px;font:16px/1.6 system-ui,sans-serif;color:#2a2418}.ssr a{color:#7d6116}'
+  .'.js .ssr{position:absolute!important;width:1px;height:1px;padding:0!important;margin:-1px;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
+  .'.boot{display:none}.js .boot{position:fixed;inset:0;display:grid;place-items:center;background:'.($card ? '#fff' : '#fbf7ee').';z-index:1}'
+  .'.boot i{width:42px;height:42px;border-radius:50%;border:3px solid rgba(165,125,24,.2);border-top-color:#a57d18;animation:bootspin .8s linear infinite}'
+  .'@keyframes bootspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.boot i{animation-duration:2.4s}}</style>'
   .$ga.($private ? '' : $seo['headCode']);
 
 $html = preg_replace_callback('#<title>.*?</title>#s', fn() => '<title>'.$e($title).'</title>', $html); // a callback: $1 or \\1 in a title stays as typed
 $html = str_replace('<html lang="en">', '<html lang="en-IN">', $html);
-$html = str_replace('<div id="root"></div>', '<div id="root">'.($body ? '<main class="ssr">'.$body.'</main>' : '').'</div>', $html);
+$html = str_replace('<div id="root"></div>', '<div id="root"><div class="boot" aria-hidden="true"><i></i></div>'.($body ? '<main class="ssr">'.$body.'</main>' : '').'</div>', $html);
 $at = stripos($html, '<meta charset="UTF-8">');
 echo $at === false ? $head.$html : substr_replace($html, $head, $at + strlen('<meta charset="UTF-8">'), 0);

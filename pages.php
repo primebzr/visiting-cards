@@ -28,7 +28,7 @@ const PAGES_CSS = <<<'CSS'
 .faqs summary::after{content:'+';float:right;font-size:20px;line-height:1;color:var(--gold)}
 .faqs details[open] summary::after{content:'−'}
 .faqs details p{margin:0 0 15px;color:var(--muted)}
-.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
 .cbox{display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;background:#fff;border:1px solid var(--line);text-decoration:none;color:var(--txt);box-shadow:0 6px 18px rgba(60,40,10,.06);transition:transform .15s,box-shadow .2s}
 a.cbox:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(60,40,10,.12)}
 .cb-ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#f4ead2;color:#8a6914}
@@ -37,7 +37,8 @@ a.cbox:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(60,40,10,.12
 .cb-wa{border-color:#bfe9cd;background:linear-gradient(135deg,#f3fcf6,#fff)}
 .cb-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .cb-tx b{color:var(--ink);font-size:16px}
-.cb-tx span{font-weight:700;color:var(--gold);word-break:break-word}
+.cb-tx span{font-weight:700;color:var(--gold);overflow-wrap:normal;word-break:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-pin .cb-tx span{white-space:normal;overflow-wrap:break-word}
 .cb-tx small{color:var(--muted);font-size:13px}
 .cb-go{flex:none;font-style:normal;font-size:26px;line-height:1;color:#c9b27a}
 .chelp{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
@@ -63,6 +64,10 @@ a.cbox:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(60,40,10,.12
 .cf-send svg{width:20px;height:20px;fill:currentColor}
 .cf-note{color:var(--muted);text-align:center;font-size:13px}
 .cmore{margin-top:12px;color:var(--muted)}
+
+.pimg{margin:22px 0 6px}
+.pimg img{display:block;width:100%;height:auto;border-radius:22px;border:1px solid var(--line);box-shadow:0 18px 44px rgba(60,40,10,.12)}
+.pimg figcaption{margin-top:8px;color:var(--muted);font-size:14px;text-align:center}
 @media (max-width:600px){.page .lead{font-size:17px}.cf-row{grid-template-columns:1fr}.cform{padding:16px}.cbox{padding:14px}}
 CSS;
 $base = basePath();
@@ -264,6 +269,9 @@ echo '<main class="wrap page">';
 siteCrumbs([['Home', $site], [$h1, $canon]], true);
 echo '<header class="page-head"><span class="kicker">'.($legal ? 'Legal' : $e($name)).'</span><h1>'.$e($h1).'</h1>'
   .($legal ? '<p class="upd">Last updated: '.POLICY_UPDATED.'</p>' : '').'<p class="lead">'.$intro.'</p></header>';
+// a real product photo (our customers' digital cards on phones with their printed NFC cards) on the about and how-it-works pages
+if(in_array($key, ['how', 'about'])) echo '<figure class="pimg"><img src="'.$e($base).'dist/img/real-nfc-cards.jpg" width="2400" height="1280" loading="lazy" decoding="async"'
+  .' alt="Real '.$e($name).' cards: customers\' digital visiting cards on phones with their printed NFC PVC cards"><figcaption>Real cards we made for our customers - the digital card on the phone and the printed NFC card.</figcaption></figure>';
 foreach($sections as [$h, $html]) echo '<section>'.($h ? '<h2>'.$e($h).'</h2>' : '').$html.'</section>';
 if(!$legal && $key !== 'contact') echo $cta;
 echo '</main>';

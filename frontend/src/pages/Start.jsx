@@ -29,7 +29,7 @@ const typed = ({ t, step, _photoUp, _logoUp, ...v }) => JSON.stringify(v) // esl
 // "Create My Card": the owner sends everything we need for the card, step by step; admin picks the design, adds item photos and approves.
 // Saved on our server as they go (admin sees even a half-filled form) and kept as a draft on the phone until it is sent.
 // the form itself: used on Create My Card and in the "Create account" tab of the Account page
-export function CardForm({ title = 'Create My Card' }) {
+export function CardForm({ title = 'Create My Card', aside = null }) {
   const [f, setF, clearDraft] = useDraft('create-card', EMPTY)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -116,12 +116,24 @@ export function CardForm({ title = 'Create My Card' }) {
           <Link className="btn full light" to="/">Back to home</Link>
         </div>
 
-        : <form ref={form} className="auth auth-page sf anim-up" onSubmit={next} noValidate>
-          {title && <h1 className="sf-title">{title}</h1>}
-          <p className="sf-lead">Fill 5 quick details - we design your card and send it to you. Takes about 1 minute.</p>
+        : <div className={aside ? 'sf-split' : 'sf-solo'}>
+        {aside && <header className="sf-head">
+          <span className="kicker">Takes about 1 minute</span>
+          <h1 className="sf-title">{title}</h1>
+          <p className="sf-lead">Fill 5 quick details - our team designs your card and contacts you.</p>
+          <ul className="sf-pts">
+            <li><F.FaPenToSquare /> Fill basic details</li>
+            <li><F.FaEye /> See your card live</li>
+            <li><F.FaWhatsapp /> We contact you</li>
+          </ul>
+        </header>}
+        <form ref={form} className="auth auth-page sf anim-up" onSubmit={next} noValidate>
+          {!aside && title && <h1 className="sf-title">{title}</h1>}
+          {!aside && <p className="sf-lead">Fill 5 quick details - we design your card and send it to you. Takes about 1 minute.</p>}
+          {aside && <h2 className="sf-ftitle">Your details</h2>}
 
-          {/* live preview of the printed card, changes as they type */}
-          <div className="sf-preview" aria-hidden="true"><NfcCard card={preview} url={APP.home || 'https://example.com'} /></div>
+          {/* live preview of the printed card, changes as they type (on wide screens it sits in the side panel) */}
+          <div className="sf-preview sf-prev-in" aria-hidden="true"><NfcCard card={preview} url={APP.home || 'https://example.com'} /></div>
 
           <div className="sf-tabs" role="tablist" aria-label="Your details">
             <button type="button" role="tab" id="sf-tab-basic" aria-selected={part === 'basic'} aria-controls="sf-basic" className={part === 'basic' ? 'on' : ''} onClick={() => setPart('basic')}><F.FaIdCard /> Basic details</button>
@@ -165,7 +177,16 @@ export function CardForm({ title = 'Create My Card' }) {
           {err && <div className="alert err">{err}</div>}
           <button className="btn big full st-wa" disabled={busy}>{busy ? 'Sending...' : <><F.FaWhatsapp /> Create my card</>}</button>
           <p className="sf-saved"><F.FaLock /><span>Your details go only to our team, to make your card. See our <a href={`${APP.base}privacy-policy`}>privacy policy</a>.</span></p>
-        </form>}
+        </form>
+        {aside && <aside className="sf-side">
+          <div className="sf-side-card">
+            <span className="sf-side-k"><F.FaEye /> Live preview</span>
+            <div className="sf-preview" aria-hidden="true"><NfcCard card={preview} url={APP.home || 'https://example.com'} /></div>
+            <small>Your card changes as you type. Final design is made by our team.</small>
+          </div>
+          {aside}
+        </aside>}
+        </div>}
     </>
   )
 }
@@ -176,8 +197,15 @@ export default function Start() {
     <div className="site lp start">
       <SiteHeader />
       <main className="wrap start-in">
-        <CardForm />
-        <section className="start-info">
+        <CardForm aside={<section className="start-info side">
+          <h2 className="sf-how">How it works</h2>
+          <ol className="start-steps">
+            {STEPS.map(([I, t, d], i) => <li key={t}>
+              <span className="start-ic"><I /><i>{i + 1}</i></span><span><b>{t}</b><small>{d}</small></span>
+            </li>)}
+          </ol>
+        </section>} />
+        <section className="start-info bottom">
           <h2 className="sf-how">How it works</h2>
           <ol className="start-steps">
             {STEPS.map(([I, t, d], i) => <li key={t}>

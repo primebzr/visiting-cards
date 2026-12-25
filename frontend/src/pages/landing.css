@@ -311,8 +311,8 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
   .s-mi{display:grid;place-items:center;width:36px;height:36px;padding:9px;border-radius:10px;background:var(--ink-900);color:var(--gold-500);flex:none;box-sizing:border-box}
   .s-menu a.on .s-mi{background:var(--btn-grad);color:#fff}
   .s-menu-cta{width:100%}
-  .s-backdrop{display:block;position:fixed;inset:64px 0 0;z-index:1;border:0;padding:0;background:rgba(31,23,8,.45);animation:fadeIn .2s ease-out;cursor:pointer}
-  .menu-lock,.menu-lock body{overflow:hidden}
+  .s-backdrop{display:block;position:fixed;inset:64px 0 0;z-index:1;border:0;padding:0;background:rgba(31,23,8,.45);animation:fadeIn .2s ease-out;cursor:pointer;touch-action:none}
+  .s-menu{overscroll-behavior:contain}
 }
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 @media (max-width:760px){
@@ -447,4 +447,37 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 @media (max-width:960px){
   .s-menu a.s-acc{margin:6px 0 0;border-radius:12px}
   .s-menu a.s-acc .s-mi{background:rgba(255,255,255,.2);color:#fff}
+}
+
+/* Create My Card, wide screens: heading on top, form on the left, sticky live preview + steps on the right */
+.sf-head,.sf-side,.sf-ftitle{display:none}
+.sf-split{width:100%;display:flex;flex-direction:column;align-items:center}
+@media (max-width:979px){.start .sf-split .sf{max-width:520px;width:100%}.sf-head{display:block;text-align:center;margin-bottom:16px}.sf-head .kicker,.sf-pts{display:none}.sf-head .sf-lead{margin:6px 0 0}}
+@media (min-width:980px){
+  .start-in{padding-block:36px 64px}
+  .start-info.bottom{display:none}
+  .sf-split{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-areas:"head head" "form side";gap:24px 40px;align-items:start;max-width:1120px;margin-inline:auto}
+  .sf-head{display:block;grid-area:head;text-align:left;padding-bottom:4px}
+  .sf-head .sf-title{text-align:left;font-size:38px;margin:6px 0 8px}
+  .sf-head .sf-lead{text-align:left;font-size:16.5px;max-width:640px;margin:0}
+  .sf-pts{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0;padding:0}
+  .sf-pts li{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);font-weight:600;font-size:14px;color:var(--head)}
+  .sf-pts svg{color:var(--gold-500)}
+  .start .sf-split .auth.sf{grid-area:form;max-width:none;width:100%;padding:28px 32px 26px}
+  .sf-ftitle{display:block;margin:0;font-size:20px;color:var(--head)}
+  .sf-split .sf-prev-in{display:none}
+  .sf-split .sf-tabs button{font-size:15.5px;padding-block:12px}
+  .sf-split .f>span{font-size:14px;font-weight:600;color:var(--head)}
+  .sf-split .f input,.sf-split .f textarea{font-size:15.5px}
+  .sf-split .sf-row.three{grid-template-columns:1fr 1fr 1fr}
+  .sf-side{display:flex;flex-direction:column;gap:18px;grid-area:side;position:sticky;top:84px}
+  .sf-side-card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:18px 18px 16px;box-shadow:0 18px 44px rgba(60,40,10,.10);text-align:center}
+  .sf-side-k{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-500);margin-bottom:12px}
+  .sf-side-card .sf-preview{max-width:none;margin:0 0 10px}
+  .sf-side-card small{display:block;color:var(--muted);font-size:12.5px}
+  .start-info.side{max-width:none}
+  .start-info.side .sf-how{text-align:left;font-size:16px;margin-bottom:10px}
+  .start-info.side .start-steps{grid-template-columns:1fr;gap:8px}
+  .start-info.side .start-steps li{flex-direction:row;text-align:left;padding:12px 14px;gap:14px}
+  .start-info.side .start-ic{width:38px;height:38px;font-size:16px}
 }

@@ -18,7 +18,7 @@ const BLOG_CSS = <<<'CSS'
 .pager span{background:var(--ink);color:#fff}
 article{max-width:760px;margin:0 auto;padding-bottom:20px}
 .meta{color:var(--muted);font-size:14px;margin-bottom:18px}
-.cover{width:100%;border-radius:18px;margin:6px 0 22px;aspect-ratio:16/9;object-fit:cover}
+.cover{width:100%;height:auto;border-radius:18px;margin:6px 0 22px;aspect-ratio:16/9;object-fit:cover}
 .body{font-size:17px;line-height:1.8}
 .body h2{font-size:26px;line-height:1.3;color:var(--ink);margin:34px 0 10px}
 .body h3{font-size:21px;color:var(--ink);margin:26px 0 8px}
@@ -30,6 +30,29 @@ article{max-width:760px;margin:0 auto;padding-bottom:20px}
 .share b{margin-right:4px;color:var(--ink)}
 .share a,.share button{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--txt);text-decoration:none;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 @media (max-width:600px){.body{font-size:16.5px}}
+.kicker{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+.blog-hero{display:grid;gap:6px;margin:6px 0 18px}
+.blog-hero h1{margin:0}
+.blog-hero p{margin:0;color:var(--muted);font-size:17px;max-width:720px}
+.feat{display:grid;grid-template-columns:1.15fr 1fr;margin:8px 0 26px;background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 14px 36px rgba(60,40,10,.08)}
+.feat>img{width:100%;height:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.feat-in{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:26px 28px}
+.feat-in em{font-style:normal;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.feat-in b{font-family:Cinzel,Georgia,serif;font-size:clamp(22px,2.6vw,30px);line-height:1.25;color:var(--ink)}
+.feat-in>span{color:var(--muted);font-size:15.5px;line-height:1.6}
+.feat-in small{color:var(--muted);font-size:13px}
+.feat-in .feat-go{align-self:flex-start;margin-top:6px;padding:10px 18px;border-radius:99px;background:var(--grad);color:#fff;font-weight:700;font-size:14px}
+@media (max-width:820px){.feat{grid-template-columns:1fr}.feat-in{padding:18px 18px 22px}}
+.toc{margin:4px 0 24px;padding:16px 20px;border-radius:16px;background:#fbf6ea;border:1px solid var(--line)}
+.toc b{display:block;margin-bottom:6px;color:var(--ink);font-size:15px}
+.toc ol{margin:0;padding-left:20px}
+.toc li{margin:4px 0;font-size:15px}
+.toc a{color:var(--txt);text-decoration:none}.toc a:hover{color:var(--gold);text-decoration:underline}
+.body h2{scroll-margin-top:84px}
+.author{display:flex;gap:14px;align-items:center;margin:26px 0 6px;padding:16px 18px;border-radius:16px;background:#fff;border:1px solid var(--line)}
+.author img{width:54px;height:54px;border-radius:14px;object-fit:contain;background:#fbf6ea;flex:none}
+.author b{display:block;color:var(--ink)}
+.author p{margin:2px 0 0;color:var(--muted);font-size:14px;line-height:1.55}
 CSS;
 $base = basePath();
 $site = origin().$base;
@@ -74,11 +97,29 @@ if($post){
   $ld[] = array_filter(['@context' => 'https://schema.org', '@type' => 'BlogPosting', 'headline' => $post['title'], 'description' => $desc, 'image' => $share ?: null,
     'datePublished' => $post['published'] ? date('c', strtotime($post['published'])) : null, 'dateModified' => date('c', strtotime($post['updated'])),
     'mainEntityOfPage' => $canon, 'keywords' => $post['tags'] ?: null, 'articleSection' => $post['category'] ?: null,
-    'author' => ['@type' => 'Organization', 'name' => SITE_NAME, 'url' => $site],
+    'author' => ['@type' => 'Organization', 'name' => SITE_NAME.' team', 'url' => $site.'about-us'],
+    'wordCount' => str_word_count(strip_tags($post['body'])), 'inLanguage' => 'en-IN',
     'publisher' => ['@type' => 'Organization', 'name' => SITE_NAME, 'logo' => ['@type' => 'ImageObject', 'url' => $site.'dist/brand/app-icon.png']]]);
   $rel = db()->prepare("SELECT slug FROM posts WHERE status='published' AND published <= NOW() AND id<>? ORDER BY (category=?) DESC, published DESC LIMIT 3");
   $rel->execute([$post['id'], $post['category']]);
   $relSlugs = $rel->fetchAll(PDO::FETCH_COLUMN);
+  // ids on the section headings (for the table of contents and links to a section)
+  $toc = []; $used = [];
+  $body = preg_replace_callback('#<h2([^>]*)>(.*?)</h2>#is', function($m) use (&$toc, &$used){
+    $text = trim(html_entity_decode(strip_tags($m[2]), ENT_QUOTES));
+    $id = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($text)), '-') ?: 'section';
+    for($i = 2, $b = $id; isset($used[$id]); $i++) $id = $b.'-'.$i;
+    $used[$id] = 1; $toc[] = [$id, $text];
+    return stripos($m[1], 'id=') !== false ? $m[0] : '<h2 id="'.$id.'"'.$m[1].'>'.$m[2].'</h2>';
+  }, $post['body']);
+  // questions under a "Frequently asked questions" heading (<h3>question</h3><p>answer</p>) -> FAQ rich result
+  $faq = [];
+  if(preg_match('#<h2[^>]*>[^<]*(frequently asked|faq)[^<]*</h2>(.*?)(?=<h2|$)#is', $body, $fm)){
+    preg_match_all('#<h3[^>]*>(.*?)</h3>\s*<p>(.*?)</p>#is', $fm[2], $qa, PREG_SET_ORDER);
+    foreach($qa as $x) $faq[] = ['@type' => 'Question', 'name' => trim(html_entity_decode(strip_tags($x[1]), ENT_QUOTES)),
+      'acceptedAnswer' => ['@type' => 'Answer', 'text' => trim(html_entity_decode(strip_tags($x[2]), ENT_QUOTES))]];
+  }
+  if($faq) $ld[] = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $faq];
   $related = array_values(array_filter(latestPosts(60), fn($p) => in_array($p['slug'], $relSlugs)));
 } else {
   $cat = trim((string)($_GET['c'] ?? ''));
@@ -99,7 +140,7 @@ if($post){
 }
 $ld[] = crumbsLd($crumbs);
 $card = fn($p) => '<a class="pc" href="'.$e(postUrl($p['slug'])).'">'
-  .($p['cover'] ? '<img src="'.$e($img($p['cover'])).'" alt="" loading="lazy">' : '<span class="pc-ph"><img src="'.$e($base).'dist/brand/emblem-md.webp" alt="" loading="lazy"></span>')
+  .($p['cover'] ? '<img src="'.$e($img($p['cover'])).'" alt="'.$e($p['title']).'" width="1200" height="675" loading="lazy">' : '<span class="pc-ph"><img src="'.$e($base).'dist/brand/emblem-md.webp" alt="" loading="lazy"></span>')
   .'<span class="pc-in">'.($p['category'] ? '<em>'.$e($p['category']).'</em>' : '').'<b>'.$e($p['title']).'</b><span>'.$e($p['excerpt']).'</span>'
   .'<small>'.$e($date($p['published'])).' · '.$p['minutes'].' min read</small></span></a>';
 
@@ -116,9 +157,13 @@ siteHeader();
   <article>
     <?php if(!$live): ?><p class="draft"><?= $post['status'] === 'published' ? 'Scheduled for '.$e($date($post['published'])).' - only you (admin) can see it until then.' : 'Draft preview - only you (admin) can see this. Publish it from Admin → Blog.' ?></p><?php endif ?>
     <h1><?= $e($post['title']) ?></h1>
-    <p class="meta"><?= $e(implode(' · ', array_filter([$post['category'], $date($post['published'] ?: $post['created']), readMinutes($post['body']).' min read']))) ?></p>
-    <?php if($post['cover']): ?><img class="cover" src="<?= $e($img($post['cover'])) ?>" alt="<?= $e($post['title']) ?>"><?php endif ?>
-    <div class="body"><?= $post['body'] ?></div>
+    <?php $upd = $post['published'] && strtotime($post['updated']) > strtotime($post['published']) + 86400 ? $post['updated'] : '' ?>
+    <p class="meta"><?= $e(implode(' · ', array_filter([$post['category'], 'By '.SITE_NAME.' team', $date($post['published'] ?: $post['created']), $upd ? 'Updated '.$date($upd) : '', readMinutes($post['body']).' min read']))) ?></p>
+    <?php if($post['cover']): ?><img class="cover" src="<?= $e($img($post['cover'])) ?>" alt="<?= $e($post['title']) ?>" width="1200" height="675" fetchpriority="high"><?php endif ?>
+    <?php if(count($toc) >= 3): ?><nav class="toc" aria-label="In this article"><b>In this article</b><ol><?php foreach($toc as [$id, $t]) echo '<li><a href="#'.$e($id).'">'.$e($t).'</a></li>' ?></ol></nav><?php endif ?>
+    <div class="body"><?= $body ?></div>
+    <div class="author"><img src="<?= $e($base) ?>dist/brand/app-icon.png" alt="" width="54" height="54" loading="lazy"><div><b>Written by the <?= $e(SITE_NAME) ?> team</b>
+      <p>We make NFC and QR digital visiting cards for shops, clinics, professionals and service businesses in India. <a href="<?= $e($site) ?>about-us">About us</a> · <a href="<?= $e($site) ?>customers">See real cards</a></p></div></div>
     <div class="share"><b>Share:</b>
       <a href="https://wa.me/?text=<?= rawurlencode($post['title'].' '.$canon) ?>" target="_blank" rel="noopener">WhatsApp</a>
       <a href="https://www.facebook.com/sharer/sharer.php?u=<?= rawurlencode($canon) ?>" target="_blank" rel="noopener">Facebook</a>
@@ -135,12 +180,18 @@ siteHeader();
   <div class="empty"><h1>Post not found</h1><p>It may have been moved or removed.</p><p><a class="btn" href="<?= $e($site) ?>blog">See all posts</a></p></div>
 
 <?php else: ?>
-  <section class="hero">
-    <h1><?= $cat !== '' ? $e($cat) : 'Blog' ?></h1>
+  <section class="blog-hero">
+    <span class="kicker"><?= $e(SITE_NAME) ?> blog</span>
+    <h1><?= $cat !== '' ? $e($cat) : 'Grow your business with a digital visiting card' ?></h1>
     <p><?= $e($desc) ?></p>
   </section>
   <?php if($cats): ?><nav class="chips" aria-label="Categories"><a href="<?= $e($site) ?>blog" class="<?= $cat === '' ? 'on' : '' ?>">All</a>
     <?php foreach($cats as $c => $n): ?><a href="<?= $e($site.'blog?c='.rawurlencode($c)) ?>" class="<?= $c === $cat ? 'on' : '' ?>"><?= $e($c) ?> (<?= $n ?>)</a><?php endforeach ?></nav><?php endif ?>
+  <?php if($posts && $pg === 1 && $cat === '' && ($f = array_shift($posts))): ?>
+    <a class="feat" href="<?= $e(postUrl($f['slug'])) ?>"><?= $f['cover'] ? '<img src="'.$e($img($f['cover'])).'" alt="'.$e($f['title']).'" width="1200" height="675">' : '<span class="pc-ph"><img src="'.$e($base).'dist/brand/emblem-md.webp" alt=""></span>' ?>
+      <span class="feat-in"><?= $f['category'] ? '<em>'.$e($f['category']).'</em>' : '' ?><b><?= $e($f['title']) ?></b><span><?= $e($f['excerpt']) ?></span>
+        <small><?= $e($date($f['published'])).' · '.$f['minutes'] ?> min read</small><span class="feat-go">Read the article →</span></span></a>
+  <?php endif ?>
   <?php if($posts): ?><div class="grid"><?php foreach($posts as $p) echo $card($p) ?></div>
   <?php else: ?><p class="empty">No posts yet - come back soon.</p><?php endif ?>
   <?php if($pages > 1): ?><nav class="pager"><?php for($i = 1; $i <= $pages; $i++): $u = $site.'blog?'.http_build_query(array_filter(['c' => $cat, 'p' => $i > 1 ? $i : ''])); ?>

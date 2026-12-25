@@ -19,8 +19,10 @@ export default function SiteHeader() {
     if (!open) return
     const esc = e => e.key === 'Escape' && setOpen(false)
     addEventListener('keydown', esc)
-    document.documentElement.classList.add('menu-lock') // page behind the menu does not scroll
-    return () => { removeEventListener('keydown', esc); document.documentElement.classList.remove('menu-lock') }
+    // no overflow lock (it breaks the sticky header on Android); close the menu if the page scrolls instead
+    const y0 = scrollY, sc = () => Math.abs(scrollY - y0) > 30 && setOpen(false)
+    addEventListener('scroll', sc, { passive: true })
+    return () => { removeEventListener('keydown', esc); removeEventListener('scroll', sc) }
   }, [open])
   const here = p => pathname.replace(/^\/|\/$/g, '') === p
   return (
