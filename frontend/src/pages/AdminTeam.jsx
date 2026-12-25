@@ -86,8 +86,10 @@ export function ClaudeHelp() {
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [page, setPage] = useState(1)
   const fileIn = useRef()
-  const load = useCallback(() => api.get('chList').then(setD).catch(e => setD(v => (v && !v.error) ? v : { error: e.message })), [])
+  const top = useRef()
+  const load = useCallback(() => api.get('chList', { p: page }).then(setD).catch(e => setD(v => (v && !v.error) ? v : { error: e.message })), [page])
   // checks every 15 s whether Claude wrote back; waits while you are typing so nothing is lost
   useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden && !typing()) load() }, 15000); return () => clearInterval(t) }, [load])
 
@@ -99,10 +101,11 @@ export function ClaudeHelp() {
     try {
       await api.post('chAdd', fd)
       setBody(''); setFiles([]); if (fileIn.current) fileIn.current.value = ''
-      setMsg({ ok: 'Saved. Claude checks this page every few minutes, fixes it and writes back here.' }); load()
+      setMsg({ ok: 'Saved. Claude checks this page every few minutes, fixes it and writes back here.' }); if (page === 1) load(); else setPage(1)
     } catch (x) { setMsg({ err: x.message }) }
     setBusy(false)
   }
+  function go(n) { setPage(n); top.current?.scrollIntoView({ block: 'start' }) }
   if (!d) return <div className="spinner" />
   if (d.error) return <Failed msg={d.error} retry={load} />
 
@@ -118,16 +121,22 @@ export function ClaudeHelp() {
       {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
     </form>
 
-    <div className="panel ch-list">
+    <div className="panel ch-list" ref={top}>
       {!d.items.length && <div className="ch-empty"><F.FaRobot /><p>Nothing yet. Write above when something needs fixing.</p></div>}
       {d.items.map(q => <Query key={q.id} q={q} reload={load} />)}
     </div>
+    {d.pages > 1 && <nav className="ch-pages" aria-label="Pages">
+      <button className="btn sm light" disabled={d.page <= 1} onClick={() => go(d.page - 1)}><F.FaChevronLeft /> Newer</button>
+      <span>Page {d.page} of {d.pages} · {d.total} queries</span>
+      <button className="btn sm light" disabled={d.page >= d.pages} onClick={() => go(d.page + 1)}>Older <F.FaChevronRight /></button>
+    </nav>}
   </div>
 }
 
 function Query({ q, reload }) {
   const [reply, setReply] = useState('')
   const [err, setErr] = useState('')
+  const [sending, setSending] = useState(false)
   const [s, t] = CH_STATUS[q.status] || CH_STATUS.open
   // the first message, then each reply / earlier Claude answer in its own bubble
   const parts = q.body.split(/\n\n--- (Reply|Reopened|Claude) \(?(.+?)\)? ---\n/)
@@ -136,15 +145,19 @@ function Query({ q, reload }) {
   const [noteAt, note] = stamp((q.note || '').trim())
   async function act(e, what) {
     e.preventDefault(); setErr('')
+    if (sending) return // one click sends once
+    if (what === 'delete' && !confirm('Delete this?')) return
+    setSending(true)
     try {
       if (what === 'reply') {
         if (!reply.trim()) return setErr('Write your reply first.')
         const fd = new FormData(); fd.append('id', q.id); fd.append('text', reply)
         await api.post('chReply', fd); setReply('')
       } else if (what === 'close') await api.post('chStatus', { id: q.id, status: 'closed' })
-      else if (what === 'delete') { if (!confirm('Delete this?')) return; await api.post('chDelete', { id: q.id }) }
+      else if (what === 'delete') await api.post('chDelete', { id: q.id })
       reload()
     } catch (x) { setErr(x.message) }
+    setSending(false)
   }
   return <div className="ch-item">
     <div className="ch-top"><span className={`tag ${t}`}>{s}</span><small>{ago(q.createdAt)}</small></div>
@@ -153,12 +166,12 @@ function Query({ q, reload }) {
       ? <div key={i} className="ch-note"><b><F.FaRobot /> Claude <span>· {at}</span></b>{text}</div>
       : <div key={i} className="ch-reply"><small><F.FaReply /> You · {at}</small>{text}</div>)}
     {q.files.length > 0 && <div className="ch-thumbs">{q.files.map(x => <a key={x.file} href={apiUrl('chFile', { f: x.file })} target="_blank" rel="noopener" title={x.name}>
-      {x.file.endsWith('.pdf') ? <span className="ch-pdf"><F.FaFilePdf /> {x.name}</span> : <img src={apiUrl('chFile', { f: x.file })} alt={x.name} loading="lazy" />}</a>)}</div>}
+      {x.file.endsWith('.pdf') ? <span className="ch-pdf"><F.FaFilePdf /> {x.name}</span> : <img src={apiUrl('chFile', { f: x.file, t: 1 })} alt={x.name} loading="lazy" decoding="async" />}</a>)}</div>}
     {note && <div className="ch-note"><b><F.FaRobot /> Claude{noteAt && <span> · {noteAt}</span>}</b>{note}</div>}
     <form className="ch-replyform" onSubmit={e => act(e, 'reply')}>
       <textarea rows={2} maxLength={4000} aria-label="Reply to Claude" placeholder={q.status === 'fixed' ? 'Still wrong, or want something more? Write here' : 'Write a reply'} value={reply} onChange={e => setReply(e.target.value)} />
       <div className="ch-acts">
-        <button className="btn sm"><F.FaPaperPlane /> Send reply</button>
+        <button className="btn sm" disabled={sending}>{sending ? 'Sending...' : <><F.FaPaperPlane /> Send reply</>}</button>
         {q.status === 'fixed' && <button type="button" className="btn sm ch-ok" onClick={e => act(e, 'close')}><F.FaCheck /> OK, done</button>}
         <button type="button" className="ch-del" onClick={e => act(e, 'delete')} aria-label="Delete"><F.FaTrashCan /></button>
       </div>

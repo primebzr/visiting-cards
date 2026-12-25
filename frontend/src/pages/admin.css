@@ -359,6 +359,8 @@
 .ch-send .btn{margin-left:auto}
 .ch-help{color:#6b6b6b;font-size:12.5px}
 .ch-list{margin-top:14px;padding-top:4px;padding-bottom:4px}
+.ch-pages{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 4px;flex-wrap:wrap}
+.ch-pages span{font-size:13px;color:var(--muted,#667)}
 .ch-empty{padding:28px 10px;text-align:center;color:#6b6b6b}
 .ch-empty svg{font-size:36px;color:#a57d18}
 .ch-empty p{margin:8px 0 0}

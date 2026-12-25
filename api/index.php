@@ -32,6 +32,23 @@ const CH_DIR = __DIR__.'/../private/claude-help/';
 function chOut($r){ return ['id' => (int)$r['id'], 'title' => $r['title'], 'body' => $r['body'], 'page' => $r['page_url'], 'priority' => $r['priority'],
   'status' => $r['status'], 'note' => (string)$r['claude_note'], 'files' => json_decode((string)$r['files'], true) ?: [],
   'created' => date('Y-m-d H:i', (int)$r['created_at']), 'createdAt' => (int)$r['created_at'], 'updated' => $r['updated_at'] ? date('Y-m-d H:i', (int)$r['updated_at']) : '']; }
+// a 360 px JPEG of an attached picture (phone photos are 3-6 MB), made once and kept next to it
+function chThumb($src){
+  $dst = CH_DIR.'thumbs/'.pathinfo($src, PATHINFO_FILENAME).'.jpg';
+  if(is_file($dst)) return $dst;
+  if(!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) return '';
+  $info = @getimagesize($src); if(!$info || $info[0] * $info[1] > 50000000) return '';
+  $im = @imagecreatefromstring((string)file_get_contents($src)); if(!$im) return '';
+  $o = function_exists('exif_read_data') && $info[2] === IMAGETYPE_JPEG ? (int)(@exif_read_data($src)['Orientation'] ?? 1) : 1;
+  if($o === 3) $im = imagerotate($im, 180, 0); elseif($o === 6) $im = imagerotate($im, -90, 0); elseif($o === 8) $im = imagerotate($im, 90, 0);
+  $w = imagesx($im); $h = imagesy($im); $k = min(1, 360 / max($w, $h));
+  $t = imagecreatetruecolor(max(1, (int)round($w * $k)), max(1, (int)round($h * $k)));
+  imagefill($t, 0, 0, imagecolorallocate($t, 255, 255, 255));
+  imagecopyresampled($t, $im, 0, 0, 0, 0, imagesx($t), imagesy($t), $w, $h);
+  if(!is_dir(CH_DIR.'thumbs')) @mkdir(CH_DIR.'thumbs', 0750, true);
+  $ok = @imagejpeg($t, $dst, 78);
+  return $ok ? $dst : '';
+}
 // pictures / PDFs attached to a Claude Help query (kept outside the website folder's public paths)
 function chFiles(){
   $out = [];
@@ -873,9 +890,13 @@ case 'teamDelete':
 // ---------- Super Admin: Claude Help ----------
 case 'chList':
   needSuper();
-  $rows = db()->query('SELECT * FROM claude_help ORDER BY id DESC LIMIT 200')->fetchAll(); // newest first, like PrimeBzr's Claude Help
+  // newest first, 10 a page: a long list of old queries with screenshots made the page slow
+  $per = 10; $page = max(1, (int)($_GET['p'] ?? 1));
+  $total = (int)db()->query('SELECT COUNT(*) FROM claude_help')->fetchColumn();
+  $page = min($page, max(1, (int)ceil($total / $per)));
+  $rows = db()->query('SELECT * FROM claude_help ORDER BY id DESC LIMIT '.$per.' OFFSET '.(($page - 1) * $per))->fetchAll();
   $counts = array_map('intval', db()->query('SELECT status, COUNT(*) FROM claude_help GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR));
-  out(['items' => array_map('chOut', $rows), 'counts' => $counts]);
+  out(['items' => array_map('chOut', $rows), 'counts' => $counts, 'total' => $total, 'page' => $page, 'pages' => max(1, (int)ceil($total / $per))]);
 
 case 'chAdd': // multipart: title, body, priority, page, files[]
   needSuper();
@@ -919,7 +940,7 @@ case 'chDelete': // the Super Admin removes a query and its files
   needSuper();
   $q = db()->prepare('SELECT files FROM claude_help WHERE id=?'); $q->execute([(int)($in['id'] ?? 0)]);
   if(($fl = $q->fetchColumn()) !== false) foreach(json_decode((string)$fl, true) ?: [] as $x)
-    if(preg_match('/^[a-f0-9]{20}\.(jpg|png|webp|pdf)$/', $x['file'] ?? '')) @unlink(CH_DIR.$x['file']);
+    if(preg_match('/^[a-f0-9]{20}\.(jpg|png|webp|pdf)$/', $x['file'] ?? '')) { @unlink(CH_DIR.$x['file']); @unlink(CH_DIR.'thumbs/'.pathinfo($x['file'], PATHINFO_FILENAME).'.jpg'); }
   db()->prepare('DELETE FROM claude_help WHERE id=?')->execute([(int)($in['id'] ?? 0)]);
   out(['ok' => 1]);
 
@@ -927,9 +948,13 @@ case 'chFile': // an attached file, only for the Super Admin
   needSuper();
   $f = (string)($_GET['f'] ?? '');
   if(!preg_match('/^[a-f0-9]{20}\.(jpg|png|webp|pdf)$/', $f, $m) || !is_file(CH_DIR.$f)) fail('Not found', 404);
-  header('Content-Type: '.['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'pdf' => 'application/pdf'][$m[1]]);
-  header('Cache-Control: private, max-age=3600');
-  readfile(CH_DIR.$f);
+  session_write_close(); // let the other pictures load at the same time
+  $path = CH_DIR.$f; $type = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'pdf' => 'application/pdf'][$m[1]];
+  if(!empty($_GET['t']) && $m[1] !== 'pdf' && ($th = chThumb($path))){ $path = $th; $type = 'image/jpeg'; } // small picture for the list
+  header('Content-Type: '.$type);
+  header('Cache-Control: private, max-age=86400');
+  header('Content-Length: '.filesize($path));
+  readfile($path);
   exit;
 
 case 'invite': // admin: the private link the owner uses to fill in their card (made once per card)
