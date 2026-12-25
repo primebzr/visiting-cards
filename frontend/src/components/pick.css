@@ -1,0 +1,61 @@
+/* our dropdown / date picker (Pick.jsx). Accent follows the page: gold in admin, the card colour on cards */
+.pk{--pk-a:var(--p,#a57d18);display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:9px 12px;border:1px solid #ddd2bb;border-radius:12px;background:#fff;color:#1f1a12;font:inherit;font-size:14.5px;text-align:left;cursor:pointer;transition:border-color .2s,box-shadow .2s}
+.pk:hover{border-color:#c9b78f}
+.pk.on,.pk:focus-visible{outline:0;border-color:var(--pk-a);box-shadow:0 0 0 3px color-mix(in srgb,var(--pk-a) 18%,transparent)}
+.pk:disabled{opacity:.55;cursor:not-allowed}
+.pk-val{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-ph{color:#9a917f}
+.pk-ic{flex:none;display:grid;place-items:center;color:var(--pk-a)}
+.pk-car{flex:none;font-size:12px;color:#9a8a68;transition:transform .2s}
+.pk.on .pk-car{transform:rotate(180deg)}
+.pk-req{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+
+.pk-float{position:fixed;inset:0;z-index:1000;pointer-events:none}
+.pk-drop{position:fixed;pointer-events:auto;max-height:min(340px,60vh);overflow:auto;padding:6px;border-radius:14px;background:#fff;border:1px solid #e7dcc6;box-shadow:0 18px 40px rgba(40,28,8,.18);animation:pkIn .16s ease-out}
+.pk-bg{position:fixed;inset:0;z-index:1000;background:rgba(20,15,8,.45);display:flex;align-items:flex-end;animation:pkFade .2s}
+.pk-sheet{width:100%;max-height:75vh;overflow:auto;padding:6px 10px calc(14px + env(safe-area-inset-bottom,0px));border-radius:22px 22px 0 0;background:#fff;animation:pkUp .25s cubic-bezier(.2,.8,.3,1)}
+.pk-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:12px 6px 10px;background:#fff}
+.pk-head::before{content:'';position:absolute;top:2px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:#e2d8c4}
+.pk-head b{font-size:16px}
+.pk-head button{width:34px;height:34px;border:0;border-radius:50%;background:#f4efe4;color:#5b4c2c;display:grid;place-items:center;cursor:pointer}
+@keyframes pkIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes pkUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes pkFade{from{opacity:0}to{opacity:1}}
+
+.pk-list{list-style:none;margin:0;padding:0}
+.pk-list button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border:0;border-radius:10px;background:none;font:inherit;font-size:14.5px;color:#1f1a12;text-align:left;cursor:pointer}
+.pk-list button:hover{background:#faf5ea}
+.pk-list button.sel{background:#fbf3df;font-weight:600}
+.pk-list button span{flex:1;min-width:0}
+.pk-list small{display:block;font-size:12px;color:#8a8170;font-weight:400}
+.pk-tick{flex:none;color:var(--p,#a57d18)}
+.pk-sheet .pk-list button{padding:14px 12px;font-size:15.5px}
+
+.pk-cal{padding:6px 4px 4px;min-width:250px}
+.pk-cal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.pk-cal-top b{font-size:15px}
+.pk-cal-top button{width:34px;height:34px;border:0;border-radius:10px;background:#f6f1e6;color:#5b4c2c;display:grid;place-items:center;cursor:pointer}
+.pk-cal-top button:disabled{opacity:.35;cursor:default}
+.pk-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.pk-dn{font-size:11.5px;font-weight:700;color:#9a8f78;text-align:center;padding:4px 0}
+.pk-grid button{aspect-ratio:1;border:0;border-radius:10px;background:none;font:inherit;font-size:14px;color:#2a2318;cursor:pointer}
+.pk-grid button:hover:not(:disabled){background:#faf3e3}
+.pk-grid button.today{box-shadow:inset 0 0 0 1.5px #d9c38a}
+.pk-grid button.sel{background:var(--p,#a57d18);color:#fff;font-weight:700}
+.pk-grid button:disabled{color:#cfc7b6;cursor:default}
+.pk-today{display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:10px;background:#f6f1e6;color:#6b5418;font:inherit;font-weight:600;cursor:pointer}
+.pk-sheet .pk-grid button{font-size:15.5px}
+.pk-dt{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+
+/* nicer tick boxes everywhere, and a switch look with .sw */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:20px;height:20px;margin:0;border:2px solid #cbbd9c;border-radius:6px;background:#fff;display:inline-grid;place-content:center;cursor:pointer;vertical-align:middle;transition:background .15s,border-color .15s}
+input[type=checkbox]::before{content:'';width:10px;height:6px;border:solid #fff;border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg) scale(0);transition:transform .15s}
+input[type=checkbox]:checked{background:var(--p,#a57d18);border-color:var(--p,#a57d18)}
+input[type=checkbox]:checked::before{transform:translateY(-1px) rotate(-45deg) scale(1)}
+input[type=checkbox]:focus-visible{outline:3px solid color-mix(in srgb,var(--p,#a57d18) 30%,transparent);outline-offset:1px}
+input[type=checkbox].sw{width:44px;height:26px;border:0;border-radius:99px;background:#d9d0bd;place-content:center start;padding:3px}
+input[type=checkbox].sw::before{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transform:none;transition:transform .2s}
+input[type=checkbox].sw:checked{background:#16a34a}
+input[type=checkbox].sw:checked::before{transform:translateX(18px)}
+.pk.pk-sm{width:auto;min-height:36px;padding:6px 10px;gap:8px;font-size:13px;border-radius:10px}
+.shop-sort,.rv-sort{display:inline-flex;min-width:0}

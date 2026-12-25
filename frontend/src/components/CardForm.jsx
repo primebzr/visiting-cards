@@ -3,8 +3,9 @@ import { Icon, ICONS } from '../icons'
 import { ACTIONS, THEMES, sampleFor } from '../themes'
 import { img, itemImg, shrink } from '../api'
 import SeoPreview, { cardSeo } from './SeoPreview'
+import Pick from './Pick'
 
-const ICON_OPTIONS = Object.entries(ICONS).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)
+const ICON_LIST = Object.entries(ICONS).map(([k, [label]]) => ({ value: k, label, icon: <Icon name={k} /> }))
 
 // `sections` limits which parts are shown (used by the step-by-step card wizard); all parts when not given
 // `owner`: the owner fills in from their link - business type and item buttons are admin's choice
@@ -116,10 +117,8 @@ export default function CardForm({ card, onChange, admin = false, owner = false,
         <p className="hint">The 4 big buttons under your name:</p>
         <div className="grid four">
           {actions.map((a, i) => <label className="f" key={i}><span>Button {i + 1}</span>
-            <select value={a} onChange={e => { const n = [...actions]; n[i] = e.target.value; set({ actions: n.filter(Boolean) }) }}>
-              <option value="">- none -</option>
-              {Object.entries(ACTIONS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select></label>)}
+            <Pick value={a} title="Button" onChange={v => { const n = [...actions]; n[i] = v; set({ actions: n.filter(Boolean) }) }}
+              options={[['', '- none -'], ...Object.entries(ACTIONS)]} /></label>)}
         </div>
         {(() => { const has = { call: card.phone, whatsapp: card.whatsapp || card.phone, email: card.email, location: card.address || card.mapUrl, website: card.website }
           const bad = actions.filter(x => x in has && !has[x])
@@ -128,10 +127,8 @@ export default function CardForm({ card, onChange, admin = false, owner = false,
         <div className="grid">
           {input('ctaLabel', 'Button text', { placeholder: 'e.g. Book Appointment / Order Now' })}
           <label className="f"><span>Opens</span>
-            <select value={card.ctaType} onChange={e => set({ ctaType: e.target.value })}>
-              <option value="contact">Booking / enquiry form</option><option value="call">Phone call</option>
-              <option value="email">Email</option><option value="link">A website link</option>
-            </select></label>
+            <Pick value={card.ctaType} title="Main button opens" onChange={v => set({ ctaType: v })}
+              options={[['contact', 'Booking / enquiry form'], ['call', 'Phone call'], ['email', 'Email'], ['link', 'A website link']]} /></label>
           {card.ctaType === 'link' && input('ctaUrl', 'Link (booking page, form...)')}
         </div>
       </details>}
@@ -159,7 +156,7 @@ export default function CardForm({ card, onChange, admin = false, owner = false,
               <details className="item-more">
                 <summary>More details ({owner ? '' : 'photo, '}price, key points...)</summary>
                 <div className="grid">
-                  {!owner && <label className="f"><span>Icon (shown if no photo)</span><select value={s.icon} onChange={e => setSvc(i, { icon: e.target.value })}>{ICON_OPTIONS}</select></label>}
+                  {!owner && <label className="f"><span>Icon (shown if no photo)</span><Pick value={s.icon} title="Icon" onChange={v => setSvc(i, { icon: v })} options={ICON_LIST} /></label>}
                   <label className="f"><span>{isProducts ? 'Selling price' : 'Price'}</span><input placeholder="e.g. 500" value={s.price || ''} onChange={e => setSvc(i, { price: e.target.value })} /></label>
                   {isProducts && <label className="f"><span>MRP (shows the discount)</span><input placeholder="e.g. 700" value={s.mrp || ''} onChange={e => setSvc(i, { mrp: e.target.value })} /></label>}
                   {isProducts && <label className="f"><span>Category (for filters)</span><input list="item-cats" placeholder="e.g. Men / Rings / Snacks" value={s.category || ''} onChange={e => setSvc(i, { category: e.target.value })} /></label>}
@@ -167,11 +164,8 @@ export default function CardForm({ card, onChange, admin = false, owner = false,
                   <label className="f"><span>Price note</span><input placeholder={isProducts ? 'per piece / incl. GST' : 'onwards / per visit'} value={s.unit || ''} onChange={e => setSvc(i, { unit: e.target.value })} /></label>
                   {!isProducts && <label className="f"><span>Time taken</span><input placeholder="e.g. 1 hour / same day" value={s.duration || ''} onChange={e => setSvc(i, { duration: e.target.value })} /></label>}
                   {!owner && <label className="f"><span>Button on its page</span>
-                    <select value={s.action || ''} onChange={e => setSvc(i, { action: e.target.value })}>
-                      <option value="">{isProducts ? 'Order on WhatsApp' : 'Book Appointment'} (default)</option>
-                      <option value="book">Book Appointment</option><option value="whatsapp">Order / ask on WhatsApp</option>
-                      <option value="call">Call Now</option><option value="enquire">Send Enquiry</option>
-                    </select></label>}
+                    <Pick value={s.action || ''} title="Button on this item" onChange={v => setSvc(i, { action: v })}
+                      options={[['', `${isProducts ? 'Order on WhatsApp' : 'Book Appointment'} (default)`], ['book', 'Book Appointment'], ['whatsapp', 'Order / ask on WhatsApp'], ['call', 'Call Now'], ['enquire', 'Send Enquiry']]} /></label>}
                   <label className="f full"><span>Short description</span><textarea rows={2} maxLength={300} placeholder="One or two simple lines" value={s.desc || ''} onChange={e => setSvc(i, { desc: e.target.value })} /></label>
                   <label className="f full"><span>{isProducts ? 'Highlights' : 'What the customer gets'} (one per line)</span><textarea rows={3} placeholder={isProducts ? '1 year warranty\nFree home delivery' : 'Full check-up\nWritten report'}
                     value={(s.points || []).join('\n')} onChange={e => setSvc(i, { points: e.target.value.split('\n') })} /></label>

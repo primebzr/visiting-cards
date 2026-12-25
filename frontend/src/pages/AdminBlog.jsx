@@ -5,6 +5,7 @@ import { APP, api, shrink, uploadUrl } from '../api'
 import { clearDraft, loadDraft, saveDraft } from '../draft'
 import SeoPreview from '../components/SeoPreview'
 import { isSuper } from './AdminTeam'
+import { DateTimePick } from '../components/Pick'
 
 const day = s => s ? new Date(String(s).replace(' ', 'T')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 const EMPTY = { id: 0, title: '', slug: '', category: '', tags: '', excerpt: '', body: '', seoTitle: '', seoDesc: '', status: 'draft', cover: '' }
@@ -28,27 +29,29 @@ export function BlogList() {
         {[['', 'All', (+c.published || 0) + (+c.draft || 0)], ['published', 'Published', c.published || 0], ['draft', 'Drafts', c.draft || 0]].map(([k, l, n]) =>
           <button key={k} className={q.f === k ? 'on' : ''} onClick={() => setQ({ ...q, f: k, p: 1 })}>{l}<em>{n}</em></button>)}
       </div>
-      <form className="search" onSubmit={e => { e.preventDefault(); setQ({ ...q, q: search, p: 1 }) }}>
-        <input placeholder="Search posts..." value={search} onChange={e => setSearch(e.target.value)} /><button className="btn sm" aria-label="Search"><F.FaMagnifyingGlass /></button>
+      <form className="search adm-find" onSubmit={e => { e.preventDefault(); setQ({ ...q, q: search, p: 1 }) }}>
+        <F.FaMagnifyingGlass className="adm-find-ic" />
+        <input placeholder="Search posts..." value={search} onChange={e => setSearch(e.target.value)} aria-label="Search posts" />
+        <button className="btn sm">Search</button>
       </form>
-      <Link className="btn sm" to="/admin/blog/new"><F.FaPlus /> New post</Link>
-      <a className="btn sm light" href={`${APP.base}blog`}><F.FaEye /> View blog</a>
+      <div className="bl-acts">
+        <Link className="btn sm" to="/admin/blog/new"><F.FaPlus /> New post</Link>
+        <a className="btn sm light" href={`${APP.base}blog`}><F.FaArrowUpRightFromSquare /> View blog</a>
+      </div>
     </div>
-    <div className="adm-list">
-      {d.items.map(p => <div key={p.id} className="adm-row post-row">
-        <Link to={`/admin/blog/${p.id}`} className="who">
-          <span className="post-th">{p.cover ? <img src={uploadUrl(p.cover)} alt="" /> : <F.FaFileLines />}</span>
-          <span><b>{p.title}</b><small>{[p.category, p.status === 'published' ? `${p.scheduled ? 'Goes live' : 'Published'} ${day(p.published)}` : `Edited ${day(p.updated)}`].filter(Boolean).join(' · ')}</small></span>
+    <div className="adm-list bl-list">
+      {d.items.map(p => <div key={p.id} className="bl-row">
+        <Link to={`/admin/blog/${p.id}`} className="bl-th">{p.cover ? <img src={uploadUrl(p.cover)} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = 'none' }} /> : null}<F.FaFileLines /></Link>
+        <Link to={`/admin/blog/${p.id}`} className="bl-who">
+          <b>{p.title}</b>
+          <span className="bl-meta"><span className={`tag ${p.scheduled ? 't-request' : p.status === 'published' ? 't-approved' : 't-draft'}`}>{p.scheduled ? `Goes live ${day(p.published)}` : p.status === 'published' ? `Live · ${day(p.published)}` : 'Draft'}</span>
+            {p.category && <small>{p.category}</small>}<small><F.FaEye /> {p.views}</small></span>
         </Link>
-        <div className="adm-meta">
-          <span className={`tag ${p.scheduled ? 't-request' : p.status === 'published' ? 't-approved' : 't-draft'}`}>{p.scheduled ? `Scheduled ${day(p.published)}` : p.status === 'published' ? 'Published' : 'Draft'}</span>
-          <small><F.FaEye /> {p.views}</small>
-        </div>
-        <div className="acts">
-          <Link className="btn xs light" to={`/admin/blog/${p.id}`}><F.FaPen /> Edit</Link>
-          <a className="btn xs light" href={p.url} aria-label="View"><F.FaEye /></a>
-          {isSuper() && <button className="btn xs ghost" onClick={() => del(p)} aria-label="Delete"><F.FaTrash /></button>}
-        </div>
+        <span className="tm-acts">
+          <Link className="tm-ic" to={`/admin/blog/${p.id}`} aria-label="Edit" title="Edit"><F.FaPen /></Link>
+          <a className="tm-ic" href={p.url} aria-label="View post" title="View"><F.FaEye /></a>
+          {isSuper() && <button className="tm-ic del" onClick={() => del(p)} aria-label="Delete" title="Delete"><F.FaTrashCan /></button>}
+        </span>
       </div>)}
       {!d.items.length && <div className="empty">No posts yet - <Link to="/admin/blog/new">write the first one</Link></div>}
     </div>
@@ -111,7 +114,7 @@ export function BlogEdit() {
           <h3><F.FaPaperPlane /> Publish</h3>
           <p className="hint">Status: <b>{p.status === 'published' ? 'Published' : 'Draft'}</b>{p.url && <> · <a href={p.url}>{p.status === 'published' ? 'View post' : 'Preview'}</a></>}</p>
           <label className="f"><span>Publish date (pick a future date to schedule it)</span>
-            <input type="datetime-local" value={p.publishAt ?? (p.published || '').replace(' ', 'T').slice(0, 16)} onChange={e => set('publishAt', e.target.value)} /></label>
+            <DateTimePick value={p.publishAt ?? (p.published || '').replace(' ', 'T').slice(0, 16)} onChange={v => set('publishAt', v)} /></label>
           {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
           <div className="acts">
             <button className="btn sm" disabled={busy} onClick={() => save('published')}><F.FaPaperPlane /> {p.status === 'published' ? 'Update' : p.publishAt && new Date(p.publishAt) > new Date() ? 'Schedule' : 'Publish'}</button>

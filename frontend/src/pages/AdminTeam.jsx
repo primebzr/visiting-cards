@@ -29,44 +29,71 @@ export function Team() {
     try { await api.post('teamDelete', { id: u.id }); load() } catch (x) { setMsg({ err: x.message }) }
   }
 
+  const close = () => setEdit(null)
   return <>
-    <div className="team-head">
-      <p className="hint"><b>Super Admin</b> can do everything: team, SEO, Claude Help, activity log, deleting and export.
-        <br /><b>Admin</b> handles the daily work: cards, requests, reviews and blog posts (but cannot delete or change settings).</p>
-      <button className="btn sm" onClick={() => { setMsg(null); setEdit({ email: '', name: '', role: 'admin', active: 1, password: '' }) }}><F.FaUserPlus /> Add login</button>
+    <div className="tm-top">
+      <div className="tm-roles">
+        <div><span className="tm-badge sup"><F.FaCrown /></span><span><b>Super Admin</b><small>Everything: team, SEO, payments, Claude Help, activity log, delete and export</small></span></div>
+        <div><span className="tm-badge"><F.FaUser /></span><span><b>Admin</b><small>Daily work: cards, requests, reviews and blog posts. Cannot delete or change settings</small></span></div>
+      </div>
+      <button className="btn" onClick={() => { setMsg(null); setEdit({ email: '', name: '', role: 'admin', active: 1, password: '' }) }}><F.FaUserPlus /> Add login</button>
     </div>
     {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`} onClick={() => setMsg(null)}>{msg.ok || msg.err}</div>}
 
-    {edit && <form className="panel team-form" onSubmit={save}>
-      <h3>{edit.id ? <><F.FaPen /> Edit login</> : <><F.FaUserPlus /> New login</>}</h3>
-      <div className="team-grid">
-        <label className="f"><span>Email *</span><input type="email" required value={edit.email} onChange={e => setEdit({ ...edit, email: e.target.value })} /></label>
-        <label className="f"><span>Name</span><input maxLength={80} value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></label>
-        <label className="f"><span>Role</span><select value={edit.role} onChange={e => setEdit({ ...edit, role: e.target.value })}>
-          <option value="admin">Admin</option><option value="superadmin">Super Admin</option></select></label>
-        <label className="f"><span>{edit.id ? 'New password (empty = keep)' : 'Password * (8+ characters)'}</span>
-          <input type="password" autoComplete="new-password" minLength={8} required={!edit.id} value={edit.password} onChange={e => setEdit({ ...edit, password: e.target.value })} /></label>
-      </div>
-      <label className="check"><input type="checkbox" checked={!!edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked ? 1 : 0 })} /> Can log in</label>
-      <div className="acts"><button className="btn sm">Save</button><button type="button" className="btn sm light" onClick={() => setEdit(null)}>Cancel</button></div>
-    </form>}
-
-    <div className="adm-list">
-      {d.items.map(u => <div key={u.id} className="adm-row team-row">
-        <span className="who"><span className={`team-av r-${u.role}`}>{(u.name || u.email)[0].toUpperCase()}</span>
-          <span><b>{u.name || u.email}{u.id === d.me && ' (you)'}</b><small>{u.email}</small></span></span>
-        <div className="adm-meta">
-          <span className={`tag ${u.role === 'superadmin' ? 't-approved' : 't-pending'}`}>{ROLE[u.role]}</span>
-          {!u.active && <span className="tag t-rejected">Blocked</span>}
-          <small>Last login: {when(u.last_login)}</small>
-        </div>
-        <div className="acts">
-          <button className="btn xs light" onClick={() => { setMsg(null); setEdit({ id: u.id, email: u.email, name: u.name, role: u.role, active: u.active, password: '' }) }}><F.FaPen /> Edit</button>
-          {u.id !== d.me && <button className="btn xs light" onClick={() => remove(u)} aria-label="Remove"><F.FaTrash /></button>}
-        </div>
+    <div className="tm-list">
+      {d.items.map(u => <div key={u.id} className={`tm-row ${u.active ? '' : 'off'}`}>
+        <span className={`team-av r-${u.role}`}>{(u.name || u.email)[0].toUpperCase()}</span>
+        <span className="tm-who">
+          <b>{u.name || u.email}{u.id === d.me && <em className="tm-you">You</em>}</b>
+          <small>{u.email}</small>
+          <span className="tm-meta"><span className={`tag ${u.role === 'superadmin' ? 't-approved' : 't-pending'}`}>{ROLE[u.role]}</span>
+            {!u.active && <span className="tag t-rejected">Blocked</span>}
+            <small><F.FaClock /> {u.last_login ? `Last login ${when(u.last_login)}` : 'Never logged in'}</small></span>
+        </span>
+        <span className="tm-acts">
+          <button className="tm-ic" onClick={() => { setMsg(null); setEdit({ id: u.id, email: u.email, name: u.name, role: u.role, active: u.active, password: '' }) }} aria-label={`Edit ${u.email}`} title="Edit"><F.FaPen /></button>
+          {u.id !== d.me && <button className="tm-ic del" onClick={() => remove(u)} aria-label={`Remove ${u.email}`} title="Remove"><F.FaTrashCan /></button>}
+        </span>
       </div>)}
     </div>
+
+    {edit && <TeamForm edit={edit} setEdit={setEdit} save={save} close={close} self={edit.id === d.me} msg={msg} />}
   </>
+}
+
+// add / edit a login, in a pop-up (a sheet from the bottom on a phone)
+function TeamForm({ edit, setEdit, save, close, self, msg }) {
+  const [show, setShow] = useState(false)
+  const set = (k, v) => setEdit({ ...edit, [k]: v })
+  useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; const esc = e => e.key === 'Escape' && close(); addEventListener('keydown', esc); return () => { document.body.style.overflow = o; removeEventListener('keydown', esc) } }, [close])
+  return <div className="tm-bg" onClick={close}>
+    <form className="tm-pop" onSubmit={save} onClick={e => e.stopPropagation()} role="dialog" aria-label={edit.id ? 'Edit login' : 'New login'}>
+      <div className="tm-pop-head">
+        <span className="tm-badge sup">{edit.id ? <F.FaUserPen /> : <F.FaUserPlus />}</span>
+        <span><b>{edit.id ? 'Edit login' : 'New login'}</b><small>{edit.id ? edit.email : 'They log in with this email and password'}</small></span>
+        <button type="button" className="tm-x" onClick={close} aria-label="Close"><F.FaXmark /></button>
+      </div>
+      <div className="tm-pop-body">
+        <label className="f"><span>Email *</span><input type="email" required autoComplete="off" value={edit.email} onChange={e => set('email', e.target.value)} placeholder="name@gmail.com" /></label>
+        <label className="f"><span>Name</span><input maxLength={80} value={edit.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Rahul" /></label>
+        <div className="f"><span>Role</span>
+          <div className="tm-pick" role="radiogroup" aria-label="Role">
+            {[['admin', 'Admin', 'Daily work', F.FaUser], ['superadmin', 'Super Admin', 'Everything', F.FaCrown]].map(([k, l, sub, I]) =>
+              <button type="button" key={k} role="radio" aria-checked={edit.role === k} className={edit.role === k ? 'on' : ''} disabled={self && k === 'admin'} onClick={() => set('role', k)}>
+                <I /><span><b>{l}</b><small>{sub}</small></span>{edit.role === k && <F.FaCircleCheck className="tm-on" />}</button>)}
+          </div>
+          {self && <small className="tm-note">You cannot take away your own Super Admin role.</small>}
+        </div>
+        <label className="f"><span>{edit.id ? 'New password (leave empty to keep the old one)' : 'Password * (8+ characters)'}</span>
+          <span className="tm-pw"><input type={show ? 'text' : 'password'} autoComplete="new-password" minLength={8} required={!edit.id} value={edit.password} onChange={e => set('password', e.target.value)} />
+            <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? <F.FaEyeSlash /> : <F.FaEye />}</button></span></label>
+        <label className="tm-sw"><span><b>Can log in</b><small>{edit.active ? 'This login works' : 'Blocked - cannot log in'}</small></span>
+          <input type="checkbox" className="sw" disabled={self} checked={!!edit.active} onChange={e => set('active', e.target.checked ? 1 : 0)} /></label>
+        {msg?.err && <div className="alert err">{msg.err}</div>}
+      </div>
+      <div className="tm-pop-foot"><button type="button" className="btn light" onClick={close}>Cancel</button><button className="btn"><F.FaCheck /> {edit.id ? 'Save changes' : 'Add login'}</button></div>
+    </form>
+  </div>
 }
 
 // ---------- Super Admin: Claude Help (same layout as PrimeBzr's Claude Help) ----------

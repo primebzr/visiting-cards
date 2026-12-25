@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import * as F from 'react-icons/fa6'
 import { api, shrink, uploadUrl } from '../api'
 import { dataToFile, fileToData, useDraft } from '../draft'
+import Pick from './Pick'
 
 const LABELS = ['', 'Terrible', 'Bad', 'Average', 'Good', 'Excellent']
 const SORTS = { recent: 'Most recent', helpful: 'Most helpful', high: 'Highest rating', low: 'Lowest rating' }
@@ -79,9 +80,7 @@ export default function Testimonials({ card, preview = false, limit = 0 }) {
           </div>
 
           {d.count > 0 && all && <div className="rv-tools">
-            <label>Sort by <select value={sort} onChange={e => setSort(e.target.value)}>
-              {Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            </select></label>
+            <div className="rv-sort"><Pick className="pk-sm" value={sort} onChange={setSort} title="Sort reviews" aria-label="Sort reviews" options={Object.entries(SORTS)} /></div>
             <button className={`chip ${withPhotos ? 'on' : ''}`} onClick={() => setWithPhotos(!withPhotos)}><F.FaCamera /> With photos</button>
           </div>}
 

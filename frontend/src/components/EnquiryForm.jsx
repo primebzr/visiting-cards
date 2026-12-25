@@ -3,6 +3,7 @@ import * as F from 'react-icons/fa6'
 import { api } from '../api'
 import { rememberRequest } from './MyRequests'
 import { useDraft } from '../draft'
+import Pick, { DatePick } from './Pick'
 
 // The form page a card button opens: booking an appointment, sending a message, asking for a call back, or placing a shop order.
 // `preset` pre-fills fields, e.g. { service } from a service page or { items } (the cart summary) for an order.
@@ -48,14 +49,14 @@ export default function EnquiryForm({ type, card, preview, preset = {}, onClose,
       {<label><span>{type === 'message' ? 'Email (optional)' : 'Email (optional - get a copy)'}</span><input type="email" autoComplete="email" value={f.email} onChange={set('email')} /></label>}
       {type === 'booking' && <>
         {services.length > 0 && <label><span>{card.offerType === 'products' ? 'Product' : 'Service'}</span>
-          <select value={f.service} onChange={set('service')}><option value="">Select a {card.offerType === 'products' ? 'product' : 'service'}</option>{services.map(s => <option key={s}>{s}</option>)}</select></label>}
+          <Pick value={f.service} title={`Choose a ${card.offerType === 'products' ? 'product' : 'service'}`} onChange={v => setF({ ...f, service: v })} options={[['', `Select a ${card.offerType === 'products' ? 'product' : 'service'}`], ...services.map(s => [s, s])]} /></label>}
         <div className="cf-row">
-          <label><span>Date *</span><input required type="date" min={today()} value={f.date} onChange={set('date')} /></label>
-          <label><span>Time</span><select value={f.time} onChange={set('time')}><option value="">Any time</option>{TIMES.map(t => <option key={t}>{t}</option>)}</select></label>
+          <label><span>Date *</span><DatePick required min={today()} value={f.date} onChange={v => setF({ ...f, date: v })} /></label>
+          <label><span>Time</span><Pick value={f.time} title="Time" onChange={v => setF({ ...f, time: v })} options={[['', 'Any time'], ...TIMES.map(t => [t, t])]} /></label>
         </div>
       </>}
       {type === 'callback' && <label><span>Best time to call</span>
-        <select value={f.time} onChange={set('time')}><option value="">Any time</option>{TIMES.map(t => <option key={t}>{t}</option>)}</select></label>}
+        <Pick value={f.time} title="Best time to call" onChange={v => setF({ ...f, time: v })} options={[['', 'Any time'], ...TIMES.map(t => [t, t])]} /></label>}
       {type === 'order' && (f.items ? <div className="cf-items"><b>Your order</b><pre>{f.items}</pre></div>
         : <div className="cf-err">Your cart is empty - add products first.</div>)}
       {type !== 'callback' && <label><span>{{ message: 'Your message *', order: 'Delivery address *' }[type] || 'Note (optional)'}</span>

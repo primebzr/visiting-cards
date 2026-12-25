@@ -7,6 +7,7 @@ import OfflineBar from './components/OfflineBar'
 import Lost from './components/Lost'
 import './styles.css'
 import './fx.css'
+import './components/pick.css'
 import { startFx } from './fx'
 
 startFx()

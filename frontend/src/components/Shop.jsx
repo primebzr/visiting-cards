@@ -3,6 +3,7 @@ import * as F from 'react-icons/fa6'
 import { Icon } from '../icons'
 import { itemImg } from '../api'
 import { MSG, waUrl } from '../messages'
+import Pick from './Pick'
 
 // numeric value of a price field ("1,500" -> 1500); null for text like "Price on request"
 export const priceNum = p => (p && /^[\d,.\s]+$/.test(p) ? Number(p.replace(/[,\s]/g, '')) : null)
@@ -47,8 +48,7 @@ export default function Shop({ banner, items, cart, wish, onAdd, onQty, onWish, 
     {banner && <div className="shop-banner">{banner}</div>}
     <div className="shop-bar">
       <span>{list.length} product{list.length === 1 ? '' : 's'}</span>
-      <label className="shop-sort"><F.FaArrowDownWideShort /><select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort">
-        {Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+      <div className="shop-sort"><Pick className="pk-sm" value={sort} onChange={setSort} title="Sort by" aria-label="Sort" options={Object.entries(SORTS).map(([k, l]) => ({ value: k, label: l, icon: <F.FaArrowDownWideShort /> }))} /></div>
       <button className={`shop-filter ${filtersOn ? 'on' : ''}`} onClick={() => setPanel(!panel)}><F.FaFilter /> Filter{filtersOn ? ` (${filtersOn})` : ''}</button>
     </div>
     {panel && <div className="shop-panel">

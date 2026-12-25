@@ -20,6 +20,7 @@ import { BlogEdit, BlogList } from './AdminBlog'
 import { ClaudeHelp, Team, isSuper, me } from './AdminTeam'
 import './admin.css'
 import { MSG, waUrl } from '../messages'
+import Pick from '../components/Pick'
 
 const STATUS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' } // reviews
 // cards: request = sent by the owner from "Create My Card", draft = waiting for the owner to fill in details from their link,
@@ -312,7 +313,7 @@ function Cards({ onChange }) {
     {msg && <div className="alert ok" onClick={() => setMsg('')}>{msg}</div>}
 
     <div className="adm-list">
-      {d.items.map(c => <div key={c.id} className={`adm-row ${sel.includes(c.id) ? 'sel' : ''}`}>
+      {d.items.map(c => <div key={c.id} className={`adm-row card-row ${sel.includes(c.id) ? 'sel' : ''}`}>
         <input type="checkbox" aria-label="Select" checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} />
         <Link to={`/admin/edit/${c.id}`} className="who"><Avatar c={c} /><span><b>{c.business || c.name || 'No name yet'}</b><small>{c.name}{c.phone && ` · ${c.phone}`} · /{c.slug}</small></span></Link>
         <div className="adm-meta">
@@ -335,9 +336,8 @@ function Cards({ onChange }) {
 
     {sel.length > 0 && <div className="adm-bulk">
       <b>{sel.length} selected</b>
-      <select value={bulk} onChange={e => setBulk(e.target.value)} aria-label="Action">
-        <option value="approved">Make live</option><option value="pending">Set waiting</option><option value="draft">Set draft</option><option value="rejected">Reject</option>{isSuper() && <option value="delete">Delete</option>}
-      </select>
+      <div className="adm-bulk-pick"><Pick className="pk-sm" value={bulk} onChange={setBulk} title="Do this with the selected cards" aria-label="Action"
+        options={[['approved', 'Make live'], ['pending', 'Set waiting'], ['draft', 'Set draft'], ['rejected', 'Reject'], ...(isSuper() ? [['delete', 'Delete']] : [])]} /></div>
       <button className="btn sm" onClick={() => act(sel, bulk)}>Apply</button>
       <button className="adm-bulk-x" onClick={() => setSel([])} aria-label="Cancel"><F.FaXmark /></button>
     </div>}
@@ -522,9 +522,7 @@ function Edit({ onSaved }) {
             </div>
             <div className="box grid">
               <label className="f"><span>Status</span>
-                <select value={meta.status} onChange={e => setMeta({ ...meta, status: e.target.value })}>
-                  {Object.entries(CARD_STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </select></label>
+                <Pick value={meta.status} title="Status" onChange={v => setMeta({ ...meta, status: v })} options={Object.entries(CARD_STATUS)} /></label>
               <label className="f"><span>Link name (slug)</span><input value={meta.slug} placeholder="auto from business name" onChange={e => setMeta({ ...meta, slug: e.target.value })} /></label>
               <label className="check full"><input type="checkbox" checked={!!card.sample} onChange={e => edit({ ...card, sample: e.target.checked })} />
                 Sample card - shown only in the Card Designs slider on the home page (not counted as a customer, hidden from Google and the card directory)</label>
