@@ -137,9 +137,9 @@ function festivalHtml(){
     .'@keyframes fxTw{0%,100%{opacity:1}50%{opacity:.35}}'
     .'.fx-g,.fx-o{position:relative;z-index:1}.fx-ride{position:absolute;z-index:0;top:50%;left:0;font-size:20px;white-space:nowrap;pointer-events:none;opacity:.55;animation:fxRide 22s linear infinite;transform:translate(-120%,-55%)}'
     .'@keyframes fxRide{to{transform:translate(calc(100vw + 20%),-55%)}}'
-    .'.fx-fall{position:fixed;inset:0;z-index:45;pointer-events:none;overflow:hidden}'
-    .'.fx-fall span{position:absolute;top:-8%;opacity:.85;animation:fxFall linear forwards;will-change:transform}'
-    .'@keyframes fxFall{to{transform:translate3d(var(--x),112vh,0) rotate(var(--r))}}'
+    .'.fx-fall{position:fixed;left:0;right:0;top:0;height:0;z-index:61;pointer-events:none;overflow:hidden}'
+    .'.fx-fall span{position:absolute;top:-30px;opacity:.85;animation:fxFall linear forwards;will-change:transform}'
+    .'@keyframes fxFall{to{transform:translate3d(var(--x),var(--y),0) rotate(var(--r))}}'
     // greeting card (once per festival)
     .'.fx-pop{position:fixed;inset:0;z-index:500;display:none;place-items:center;padding:18px;background:rgba(20,14,4,.55);animation:fxIn .3s ease-out}'
     .'.fx-pop.on{display:grid}@keyframes fxIn{from{opacity:0}}'
@@ -187,10 +187,13 @@ function festivalHtml(){
     .'var bar=d.querySelector(".fx-fest"),L=bar.querySelector(".fx-lights"),n=Math.ceil(innerWidth/26),i;for(i=0;i<n;i++){var b=d.createElement("i");b.style.color=F.l[i%F.l.length];L.appendChild(b)}'
     .'bar.querySelector(".fx-x").onclick=function(){r.className+=" fx-off";try{sessionStorage.setItem(k,1)}catch(e){}};'
     .'if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;'
-    .'var box=d.querySelector(".fx-fall"),max=innerWidth<600?9:16,live=0,made=0;'
-    .'function one(){if(made>=max*3)return;if(live>=max){setTimeout(one,900);return}var s=d.createElement("span"),j=Math.floor(Math.random()*F.i.length),t=7+Math.random()*6;'
-    .'s.textContent=F.i[j];if(F.c[j]){s.style.color=F.c[j]}s.style.left=(Math.random()*100)+"%";s.style.fontSize=(F.c[j]?10+Math.random()*10:14+Math.random()*12)+"px";'
-    .'s.style.setProperty("--x",(Math.random()*80-40)+"px");s.style.setProperty("--r",(Math.random()*360-180)+"deg");s.style.animationDuration=t+"s";'
+    .'var box=d.querySelector(".fx-fall"),max=innerWidth<600?9:16,live=0,made=0,H=0;'
+    // falling items stay inside the top area only: the greeting bar + the site header under it (it follows when the page scrolls)
+    .'function fit(){var b=bar.getBoundingClientRect().bottom,h=d.querySelector("header"),e=h?h.getBoundingClientRect().bottom:0;H=Math.max(0,Math.round(Math.max(b,e)));box.style.height=H+"px"}'
+    .'fit();addEventListener("scroll",fit,{passive:true});addEventListener("resize",fit);'
+    .'function one(){if(made>=max*8)return;fit();if(live>=max||H<20){setTimeout(one,900);return}var s=d.createElement("span"),j=Math.floor(Math.random()*F.i.length),t=2.5+H/60+Math.random()*2;'
+    .'s.textContent=F.i[j];if(F.c[j]){s.style.color=F.c[j]}s.style.left=(Math.random()*100)+"%";s.style.fontSize=(F.c[j]?8+Math.random()*8:12+Math.random()*8)+"px";'
+    .'s.style.setProperty("--x",(Math.random()*60-30)+"px");s.style.setProperty("--y",(H+40)+"px");s.style.setProperty("--r",(Math.random()*360-180)+"deg");s.style.animationDuration=t+"s";'
     .'live++;made++;s.addEventListener("animationend",function(){s.remove();live--});box.appendChild(s);setTimeout(one,500+Math.random()*900)}'
     .'setTimeout(one,600)})('.$js.')</script>';
 }
