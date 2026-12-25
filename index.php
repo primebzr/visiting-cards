@@ -70,7 +70,11 @@ if($card){
   $who = $d['name'].($d['title'] ? ' - '.$d['title'] : '');
   $biz = $d['business'] && $d['business'] !== $d['name'] ? $d['business'] : '';
   $where = trim($biz.($city && stripos($biz, $city) === false ? ', '.$city : ''), ', ');
-  $title = $d['seoTitle'] ?: $who.($where ? ' | '.$where : '');
+  // Google shows about 60-65 characters: drop the city, then the business, if the title is longer
+  $title = $d['seoTitle'] ?: (function() use ($who, $where, $biz){
+    foreach([$who.($where ? ' | '.$where : ''), $who.($biz ? ' | '.$biz : ''), $who] as $t) if(mb_strlen($t) <= 65) return $t;
+    return $who;
+  })();
   $desc = $d['seoDesc'] ?: $cut(implode(' ', array_filter([$d['tagline'], $d['about']])) ?: $who, 160);
   $items = array_column($d['services'] ?? [], 'title');
   $keys = $d['seoKeywords'] ?: implode(', ', array_filter(array_merge([$d['business'], $d['title'], $city], array_slice($items, 0, 6))));
@@ -134,6 +138,7 @@ if($card){
     $ld[] = crumbsLd([['Home', $site], ['Card designs', $canon]]);
     $body = '<h1>Card Designs</h1><p>'.$e($desc).'</p>'.($cards ? '<ul>'.$cards.'</ul>' : '').'<p><a href="'.$e($site.'create-my-card').'">Create My Card</a> · <a href="'.$e(dirUrl()).'">Browse cards</a></p>';
   } elseif($pageKey !== false){
+    $ld[] = crumbsLd([['Home', $site], [preg_replace('/\s*\|.*$/', '', $pg['title']), $canon]]);
     $body = '<h1>'.$e(preg_replace('/\s*\|.*$/', '', $pg['title'])).'</h1><p>'.$e($desc).'</p><p><a href="'.$e($site).'">'.$e(SITE_NAME).'</a></p>';
   }
 }
