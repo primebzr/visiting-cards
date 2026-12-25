@@ -28,7 +28,7 @@ foreach ([
 ] as $k => $v) { defined($k) || define($k, $v); }
 // ====================
 
-const SCHEMA = 16; // bump when migrate() gets new steps
+const SCHEMA = 17; // bump when migrate() gets new steps
 
 function db(){
   static $db;
@@ -114,6 +114,9 @@ function migrate($db){
     page_url VARCHAR(255) NOT NULL DEFAULT '', priority VARCHAR(10) NOT NULL DEFAULT 'normal', status VARCHAR(12) NOT NULL DEFAULT 'open',
     files TEXT NULL, claude_note TEXT NULL, created_by INT NOT NULL DEFAULT 0, created_at INT NOT NULL, updated_at INT NOT NULL DEFAULT 0,
     fixed_at INT NOT NULL DEFAULT 0, INDEX st_id(status, id)) CHARACTER SET utf8mb4");
+  // "stay logged in": one row per device; the cookie holds sel:token, only a hash of the token is kept here
+  $db->exec("CREATE TABLE IF NOT EXISTS admin_tokens(sel CHAR(16) PRIMARY KEY, admin_id INT NOT NULL, hash CHAR(64) NOT NULL,
+    created INT NOT NULL, used INT NOT NULL, INDEX a(admin_id)) CHARACTER SET ascii");
   $db->prepare("REPLACE INTO settings VALUES('schema', ?)")->execute([SCHEMA]);
 }
 

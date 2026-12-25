@@ -26,6 +26,37 @@ function out($d, $code = 200){
 }
 function fail($msg, $code = 400){ out(['error' => $msg], $code); }
 function needAdmin(){ if(empty($_SESSION['admin']) || empty($_SESSION['role'])) fail('Please login', 401); }
+// ---------- stay logged in ----------
+// After login the browser keeps a 1-year cookie, so admin stays logged in even after closing the browser or a server session clean-up.
+// Logout, a password change, blocking or deleting the login ends it.
+const REM = 'tt_rem';
+function remCookie($v, $t){
+  setcookie(REM, $v, ['expires' => $t, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
+    'secure' => ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https']);
+}
+function remIssue($id){
+  $sel = bin2hex(random_bytes(8)); $tok = bin2hex(random_bytes(32));
+  db()->prepare('INSERT INTO admin_tokens VALUES(?,?,?,?,?)')->execute([$sel, $id, hash('sha256', $tok), time(), time()]);
+  db()->prepare('DELETE FROM admin_tokens WHERE admin_id=? AND used<?')->execute([$id, time() - 365 * 86400]);
+  remCookie($sel.':'.$tok, time() + 365 * 86400);
+}
+function remForget(){
+  $c = (string)($_COOKIE[REM] ?? '');
+  if($c !== '') db()->prepare('DELETE FROM admin_tokens WHERE sel=?')->execute([substr($c, 0, 16)]);
+  remCookie('', time() - 3600);
+}
+function remRestore(){
+  $c = (string)($_COOKIE[REM] ?? '');
+  if(!empty($_SESSION['admin']) || !preg_match('/^([a-f0-9]{16}):([a-f0-9]{64})$/', $c, $m)) return;
+  $q = db()->prepare('SELECT t.hash, t.used, a.id, a.role, a.name, a.email FROM admin_tokens t JOIN admins a ON a.id=t.admin_id AND a.active=1 WHERE t.sel=?');
+  $q->execute([$m[1]]); $r = $q->fetch();
+  if(!$r || !hash_equals($r['hash'], hash('sha256', $m[2])) || $r['used'] < time() - 365 * 86400){ remForget(); return; }
+  session_regenerate_id(true);
+  $_SESSION['admin'] = (int)$r['id']; $_SESSION['role'] = $r['role']; $_SESSION['name'] = $r['name']; $_SESSION['email'] = $r['email'];
+  db()->prepare('UPDATE admin_tokens SET used=? WHERE sel=?')->execute([time(), $m[1]]);
+  remCookie($c, time() + 365 * 86400); // a full year again from today
+}
+remRestore();
 function isSuper(){ return ($_SESSION['role'] ?? '') === 'superadmin'; }
 function needSuper(){ needAdmin(); if(!isSuper()) fail('Only the Super Admin can do this.', 403); }
 const CH_DIR = __DIR__.'/../private/claude-help/';
@@ -292,6 +323,7 @@ case 'login':
   session_regenerate_id(true);
   $_SESSION['admin'] = (int)$u['id']; $_SESSION['role'] = $u['role']; $_SESSION['name'] = $u['name']; $_SESSION['email'] = $u['email'];
   db()->prepare('UPDATE admins SET last_login=NOW() WHERE id=?')->execute([$u['id']]);
+  remIssue((int)$u['id']);
   logAct('login', ($u['role'] === 'superadmin' ? 'Super Admin ' : 'Admin ').$u['email'].' logged in from '.($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
   out(['ok' => 1, 'role' => $u['role']]);
 
@@ -615,6 +647,7 @@ case 'manifest': // a card (?slug=), the admin panel (?app=admin) or the website
 // ---------- admin ----------
 case 'logout':
   if($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Use POST', 405);
+  remForget();
   $_SESSION = []; session_regenerate_id(true);
   out(['ok' => 1, 'csrf' => csrf()]);
 
@@ -852,6 +885,7 @@ case 'password': // own password
   if(!password_verify((string)($in['cp'] ?? ''), (string)$q->fetchColumn())) fail('Your current password is not right');
   if(strlen((string)($in['np'] ?? '')) < 8) fail('Password must be at least 8 characters');
   db()->prepare('UPDATE admins SET pass_hash=? WHERE id=?')->execute([password_hash($in['np'], PASSWORD_DEFAULT), $_SESSION['admin']]);
+  db()->prepare('DELETE FROM admin_tokens WHERE admin_id=? AND sel<>?')->execute([$_SESSION['admin'], substr((string)($_COOKIE[REM] ?? ''), 0, 16)]); // other devices log out
   out(['ok' => 1]);
 
 // ---------- Super Admin: team ----------
@@ -880,6 +914,7 @@ case 'teamSave': // add / edit a login: email, name, role, active, password (nee
     $id = (int)db()->lastInsertId();
   }
   if($pw !== '') db()->prepare('UPDATE admins SET pass_hash=? WHERE id=?')->execute([password_hash($pw, PASSWORD_DEFAULT), $id]);
+  if(($pw !== '' || !$active) && $id !== (int)$_SESSION['admin']) db()->prepare('DELETE FROM admin_tokens WHERE admin_id=?')->execute([$id]);
   logAct('login', 'Team: '.$email.' saved as '.$role.($active ? '' : ' (blocked)').' by '.($_SESSION['email'] ?? ''));
   out(['ok' => 1, 'id' => $id]);
 
@@ -888,7 +923,7 @@ case 'teamDelete':
   $id = (int)($in['id'] ?? 0);
   if($id === (int)$_SESSION['admin']) fail('You cannot delete yourself.');
   $q = db()->prepare('SELECT email FROM admins WHERE id=?'); $q->execute([$id]);
-  if($em = $q->fetchColumn()){ db()->prepare('DELETE FROM admins WHERE id=?')->execute([$id]); logAct('login', 'Team: '.$em.' removed by '.($_SESSION['email'] ?? '')); }
+  if($em = $q->fetchColumn()){ db()->prepare('DELETE FROM admins WHERE id=?')->execute([$id]); db()->prepare('DELETE FROM admin_tokens WHERE admin_id=?')->execute([$id]); logAct('login', 'Team: '.$em.' removed by '.($_SESSION['email'] ?? '')); }
   out(['ok' => 1]);
 
 // ---------- Super Admin: Claude Help ----------
