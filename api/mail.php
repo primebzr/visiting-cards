@@ -4,6 +4,7 @@
 function sendMail($to, $subject, $html){
   if(!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
   $subject = str_replace(["\r", "\n"], ' ', $subject);
+  if(stripos($subject, SITE_NAME) === false) $subject = '['.SITE_NAME.'] '.$subject; // which site sent it
   if(SMTP_USER === '' || SMTP_PASS === ''){ error_log('Mail not sent: SMTP_USER / SMTP_PASS are empty in api/config.php'); return false; }
   try { smtpSend($to, $subject, $html); return true; }
   catch(Exception $e){ error_log('Mail to '.$to.' failed: '.$e->getMessage()); return false; }
@@ -34,7 +35,7 @@ function smtpSend($to, $subject, $html){
   $cmd("RCPT TO:<$to>", 250);
   $cmd('DATA', 354);
   $msg = implode("\r\n", [
-    'From: =?UTF-8?B?'.base64_encode(SITE_NAME).'?= <'.$from.'>',
+    'From: =?UTF-8?B?'.base64_encode(SITE_NAME.' Visiting Cards').'?= <'.$from.'>', // clearly not a PrimeBzr mail (same inbox)
     "To: <$to>",
     'Subject: =?UTF-8?B?'.base64_encode($subject).'?=',
     'Date: '.date('r'),
