@@ -31,7 +31,7 @@ function needSuper(){ needAdmin(); if(!isSuper()) fail('Only the Super Admin can
 const CH_DIR = __DIR__.'/../private/claude-help/';
 function chOut($r){ return ['id' => (int)$r['id'], 'title' => $r['title'], 'body' => $r['body'], 'page' => $r['page_url'], 'priority' => $r['priority'],
   'status' => $r['status'], 'note' => (string)$r['claude_note'], 'files' => json_decode((string)$r['files'], true) ?: [],
-  'created' => date('Y-m-d H:i', (int)$r['created_at']), 'updated' => $r['updated_at'] ? date('Y-m-d H:i', (int)$r['updated_at']) : '']; }
+  'created' => date('Y-m-d H:i', (int)$r['created_at']), 'createdAt' => (int)$r['created_at'], 'updated' => $r['updated_at'] ? date('Y-m-d H:i', (int)$r['updated_at']) : '']; }
 // pictures / PDFs attached to a Claude Help query (kept outside the website folder's public paths)
 function chFiles(){
   $out = [];
@@ -794,7 +794,7 @@ case 'teamDelete':
 // ---------- Super Admin: Claude Help ----------
 case 'chList':
   needSuper();
-  $rows = db()->query("SELECT * FROM claude_help ORDER BY FIELD(status, 'open', 'working', 'fixed', 'closed'), id DESC LIMIT 200")->fetchAll();
+  $rows = db()->query('SELECT * FROM claude_help ORDER BY id DESC LIMIT 200')->fetchAll(); // newest first, like PrimeBzr's Claude Help
   $counts = array_map('intval', db()->query('SELECT status, COUNT(*) FROM claude_help GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR));
   out(['items' => array_map('chOut', $rows), 'counts' => $counts]);
 
@@ -821,8 +821,12 @@ case 'chReply': // a follow-up on a query: added under it and the query opens ag
   $q = db()->prepare('SELECT * FROM claude_help WHERE id=?'); $q->execute([$id]);
   $r = $q->fetch() ?: fail('Not found', 404);
   $files = array_merge(json_decode((string)$r['files'], true) ?: [], chFiles());
-  db()->prepare("UPDATE claude_help SET body=CONCAT(body, ?), files=?, status='open', updated_at=? WHERE id=?")
-    ->execute(["\n\n--- Reply (".date('d M Y, h:i A').") ---\n".$text, json_encode($files), time(), $id]);
+  // keep the talk in order: Claude's last answer moves into the thread, then the reply
+  $note = trim((string)$r['claude_note']); $noteAt = date('d M Y, h:i A', (int)($r['updated_at'] ?: time()));
+  if(preg_match('/^\[([^\]\n]{5,40})\]\s*/', $note, $m)){ $noteAt = $m[1]; $note = trim(substr($note, strlen($m[0]))); }
+  $add = ($note !== '' ? "\n\n--- Claude ".$noteAt." ---\n".$note : '')."\n\n--- Reply ".date('d M Y, h:i A')." ---\n".$text;
+  db()->prepare("UPDATE claude_help SET body=CONCAT(body, ?), files=?, claude_note='', status='open', updated_at=? WHERE id=?")
+    ->execute([$add, json_encode($files), time(), $id]);
   logAct('claude', '#'.$id.' reply: '.mb_substr($text, 0, 80));
   out(['ok' => 1]);
 
@@ -830,6 +834,14 @@ case 'chStatus': // the Super Admin closes a query (or opens it again)
   needSuper();
   $st = in_array($in['status'] ?? '', ['open', 'closed']) ? $in['status'] : fail('Bad status');
   db()->prepare('UPDATE claude_help SET status=?, updated_at=? WHERE id=?')->execute([$st, time(), (int)($in['id'] ?? 0)]);
+  out(['ok' => 1]);
+
+case 'chDelete': // the Super Admin removes a query and its files
+  needSuper();
+  $q = db()->prepare('SELECT files FROM claude_help WHERE id=?'); $q->execute([(int)($in['id'] ?? 0)]);
+  if(($fl = $q->fetchColumn()) !== false) foreach(json_decode((string)$fl, true) ?: [] as $x)
+    if(preg_match('/^[a-f0-9]{20}\.(jpg|png|webp|pdf)$/', $x['file'] ?? '')) @unlink(CH_DIR.$x['file']);
+  db()->prepare('DELETE FROM claude_help WHERE id=?')->execute([(int)($in['id'] ?? 0)]);
   out(['ok' => 1]);
 
 case 'chFile': // an attached file, only for the Super Admin

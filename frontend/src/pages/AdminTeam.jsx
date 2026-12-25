@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as F from 'react-icons/fa6'
 import { api, apiUrl } from '../api'
 import { Failed } from './Admin'
@@ -69,87 +69,100 @@ export function Team() {
   </>
 }
 
-// ---------- Super Admin: Claude Help ----------
-const CH_STATUS = { open: ['Open', 't-request'], working: ['Claude is working', 't-pending'], fixed: ['Fixed', 't-approved'], closed: ['Closed', 't-draft'] }
-const PRIORITY = { urgent: 'Urgent', normal: 'Normal', low: 'Low' }
+// ---------- Super Admin: Claude Help (same layout as PrimeBzr's Claude Help) ----------
+const CH_STATUS = { open: ['Waiting', 't-pending'], working: ['Claude is working', 't-request'], fixed: ['Fixed - please check', 't-approved'], closed: ['Done', 't-draft'] }
+const ago = t => {
+  const s = Math.max(0, Date.now() / 1000 - t)
+  if (s < 60) return 'just now'
+  for (const [n, u] of [[86400 * 30, 'month'], [86400, 'day'], [3600, 'hour'], [60, 'min']]) if (s >= n) { const k = Math.floor(s / n); return `${k} ${u}${k > 1 ? 's' : ''} ago` }
+}
+// "[25 Dec 2026, 09:40 AM] note" -> ['25 Dec 2026, 09:40 AM', 'note']
+const stamp = t => { const m = /^\[([^\]\n]{5,40})\]\s*/.exec(t); return m ? [m[1], t.slice(m[0].length).trim()] : ['', t] }
+const typing = () => [...document.querySelectorAll('.ch-page textarea')].some(x => x.value.trim())
 
 export function ClaudeHelp() {
   const [d, setD] = useState(null)
-  const [f, setF] = useState({ title: '', body: '', priority: 'normal', page: '' })
+  const [body, setBody] = useState('')
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
-  const [open, setOpen] = useState(0)
-  const load = useCallback(() => api.get('chList').then(setD).catch(e => setD({ error: e.message })), [])
-  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t) }, [load])
+  const fileIn = useRef()
+  const load = useCallback(() => api.get('chList').then(setD).catch(e => setD(v => (v && !v.error) ? v : { error: e.message })), [])
+  // checks every 15 s whether Claude wrote back; waits while you are typing so nothing is lost
+  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden && !typing()) load() }, 15000); return () => clearInterval(t) }, [load])
 
   async function add(e) {
     e.preventDefault(); setBusy(true); setMsg(null)
     const fd = new FormData()
-    Object.entries(f).forEach(([k, v]) => fd.append(k, v))
+    fd.append('body', body)
     files.forEach(x => fd.append('files[]', x))
-    try { const r = await api.post('chAdd', fd); setF({ title: '', body: '', priority: 'normal', page: '' }); setFiles([]); setMsg({ ok: `Sent. Claude will reply here soon.` }); load() }
-    catch (x) { setMsg({ err: x.message }) }
+    try {
+      await api.post('chAdd', fd)
+      setBody(''); setFiles([]); if (fileIn.current) fileIn.current.value = ''
+      setMsg({ ok: 'Saved. Claude checks this page every few minutes, fixes it and writes back here.' }); load()
+    } catch (x) { setMsg({ err: x.message }) }
     setBusy(false)
   }
   if (!d) return <div className="spinner" />
   if (d.error) return <Failed msg={d.error} retry={load} />
-  const c = d.counts || {}
 
-  return <>
+  return <div className="ch-page">
+    <p className="hint ch-intro">Write what is wrong or what you want. Claude fixes it, checks it on the live site and writes back here.</p>
     <form className="panel ch-form" onSubmit={add}>
-      <h3><F.FaRobot /> What do you need?</h3>
-      <textarea required rows={4} maxLength={8000} placeholder="e.g. The button on the home page is not working" value={f.body} onChange={e => setF({ ...f, body: e.target.value })} aria-label="What should Claude do?" />
-      {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
+      <textarea required rows={4} maxLength={8000} aria-label="What is wrong or what do you want?" placeholder="What is wrong, or what do you want? Any language is fine." value={body} onChange={e => setBody(e.target.value)} />
       <div className="ch-send">
-        <label className="btn light"><F.FaPaperclip /> {files.length ? `${files.length} photo(s)` : 'Add photo'}
-          <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={e => setFiles([...e.target.files].slice(0, 6))} /></label>
+        <input ref={fileIn} className="ch-file-in" type="file" multiple aria-label="Screenshots or files" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setFiles([...e.target.files].slice(0, 6))} />
         <button className="btn" disabled={busy}>{busy ? 'Sending...' : <><F.FaPaperPlane /> Send</>}</button>
       </div>
+      <small className="ch-help">Screenshots or files are optional (up to 6, max 8 MB each) and stay private.</small>
+      {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
     </form>
 
-    <h3 className="adm-sub">Your queries {(c.open || 0) + (c.working || 0) > 0 && <small className="ch-count">{(c.open || 0) + (c.working || 0)} open</small>}</h3>
-    {!d.items.length && <p className="hint">No queries yet. Claude checks every few minutes and replies here.</p>}
-    <div className="ch-list">
-      {d.items.map(q => <Query key={q.id} q={q} open={open === q.id} toggle={() => setOpen(open === q.id ? 0 : q.id)} reload={load} />)}
+    <div className="panel ch-list">
+      {!d.items.length && <div className="ch-empty"><F.FaRobot /><p>Nothing yet. Write above when something needs fixing.</p></div>}
+      {d.items.map(q => <Query key={q.id} q={q} reload={load} />)}
     </div>
-  </>
+  </div>
 }
 
-function Query({ q, open, toggle, reload }) {
+function Query({ q, reload }) {
   const [reply, setReply] = useState('')
-  const [files, setFiles] = useState([])
   const [err, setErr] = useState('')
   const [s, t] = CH_STATUS[q.status] || CH_STATUS.open
-  async function send(e) {
+  // the first message, then each reply / earlier Claude answer in its own bubble
+  const parts = q.body.split(/\n\n--- (Reply|Reopened|Claude) \(?(.+?)\)? ---\n/)
+  const thread = []
+  for (let i = 1; i + 2 < parts.length; i += 3) thread.push([parts[i], parts[i + 1], parts[i + 2] || ''])
+  const [noteAt, note] = stamp((q.note || '').trim())
+  async function act(e, what) {
     e.preventDefault(); setErr('')
-    const fd = new FormData(); fd.append('id', q.id); fd.append('text', reply); files.forEach(x => fd.append('files[]', x))
-    try { await api.post('chReply', fd); setReply(''); setFiles([]); reload() } catch (x) { setErr(x.message) }
+    try {
+      if (what === 'reply') {
+        if (!reply.trim()) return setErr('Write your reply first.')
+        const fd = new FormData(); fd.append('id', q.id); fd.append('text', reply)
+        await api.post('chReply', fd); setReply('')
+      } else if (what === 'close') await api.post('chStatus', { id: q.id, status: 'closed' })
+      else if (what === 'delete') { if (!confirm('Delete this?')) return; await api.post('chDelete', { id: q.id }) }
+      reload()
+    } catch (x) { setErr(x.message) }
   }
-  const setStatus = status => api.post('chStatus', { id: q.id, status }).then(reload).catch(x => setErr(x.message))
-  return <section className={`panel ch-q ${open ? 'open' : ''}`}>
-    <button type="button" className="ch-q-head" onClick={toggle} aria-expanded={open}>
-      <b>#{q.id} {q.title}</b>
-      <span className={`tag ${t}`}>{s}</span>
-      {q.priority !== 'normal' && <span className={`tag ${q.priority === 'urgent' ? 't-rejected' : 't-draft'}`}>{PRIORITY[q.priority]}</span>}
-      <small>{q.created}</small>
-    </button>
-    {open && <div className="ch-q-body">
-      {q.page && <p className="hint"><F.FaLink /> <a href={q.page} target="_blank" rel="noopener">{q.page}</a></p>}
-      <pre className="ch-text">{q.body}</pre>
-      {q.files.length > 0 && <div className="ch-thumbs">{q.files.map(x => <a key={x.file} href={apiUrl('chFile', { f: x.file })} target="_blank" rel="noopener">
-        {x.file.endsWith('.pdf') ? <span className="ch-pdf"><F.FaFilePdf /> {x.name}</span> : <img src={apiUrl('chFile', { f: x.file })} alt={x.name} loading="lazy" />}</a>)}</div>}
-      {q.note && <div className="ch-note"><b><F.FaRobot /> Claude</b><pre className="ch-text">{q.note}</pre></div>}
-      <form onSubmit={send} className="ch-reply">
-        <textarea rows={2} required maxLength={4000} placeholder="Write a reply" value={reply} onChange={e => setReply(e.target.value)} />
-        <div className="acts">
-          <label className="btn sm light"><F.FaPaperclip /> {files.length || ''}<input type="file" multiple hidden accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setFiles([...e.target.files].slice(0, 6))} /></label>
-          <button className="btn sm"><F.FaReply /> Send reply</button>
-          {q.status !== 'closed' ? <button type="button" className="btn sm ghost" onClick={() => setStatus('closed')}><F.FaCheck /> Close</button>
-            : <button type="button" className="btn sm ghost" onClick={() => setStatus('open')}>Open again</button>}
-        </div>
-        {err && <div className="alert err">{err}</div>}
-      </form>
-    </div>}
-  </section>
+  return <div className="ch-item">
+    <div className="ch-top"><span className={`tag ${t}`}>{s}</span><small>{ago(q.createdAt)}</small></div>
+    <div className="ch-body">{parts[0]}</div>
+    {thread.map(([who, at, text], i) => who === 'Claude'
+      ? <div key={i} className="ch-note"><b><F.FaRobot /> Claude <span>· {at}</span></b>{text}</div>
+      : <div key={i} className="ch-reply"><small><F.FaReply /> You · {at}</small>{text}</div>)}
+    {q.files.length > 0 && <div className="ch-thumbs">{q.files.map(x => <a key={x.file} href={apiUrl('chFile', { f: x.file })} target="_blank" rel="noopener" title={x.name}>
+      {x.file.endsWith('.pdf') ? <span className="ch-pdf"><F.FaFilePdf /> {x.name}</span> : <img src={apiUrl('chFile', { f: x.file })} alt={x.name} loading="lazy" />}</a>)}</div>}
+    {note && <div className="ch-note"><b><F.FaRobot /> Claude{noteAt && <span> · {noteAt}</span>}</b>{note}</div>}
+    <form className="ch-replyform" onSubmit={e => act(e, 'reply')}>
+      <textarea rows={2} maxLength={4000} aria-label="Reply to Claude" placeholder={q.status === 'fixed' ? 'Still wrong, or want something more? Write here' : 'Write a reply'} value={reply} onChange={e => setReply(e.target.value)} />
+      <div className="ch-acts">
+        <button className="btn sm"><F.FaPaperPlane /> Send reply</button>
+        {q.status === 'fixed' && <button type="button" className="btn sm ch-ok" onClick={e => act(e, 'close')}><F.FaCheck /> OK, done</button>}
+        <button type="button" className="ch-del" onClick={e => act(e, 'delete')} aria-label="Delete"><F.FaTrashCan /></button>
+      </div>
+      {err && <div className="alert err">{err}</div>}
+    </form>
+  </div>
 }
