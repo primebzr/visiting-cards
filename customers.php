@@ -137,16 +137,14 @@ body{background:#f5ecd9;color:#262626;font-family:Inter,system-ui,sans-serif}
 .cta .btn{background:var(--btn-grad);color:#fff}
 .empty,footer{color:#6b6b6b}
 .legal{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;margin-bottom:8px}.legal a{color:#262626}.legal a:hover{color:#8a6914}
+<?= NAV_CSS ?>
 <?= FOOT_CSS ?>
 .wa{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 8px 24px rgba(37,211,102,.4);z-index:30}
 .wa svg{width:30px;height:30px;fill:#fff}
 </style>
 </head>
 <body>
-<header class="nav"><div class="wrap">
-  <a class="brand" href="<?= $e($base) ?>"><img src="<?= $e($base) ?>dist/brand/emblem-sm.png" alt="" width="36" height="36"><span><?= $e(SITE_NAME) ?></span></a>
-  <a class="btn" href="<?= $e($base) ?>create-my-card">Create My Card</a>
-</div></header>
+<?php siteHeader(); ?>
 
 <section class="hero wrap">
   <span class="pill">NFC + QR Smart Cards</span>

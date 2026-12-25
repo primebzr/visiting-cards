@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import * as F from 'react-icons/fa6'
 import { APP } from '../api'
 import Brand from './Brand'
+import WhatsAppFab from './WhatsAppFab'
 
 // "not found" screen for a missing page or a card that is not live: logo + a way back, never a dead end
 export default function Lost({ title = 'Page not found', text = 'This page does not exist or was moved.' }) {
@@ -16,5 +17,6 @@ export default function Lost({ title = 'Page not found', text = 'This page does 
         <Link className="btn light" to="/create-my-card"><F.FaPlus /> Create My Card</Link>
       </div>
     </div>
+    <WhatsAppFab />
   </div>
 }

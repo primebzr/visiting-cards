@@ -13,7 +13,7 @@ RewriteRule ^(README\.(txt|md)|run\.bat|router\.php)$ - [F,L,NC]
 # uploads are pictures only: nothing in uploads/ runs or opens as a page
 RewriteRule ^uploads/.*\.(php\d?|phtml|phar|html?|svg|js)$ - [F,L,NC]
 # source code, the database copy (setup/) and run.bat's downloads (.runtime/) are never served
-RewriteRule ^(frontend|setup|\.runtime)/ - [F,L]
+RewriteRule ^(frontend|setup|private|\.runtime)/ - [F,L]
 # hidden files (.gitignore, .git, .env...) are never served
 RewriteRule (^|/)\.(?!well-known/) - [F,L]
 # one address per page: /cards/ -> /cards (not for real folders)
@@ -72,6 +72,9 @@ RewriteRule ^ %1 [R=301,L,QSA]
 
 # clean URLs
 RewriteRule ^customers/?$ customers.php [L]
+RewriteRule ^(how-it-works|about-us|contact-us|faq|privacy-policy|terms-and-conditions|refund-policy)$ pages.php [L]
+# browsers and Google ask for /favicon.ico
+RewriteRule ^favicon\.ico$ dist/brand/favicon.png [L]
 RewriteRule ^blog(/.*)?$ blog.php [L]
 RewriteRule ^cards(/.*)?$ cards.php [L]
 RewriteCond %{REQUEST_FILENAME} !-f

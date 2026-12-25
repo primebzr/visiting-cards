@@ -19,7 +19,7 @@ if($path === '/sitemap.xml'){
   header('Content-Type: application/xml; charset=utf-8');
   $u = fn($loc, $mod, $pri) => '<url><loc>'.$e($loc).'</loc>'.($mod ? '<lastmod>'.date('Y-m-d', strtotime($mod)).'</lastmod>' : '').'<priority>'.$pri.'</priority></url>';
   $x = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-  foreach(SEO_PAGES as $k => [$p]) $x .= $u($site.$p, '', ['home' => '1.0', 'create' => '0.9', 'customers' => '0.8', 'blog' => '0.8'][$k] ?? '0.3');
+  foreach(SEO_PAGES as $k => [$p]) $x .= $u($site.$p, '', ['home' => '1.0', 'create' => '0.9', 'customers' => '0.8', 'blog' => '0.8', 'how' => '0.8', 'about' => '0.6', 'contact' => '0.6', 'faq' => '0.7'][$k] ?? '0.3');
   foreach(db()->query('SELECT slug, updated FROM cards WHERE '.REAL_CARDS.' ORDER BY id DESC LIMIT 45000') as $r) $x .= $u(cardUrl($r['slug']), $r['updated'], '0.7');
   foreach(db()->query("SELECT slug, updated FROM posts WHERE status='published' AND published <= NOW() ORDER BY published DESC LIMIT 5000") as $r) $x .= $u(postUrl($r['slug']), $r['updated'], '0.6');
   $x .= $u(dirUrl(), '', '0.8');
@@ -125,7 +125,7 @@ if($card){
       .'<h2>How it works</h2><ol><li>Send your details</li><li>Get your card</li><li>Customers tap &amp; save</li></ol>'
       .($faq ? '<h2>Questions people ask</h2>'.$faq : '')
       .(($bp = latestPosts(6)) ? '<h2>From our blog</h2><ul>'.implode('', array_map(fn($p) => '<li><a href="'.$e(postUrl($p['slug'])).'">'.$e($p['title']).'</a></li>', $bp)).'</ul>' : '')
-      .'<p><a href="'.$e($site.'create-my-card').'">Create My Card</a> · <a href="'.$e(dirUrl()).'">Browse cards</a> · <a href="'.$e($site.'customers').'">Our customers</a> · <a href="'.$e($site.'blog').'">Blog</a> · <a href="'.$e($site.'privacy-policy').'">Privacy</a> · <a href="'.$e($site.'terms-and-conditions').'">Terms</a></p>';
+      .'<p><a href="'.$e($site.'create-my-card').'">Create My Card</a> · <a href="'.$e(dirUrl()).'">Browse cards</a> · <a href="'.$e($site.'customers').'">Our customers</a> · <a href="'.$e($site.'blog').'">Blog</a> · <a href="'.$e($site.'how-it-works').'">How it works</a> · <a href="'.$e($site.'faq').'">FAQ</a> · <a href="'.$e($site.'about-us').'">About us</a> · <a href="'.$e($site.'contact-us').'">Contact</a> · <a href="'.$e($site.'privacy-policy').'">Privacy</a> · <a href="'.$e($site.'terms-and-conditions').'">Terms</a></p>';
   } elseif($pageKey !== false){
     $body = '<h1>'.$e(preg_replace('/\s*\|.*$/', '', $pg['title'])).'</h1><p>'.$e($desc).'</p><p><a href="'.$e($site).'">'.$e(SITE_NAME).'</a></p>';
   }

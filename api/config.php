@@ -24,10 +24,11 @@ foreach ([
   'SMTP_HOST' => 'smtp.gmail.com', 'SMTP_PORT' => 587, 'SMTP_USER' => '', 'SMTP_PASS' => '',
   'MAIL_FROM' => '',                 // sender address; empty = SMTP_USER
   'DB_HOST' => '127.0.0.1', 'DB_USER' => 'root', 'DB_PASS' => '', 'DB_NAME' => 'tiptop_cards',
+  'SUPER_EMAIL' => 'primebzr@gmail.com', // the first Super Admin (more can be added in Admin -> Team)
 ] as $k => $v) { defined($k) || define($k, $v); }
 // ====================
 
-const SCHEMA = 13; // bump when migrate() gets new steps
+const SCHEMA = 14; // bump when migrate() gets new steps
 
 function db(){
   static $db;
@@ -91,6 +92,23 @@ function migrate($db){
   $db->exec("CREATE TABLE IF NOT EXISTS slug_history(slug VARCHAR(190) PRIMARY KEY, card_id INT NOT NULL, created TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4");
   // rate limits per visitor IP (login, forms): a new browser session does not reset them
   $db->exec("CREATE TABLE IF NOT EXISTS hits(k VARCHAR(40) NOT NULL, ip VARBINARY(16) NOT NULL, t INT NOT NULL, INDEX k_ip_t(k, ip, t), INDEX t(t))");
+  // who can log in: superadmin = everything (team, SEO, Claude Help, delete, export); admin = day-to-day work.
+  // pass_hash = password (hashed); this site has its own logins, separate from any other site
+  $db->exec("CREATE TABLE IF NOT EXISTS admins(id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(190) UNIQUE, name VARCHAR(80) DEFAULT '',
+    role VARCHAR(12) DEFAULT 'admin', pass_hash VARCHAR(255) DEFAULT '', active TINYINT DEFAULT 1, last_login DATETIME NULL,
+    created TIMESTAMP DEFAULT CURRENT_TIMESTAMP) CHARACTER SET utf8mb4");
+  if(!$db->query('SELECT COUNT(*) FROM admins')->fetchColumn()){
+    $old = (string)($db->query("SELECT v FROM settings WHERE k='admin_hash'")->fetchColumn() ?: '');
+    if(!$old && ADMIN_PASS !== '') $old = password_hash(ADMIN_PASS, PASSWORD_DEFAULT);
+    $add = $db->prepare('INSERT IGNORE INTO admins(email, name, role, pass_hash) VALUES(?,?,?,?)');
+    $add->execute([strtolower(SUPER_EMAIL), 'Super Admin', 'superadmin', '']);
+    $add->execute([strtolower(ADMIN_USER), 'Admin', 'admin', $old]);
+  }
+  // Claude Help: the Super Admin writes what to fix or build; Claude reads it over SSH (php setup/claude-help.php) and answers
+  $db->exec("CREATE TABLE IF NOT EXISTS claude_help(id INT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(160) NOT NULL, body TEXT NOT NULL,
+    page_url VARCHAR(255) NOT NULL DEFAULT '', priority VARCHAR(10) NOT NULL DEFAULT 'normal', status VARCHAR(12) NOT NULL DEFAULT 'open',
+    files TEXT NULL, claude_note TEXT NULL, created_by INT NOT NULL DEFAULT 0, created_at INT NOT NULL, updated_at INT NOT NULL DEFAULT 0,
+    fixed_at INT NOT NULL DEFAULT 0, INDEX st_id(status, id)) CHARACTER SET utf8mb4");
   $db->prepare("REPLACE INTO settings VALUES('schema', ?)")->execute([SCHEMA]);
 }
 

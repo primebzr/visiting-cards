@@ -21,14 +21,20 @@ function siteHead(array $m){
     .$seo['headCode']
     .'<link rel="icon" href="'.$e($base).'dist/brand/favicon.png"><meta name="theme-color" content="#f5ecd9">'
     .'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cinzel:wght@700&display=swap" rel="stylesheet">'
-    .'<style>'.SITE_CSS.FOOT_CSS.'</style>'.($m['extra'] ?? '').'</head><body>';
+    .'<style>'.SITE_CSS.NAV_CSS.FOOT_CSS.'</style>'.($m['extra'] ?? '').'</head><body>';
 }
 
+// website menu (same as the app pages' header)
+const SITE_MENU = [['', 'Home'], ['how-it-works', 'How it works'], ['customers', 'Card designs'], ['blog', 'Blog'], ['about-us', 'About'], ['contact-us', 'Contact']];
 function siteHeader(){
   $site = origin().basePath(); $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+  $here = explode('/', trim(substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen(basePath()) - 1), '/'))[0];
   echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'" aria-label="'.$e(SITE_NAME).' home"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
-    .'<nav><a class="hide-s" href="'.$e($site).'">Home</a><a class="hide-s" href="'.$e($site).'cards">Cards</a><a href="'.$e($site).'blog">Blog</a>'
-    .'<a class="btn" href="'.$e($site).'create-my-card">Create My Card</a></nav></div></header>';
+    .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.($here === $m[0] ? ' class="on" aria-current="page"' : '').'>'.$m[1].'</a>', SITE_MENU))
+    .'<a class="btn menu-cta" href="'.$e($site).'create-my-card">Create My Card</a></nav>'
+    .'<a class="btn top-cta" href="'.$e($site).'create-my-card">Create My Card</a>'
+    .'<button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu" onclick="var o=document.body.classList.toggle(\'menu-open\');this.setAttribute(\'aria-expanded\',o)">'
+    .'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></header>';
 }
 
 // breadcrumb trail: [[name, url], ...] - the last one is the current page
@@ -60,7 +66,8 @@ function siteFooterHtml(){
     .'<div class="sfoot-brand"><a class="sfoot-logo" href="'.$e($site).'"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
       .'<p>Smart NFC &amp; QR digital visiting cards for shops, clinics, professionals and service businesses.</p>'
       .'<a class="sfoot-btn" href="'.$e($site).'create-my-card">Create My Card</a></div>'
-    .'<nav><b>Explore</b>'.$link('', 'Home').$link('cards', 'All cards').$link('blog', 'Blog').$link('create-my-card', 'Create My Card').'</nav>'
+    .'<nav><b>Explore</b>'.$link('how-it-works', 'How it works').$link('customers', 'Card designs').$link('cards', 'All cards').$link('blog', 'Blog').$link('faq', 'FAQ').'</nav>'
+    .'<nav><b>Company</b>'.$link('about-us', 'About us').$link('contact-us', 'Contact us').$link('create-my-card', 'Create My Card').'</nav>'
     .'<nav><b>Policies</b>'.$link('privacy-policy', 'Privacy Policy').$link('terms-and-conditions', 'Terms &amp; Conditions').$link('refund-policy', 'Refund Policy').'</nav>'
     .'<div class="sfoot-contact"><b>Contact</b><a href="https://wa.me/'.$e(SITE_WHATSAPP).'" target="_blank" rel="noopener">WhatsApp '.$e($phone).'</a>'
       .($org['email'] ? '<a href="mailto:'.$e($org['email']).'">'.$e($org['email']).'</a>' : '').($social ? '<div class="sfoot-social">'.$social.'</div>' : '').'</div>'
@@ -73,7 +80,7 @@ function siteFooter(){ echo siteFooterHtml().'</body></html>'; }
 // footer styles (also used by customers.php, which has its own page styles)
 const FOOT_CSS = <<<'CSS'
 .sfoot{background:#f5ecd9;border-top:1px solid rgba(125,97,22,.22);color:#6b6b6b;font:14.5px/1.6 Inter,system-ui,sans-serif}
-.sfoot-in{max-width:1140px;margin:0 auto;padding:44px 16px 34px;display:grid;grid-template-columns:1.5fr 1fr 1fr 1.2fr;gap:28px 40px}
+.sfoot-in{max-width:1140px;margin:0 auto;padding:44px 16px 34px;display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr 1.2fr;gap:28px 36px}
 .sfoot-logo{display:flex;align-items:center;gap:8px;text-decoration:none;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:18px;color:#7d6116}
 .sfoot-brand p{margin:12px 0 16px;max-width:320px}
 .sfoot-btn{display:inline-flex;padding:9px 16px;border-radius:10px;background:linear-gradient(135deg,#c9a02c,#a57d18 55%,#7d6116);color:#fff!important;font-weight:700;font-size:13.5px;text-decoration:none}
@@ -87,9 +94,9 @@ const FOOT_CSS = <<<'CSS'
 .sfoot-bar{border-top:1px solid rgba(125,97,22,.22);padding:16px 0 calc(16px + env(safe-area-inset-bottom,0px));font-size:13.5px}
 .sfoot-bar>div{max-width:1140px;margin:0 auto;padding:0 96px 0 16px;display:flex;flex-wrap:wrap;gap:6px 14px}
 .sfoot-bar a{color:#8a6914;font-weight:600;text-decoration:none}
-@media (max-width:860px){.sfoot-in{grid-template-columns:1fr 1fr}.sfoot-brand{grid-column:1/-1}}
+@media (max-width:860px){.sfoot-in{grid-template-columns:1fr 1fr 1fr}.sfoot-brand{grid-column:1/-1}}
 @media (max-width:560px){
-  .sfoot-in{padding-block:34px 26px;gap:26px 18px;text-align:center}
+  .sfoot-in{grid-template-columns:1fr 1fr;padding-block:34px 26px;gap:26px 18px;text-align:center}
   .sfoot-brand,.sfoot-contact{grid-column:1/-1;display:flex;flex-direction:column;align-items:center}
   .sfoot-brand p{margin-inline:auto}
   .sfoot nav{align-items:center}
@@ -105,12 +112,7 @@ body{margin:0;font:16px/1.65 Inter,system-ui,-apple-system,'Segoe UI',sans-serif
 a{color:var(--gold)}
 img{max-width:100%}
 .wrap{max-width:1140px;margin:0 auto;padding-inline:16px}
-.top{position:sticky;top:0;z-index:20;background:rgba(245,236,217,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
-.brand{display:flex;align-items:center;gap:8px;text-decoration:none;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:18px;color:var(--ink)}
-.brand img{width:36px;height:auto}
-.top nav{display:flex;align-items:center;gap:14px}
-.top nav a{text-decoration:none;font-weight:600;font-size:14.5px;color:var(--ink)}
+
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 18px;border-radius:12px;background:var(--grad);color:#fff!important;text-decoration:none;border:0;cursor:pointer;font:inherit;font-weight:700;white-space:nowrap;box-shadow:0 6px 16px rgba(125,97,22,.25)}
 .btn.light{background:#fff;color:var(--gold)!important;border:1px solid var(--line);box-shadow:none}
 .crumbs{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 0;padding:0;list-style:none;font-size:13.5px;color:var(--muted)}
@@ -132,6 +134,28 @@ h2.sec{font-family:Cinzel,Georgia,serif;color:var(--ink);font-size:24px;margin:3
 .cta p{margin:4px 0 0;color:#cfc3a6;font-size:14.5px}
 .wa{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;background:#25d366;display:grid;place-items:center;box-shadow:0 8px 24px rgba(37,211,102,.4);z-index:30}
 .wa svg{width:30px;height:30px;fill:#fff}
-@media (max-width:420px){.brand span{display:none}.top nav .btn{padding:9px 14px;font-size:14px}}
-@media (max-width:600px){.top nav .hide-s{display:none}.grid{grid-template-columns:1fr}.cta{padding:18px}}
+@media (max-width:600px){.grid{grid-template-columns:1fr}.cta{padding:18px}}
+CSS;
+
+// header + menu styles (also used by customers.php)
+const NAV_CSS = <<<'CSS'
+.top{position:sticky;top:0;z-index:20;background:#f5ecd9;border-bottom:1px solid rgba(125,97,22,.22)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.brand{display:flex;align-items:center;gap:8px;text-decoration:none;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:18px;color:#1f1708}
+.brand img{width:36px;height:auto}
+.top .wrap{position:relative}
+.menu{display:flex;align-items:center;gap:4px;margin-left:auto}
+.menu a:not(.btn){padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14.5px;color:#1f1708}
+.menu a:not(.btn):hover,.menu a.on{background:rgba(201,160,44,.16);color:#7d6116}
+.menu-cta{display:none!important}
+.top-cta{margin-left:8px}
+.burger{display:none;width:44px;height:44px;border:1px solid rgba(125,97,22,.22);border-radius:12px;background:#fff;color:#1f1708;place-items:center;cursor:pointer}
+@media (max-width:960px){
+  .burger{display:grid}.top-cta{margin-left:auto}
+  .menu{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:2px;padding:10px 16px 16px;background:#fffdf8;border-bottom:1px solid rgba(125,97,22,.22);box-shadow:0 18px 30px rgba(60,40,10,.12)}
+  .menu-open .menu{display:flex}
+  .menu a:not(.btn){padding:13px 12px;font-size:16px}
+  .menu-cta{display:inline-flex!important;margin-top:8px;padding:13px}
+}
+@media (max-width:420px){.top-cta{display:none}.burger{margin-left:auto}}
 CSS;

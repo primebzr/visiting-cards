@@ -16,7 +16,6 @@ const Home = lazy(() => import('./pages/Home'))
 const Admin = lazy(() => import('./pages/Admin'))
 const OwnerFill = lazy(() => import('./pages/OwnerFill'))
 const Login = lazy(() => import('./pages/Login'))
-const Policy = lazy(() => import('./pages/Policy'))
 const Start = lazy(() => import('./pages/Start'))
 
 // keep the install prompt for our own "Add to Home Screen" button
@@ -44,7 +43,6 @@ createRoot(document.getElementById('root')).render(
         <Route path="/fill/:token" element={<OwnerFill />} />
         <Route path="/dashboard/*" element={<Navigate to="/" replace />} />
         <Route path="/create-my-card" element={<Start />} />
-        {['/privacy-policy', '/terms-and-conditions', '/refund-policy'].map(p => <Route key={p} path={p} element={<Policy />} />)}
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

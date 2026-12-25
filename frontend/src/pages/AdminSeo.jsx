@@ -3,7 +3,7 @@ import * as F from 'react-icons/fa6'
 import { api, shrink } from '../api'
 import SeoPreview from '../components/SeoPreview'
 
-const PAGES = { home: 'Home page', create: 'Create My Card', customers: 'Customers page', blog: 'Blog', privacy: 'Privacy Policy', terms: 'Terms & Conditions', refund: 'Refund Policy' }
+const PAGES = { home: 'Home page', create: 'Create My Card', customers: 'Customers page', blog: 'Blog', how: 'How it works', about: 'About us', contact: 'Contact us', faq: 'FAQ', privacy: 'Privacy Policy', terms: 'Terms & Conditions', refund: 'Refund Policy' }
 const TABS = [['pages', 'Pages', F.FaFileLines], ['google', 'Google & tracking', F.FaGoogle], ['business', 'Business info', F.FaStore], ['faq', 'FAQ', F.FaCircleQuestion]]
 const ORG = [['name', 'Business name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address'], ['city', 'City'], ['state', 'State'], ['pincode', 'PIN code'],
   ['instagram', 'Instagram page link'], ['facebook', 'Facebook page link'], ['youtube', 'YouTube channel link'], ['linkedin', 'LinkedIn page link']]

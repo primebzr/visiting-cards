@@ -10,3 +10,6 @@
 /frontend/node_modules/
 /.runtime/
 *.log
+
+# Claude Help attachments (Super Admin uploads) - server only
+/private/

@@ -17,18 +17,25 @@ export default function SiteFooter() {
           <p>Smart NFC &amp; QR digital visiting cards for shops, clinics, professionals and service businesses.</p>
           <Link className="btn sm" to="/create-my-card"><F.FaIdCard /> Create My Card</Link>
         </div>
-        <nav aria-label="Quick links">
+        <nav aria-label="Explore">
           <b>Explore</b>
-          <Link to="/">Home</Link>
+          <a href={`${APP.base}how-it-works`}>How it works</a>
+          <a href={`${APP.base}customers`}>Card designs</a>
           <a href={`${APP.base}cards`}>All cards</a>
           <a href={`${APP.base}blog`}>Blog</a>
+          <a href={`${APP.base}faq`}>FAQ</a>
+        </nav>
+        <nav aria-label="Company">
+          <b>Company</b>
+          <a href={`${APP.base}about-us`}>About us</a>
+          <a href={`${APP.base}contact-us`}>Contact us</a>
           <Link to="/create-my-card">Create My Card</Link>
         </nav>
         <nav aria-label="Policies">
           <b>Policies</b>
-          <Link to="/privacy-policy">Privacy Policy</Link>
-          <Link to="/terms-and-conditions">Terms &amp; Conditions</Link>
-          <Link to="/refund-policy">Refund Policy</Link>
+          <a href={`${APP.base}privacy-policy`}>Privacy Policy</a>
+          <a href={`${APP.base}terms-and-conditions`}>Terms &amp; Conditions</a>
+          <a href={`${APP.base}refund-policy`}>Refund Policy</a>
         </nav>
         <div className="s-foot-contact">
           <b>Contact</b>

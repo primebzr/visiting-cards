@@ -25,7 +25,29 @@ function out($d, $code = 200){
   exit;
 }
 function fail($msg, $code = 400){ out(['error' => $msg], $code); }
-function needAdmin(){ if(empty($_SESSION['admin'])) fail('Please login', 401); }
+function needAdmin(){ if(empty($_SESSION['admin']) || empty($_SESSION['role'])) fail('Please login', 401); }
+function isSuper(){ return ($_SESSION['role'] ?? '') === 'superadmin'; }
+function needSuper(){ needAdmin(); if(!isSuper()) fail('Only the Super Admin can do this.', 403); }
+const CH_DIR = __DIR__.'/../private/claude-help/';
+function chOut($r){ return ['id' => (int)$r['id'], 'title' => $r['title'], 'body' => $r['body'], 'page' => $r['page_url'], 'priority' => $r['priority'],
+  'status' => $r['status'], 'note' => (string)$r['claude_note'], 'files' => json_decode((string)$r['files'], true) ?: [],
+  'created' => date('Y-m-d H:i', (int)$r['created_at']), 'updated' => $r['updated_at'] ? date('Y-m-d H:i', (int)$r['updated_at']) : '']; }
+// pictures / PDFs attached to a Claude Help query (kept outside the website folder's public paths)
+function chFiles(){
+  $out = [];
+  if(empty($_FILES['files']['name']) || !is_array($_FILES['files']['name'])) return $out;
+  if(!is_dir(CH_DIR)) mkdir(CH_DIR, 0750, true);
+  foreach($_FILES['files']['name'] as $i => $name){
+    if(count($out) >= 6 || $_FILES['files']['error'][$i] !== UPLOAD_ERR_OK) continue;
+    if($_FILES['files']['size'][$i] > 8 * 1024 * 1024) fail('A file is bigger than 8 MB.');
+    $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'application/pdf' => 'pdf'][mime_content_type($_FILES['files']['tmp_name'][$i])] ?? '';
+    if(!$ext) fail('Only pictures (JPG, PNG, WEBP) and PDF files can be attached.');
+    $f = bin2hex(random_bytes(10)).'.'.$ext;
+    move_uploaded_file($_FILES['files']['tmp_name'][$i], CH_DIR.$f);
+    $out[] = ['file' => $f, 'name' => mb_substr(basename((string)$name), 0, 80)];
+  }
+  return $out;
+}
 // card the owner opens from the private link admin shared (only while it is not live yet)
 function inviteCard($token){
   if(!preg_match('/^[a-f0-9]{32}$/', (string)$token)) fail('This link is not valid', 404);
@@ -239,18 +261,22 @@ switch($_GET['r'] ?? ''){
 
 // ---------- public ----------
 case 'config':
-  out(['siteName' => SITE_NAME, 'csrf' => csrf(), 'admin' => !empty($_SESSION['admin']), 'baseDomain' => BASE_DOMAIN]);
+  out(['siteName' => SITE_NAME, 'csrf' => csrf(), 'admin' => !empty($_SESSION['admin']) && !empty($_SESSION['role']), 'baseDomain' => BASE_DOMAIN,
+    'role' => $_SESSION['role'] ?? '', 'me' => ['name' => $_SESSION['name'] ?? '', 'email' => $_SESSION['email'] ?? '']]);
 
 // ---------- admin login ----------
 case 'login':
   throttle('login', 10);
-  $h = setting('admin_hash');
-  $okPass = $h ? password_verify((string)($in['password'] ?? ''), $h) : (ADMIN_PASS !== '' && hash_equals(ADMIN_PASS, (string)($in['password'] ?? '')));
-  if(strtolower(trim((string)($in['login'] ?? ''))) !== strtolower(ADMIN_USER) || !$okPass) fail('Wrong email or password', 401);
+  $email = strtolower(trim((string)($in['login'] ?? ''))); $pw = (string)($in['password'] ?? '');
+  $q = db()->prepare('SELECT * FROM admins WHERE email=? AND active=1'); $q->execute([$email]);
+  $u = $q->fetch(); $ok = false;
+  if($u && $pw !== '') $ok = $u['pass_hash'] !== '' && password_verify($pw, $u['pass_hash']);
+  if(!$ok){ logAct('login', 'Failed login for '.mb_substr($email, 0, 80).' from '.($_SERVER['REMOTE_ADDR'] ?? 'unknown')); fail('Wrong email or password', 401); }
   session_regenerate_id(true);
-  $_SESSION['admin'] = 1;
-  logAct('login', 'Admin logged in from '.($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
-  out(['ok' => 1]);
+  $_SESSION['admin'] = (int)$u['id']; $_SESSION['role'] = $u['role']; $_SESSION['name'] = $u['name']; $_SESSION['email'] = $u['email'];
+  db()->prepare('UPDATE admins SET last_login=NOW() WHERE id=?')->execute([$u['id']]);
+  logAct('login', ($u['role'] === 'superadmin' ? 'Super Admin ' : 'Admin ').$u['email'].' logged in from '.($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+  out(['ok' => 1, 'role' => $u['role']]);
 
 // ---------- owner fills in their card from the private link ----------
 case 'request': // "Create My Card": the owner's details become a card request - admin picks the business type, checks it and approves
@@ -375,6 +401,7 @@ case 'tList': // admin: 20 per page, filter by status
 case 'tSet':
   needAdmin();
   $id = (int)($in['id'] ?? 0); $act = $in['action'] ?? '';
+  if($act === 'delete') needSuper();
   if($act === 'delete'){
     $q = db()->prepare('SELECT photo,photos FROM testimonials WHERE id=?'); $q->execute([$id]);
     if($r = $q->fetch()) foreach(array_merge([$r['photo']], json_decode($r['photos'] ?? '[]', true) ?: []) as $f) delFile($f);
@@ -482,11 +509,19 @@ case 'dash': // admin home: counts for the badges + what needs attention
     'activity' => array_map(fn($r) => ['type' => $r['type'], 'text' => $r['text'], 'created' => $r['created'], 'card' => (($c = json_decode($r['data'] ?? '{}', true) ?: [])['business'] ?? '') ?: ($c['name'] ?? '')],
       db()->query('SELECT a.*, c.data FROM activity a LEFT JOIN cards c ON c.id=a.card_id ORDER BY a.id DESC LIMIT 7')->fetchAll()),
     'top' => array_map($brief, db()->query("SELECT * FROM cards WHERE status='approved' ORDER BY views DESC LIMIT 5")->fetchAll()),
-  ]);
+  ] + (isSuper() ? ['super' => [
+    'team' => array_map(fn($r) => ['email' => $r['email'], 'name' => $r['name'], 'role' => $r['role'], 'active' => (int)$r['active'], 'lastLogin' => $r['last_login']],
+      db()->query('SELECT email, name, role, active, last_login FROM admins ORDER BY role DESC, id')->fetchAll()),
+    'claudeOpen' => $one("SELECT COUNT(*) FROM claude_help WHERE status IN ('open','working')"),
+    'claudeFixed' => $one("SELECT COUNT(*) FROM claude_help WHERE status='fixed'"),
+    'failedLogins' => $one("SELECT COUNT(*) FROM activity WHERE type='login' AND text LIKE 'Failed login%' AND created > NOW() - INTERVAL 1 DAY"),
+    'posts' => $one("SELECT COUNT(*) FROM posts WHERE status='published'"),
+    'cardsTotal' => $one('SELECT COUNT(*) FROM cards'),
+  ]] : []));
 
-case 'activity': // admin: the activity log, 30 per page, newest first; ?f=type
-  needAdmin();
-  $types = ['enquiry', 'review', 'request', 'owner', 'card', 'blog', 'login'];
+case 'activity': // Super Admin: the activity log, 30 per page, newest first; ?f=type
+  needSuper();
+  $types = ['enquiry', 'review', 'request', 'owner', 'card', 'blog', 'login', 'claude'];
   $f = in_array($_GET['f'] ?? '', $types) ? $_GET['f'] : '';
   $per = 30; $pg = max(1, (int)($_GET['p'] ?? 1));
   $q = db()->prepare("SELECT a.*, c.slug, c.data cdata, e.type etype, e.name ename, e.phone ephone, e.email eemail, e.details edet, e.status estatus
@@ -513,6 +548,7 @@ case 'enqList': // admin: 20 per page
 case 'enqSet':
   needAdmin();
   $id = (int)($in['id'] ?? 0);
+  if(($in['status'] ?? '') === 'delete') needSuper();
   if(($in['status'] ?? '') === 'delete') db()->prepare('DELETE FROM enquiries WHERE id=?')->execute([$id]);
   elseif(in_array($in['status'] ?? '', ENQ_STATUSES)) db()->prepare('UPDATE enquiries SET status=? WHERE id=?')->execute([$in['status'], $id]);
   out(['ok' => 1]);
@@ -545,7 +581,11 @@ case 'manifest': // a card (?slug=), the admin panel (?app=admin) or the website
        ['src' => $base.'dist/brand/app-icon.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any']];
   $man = ['id' => $start, 'name' => $name, 'short_name' => $app ? $apps[$app][2] : mb_substr($name, 0, 14), 'description' => $d['tagline'] ?? 'Digital visiting cards',
     'start_url' => $start, 'scope' => $c ? $start : $base, 'display' => 'standalone', 'orientation' => $app ? 'any' : 'portrait',
-    'background_color' => $app ? '#f6f2ea' : '#ffffff', 'theme_color' => ($d['primary'] ?? '') ?: ($app ? '#f6f2ea' : '#0b3a8f'), 'icons' => $icons];
+    'background_color' => $app ? '#f6f2ea' : ($c ? '#ffffff' : '#fffdf8'), 'theme_color' => ($d['primary'] ?? '') ?: ($app ? '#f6f2ea' : '#f5ecd9'), 'icons' => $icons,
+    'lang' => 'en-IN', 'dir' => 'ltr', 'categories' => ['business', 'productivity']];
+  // long-press menu on the installed website's icon
+  if(!$c && !$app) $man['shortcuts'] = array_map(fn($s) => ['name' => $s[0], 'url' => $base.$s[1], 'icons' => [$icons[0]]],
+    [['Create My Card', 'create-my-card'], ['Browse cards', 'cards'], ['Blog', 'blog'], ['Contact us', 'contact-us']]);
   // long-press menu on the installed admin app's icon
   if($app === 'admin') $man['shortcuts'] = array_map(fn($s) => ['name' => $s[0], 'url' => $base.'admin/'.$s[1], 'icons' => $icons], [['New card', 'new'], ['New requests', 'cards?f=request'], ['Enquiries', 'enquiries']]);
   header('Content-Type: application/manifest+json');
@@ -605,6 +645,7 @@ case 'save':
 case 'bulk':
   needAdmin();
   $ids = array_map('intval', (array)($in['ids'] ?? [])); $act = $in['action'] ?? '';
+  if($act === 'delete') needSuper();
   foreach($ids as $id){
     if($act === 'delete'){
       $q = db()->prepare('SELECT data FROM cards WHERE id=?'); $q->execute([$id]);
@@ -674,7 +715,7 @@ case 'postSave': // multipart: post = JSON fields, cover = image file, removeCov
   out(['ok' => 1, 'id' => $id, 'slug' => $slug, 'url' => postUrl($slug)]);
 
 case 'postDelete':
-  needAdmin();
+  needSuper();
   $q = db()->prepare('SELECT * FROM posts WHERE id=?'); $q->execute([(int)($in['id'] ?? 0)]);
   if($p = $q->fetch()){
     delFile($p['cover']);
@@ -691,12 +732,12 @@ case 'blogImg': // a picture inside a post (from the editor)
   out(['url' => basePath().'uploads/'.$name]);
 
 case 'seoGet': // Admin -> SEO: the settings in use + the defaults (shown as placeholders)
-  needAdmin();
+  needSuper();
   $paths = array_map(fn($p) => origin().basePath().$p[0], SEO_PAGES);
   out(['seo' => seoSettings(), 'defaults' => seoDefaults(), 'urls' => $paths, 'site' => origin().basePath(), 'ogUrl' => seoSettings()['ogImage'] ? origin().basePath().'uploads/'.seoSettings()['ogImage'] : '']);
 
 case 'seoSave':
-  needAdmin();
+  needSuper();
   $o = seoClean(json_decode($_POST['seo'] ?? '', true) ?: []);
   $old = seoSettings()['ogImage'];
   if(!empty($_FILES['ogImage']) && $_FILES['ogImage']['error'] !== UPLOAD_ERR_NO_FILE) $o['ogImage'] = uploadOne($_FILES['ogImage']);
@@ -704,14 +745,100 @@ case 'seoSave':
   db()->prepare("REPLACE INTO settings VALUES('seo', ?)")->execute([json_encode($o, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
   out(['ok' => 1]);
 
-case 'password':
+case 'password': // own password
   needAdmin();
   throttle('password', 10);
-  $h = setting('admin_hash'); $cp = (string)($in['cp'] ?? '');
-  if(!($h ? password_verify($cp, $h) : (ADMIN_PASS !== '' && hash_equals(ADMIN_PASS, $cp)))) fail('Your current password is not right');
+  $q = db()->prepare('SELECT pass_hash FROM admins WHERE id=?'); $q->execute([$_SESSION['admin']]);
+  if(!password_verify((string)($in['cp'] ?? ''), (string)$q->fetchColumn())) fail('Your current password is not right');
   if(strlen((string)($in['np'] ?? '')) < 8) fail('Password must be at least 8 characters');
-  db()->prepare("REPLACE INTO settings VALUES('admin_hash', ?)")->execute([password_hash($in['np'], PASSWORD_DEFAULT)]);
+  db()->prepare('UPDATE admins SET pass_hash=? WHERE id=?')->execute([password_hash($in['np'], PASSWORD_DEFAULT), $_SESSION['admin']]);
   out(['ok' => 1]);
+
+// ---------- Super Admin: team ----------
+case 'team':
+  needSuper();
+  $rows = db()->query('SELECT id, email, name, role, active, last_login, created, pass_hash <> \'\' has_pw FROM admins ORDER BY role DESC, id')->fetchAll();
+  foreach($rows as &$r){ $r['id'] = (int)$r['id']; $r['active'] = (int)$r['active']; $r['hasPw'] = (bool)$r['has_pw']; unset($r['has_pw']); }
+  out(['items' => $rows, 'me' => (int)$_SESSION['admin']]);
+
+case 'teamSave': // add / edit a login: email, name, role, active, password (needed for a new login; empty = keep)
+  needSuper();
+  $id = (int)($in['id'] ?? 0);
+  $email = strtolower(trim((string)($in['email'] ?? '')));
+  if(!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Enter a valid email.');
+  $role = ($in['role'] ?? '') === 'superadmin' ? 'superadmin' : 'admin';
+  $active = empty($in['active']) ? 0 : 1;
+  if($id === (int)$_SESSION['admin'] && ($role !== 'superadmin' || !$active)) fail('You cannot remove your own Super Admin access.');
+  $name = mb_substr(trim((string)($in['name'] ?? '')), 0, 80);
+  $pw = (string)($in['password'] ?? '');
+  if($pw !== '' && strlen($pw) < 8) fail('Password must be at least 8 characters.');
+  if($id){
+    db()->prepare('UPDATE admins SET email=?, name=?, role=?, active=? WHERE id=?')->execute([$email, $name, $role, $active, $id]);
+  } else {
+    if($pw === '') fail('Set a password for the new login.');
+    db()->prepare('INSERT INTO admins(email, name, role, active) VALUES(?,?,?,?)')->execute([$email, $name, $role, $active]);
+    $id = (int)db()->lastInsertId();
+  }
+  if($pw !== '') db()->prepare('UPDATE admins SET pass_hash=? WHERE id=?')->execute([password_hash($pw, PASSWORD_DEFAULT), $id]);
+  logAct('login', 'Team: '.$email.' saved as '.$role.($active ? '' : ' (blocked)').' by '.($_SESSION['email'] ?? ''));
+  out(['ok' => 1, 'id' => $id]);
+
+case 'teamDelete':
+  needSuper();
+  $id = (int)($in['id'] ?? 0);
+  if($id === (int)$_SESSION['admin']) fail('You cannot delete yourself.');
+  $q = db()->prepare('SELECT email FROM admins WHERE id=?'); $q->execute([$id]);
+  if($em = $q->fetchColumn()){ db()->prepare('DELETE FROM admins WHERE id=?')->execute([$id]); logAct('login', 'Team: '.$em.' removed by '.($_SESSION['email'] ?? '')); }
+  out(['ok' => 1]);
+
+// ---------- Super Admin: Claude Help ----------
+case 'chList':
+  needSuper();
+  $rows = db()->query("SELECT * FROM claude_help ORDER BY FIELD(status, 'open', 'working', 'fixed', 'closed'), id DESC LIMIT 200")->fetchAll();
+  $counts = array_map('intval', db()->query('SELECT status, COUNT(*) FROM claude_help GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR));
+  out(['items' => array_map('chOut', $rows), 'counts' => $counts]);
+
+case 'chAdd': // multipart: title, body, priority, page, files[]
+  needSuper();
+  throttle('chAdd', 60);
+  $title = mb_substr(trim((string)($_POST['title'] ?? '')), 0, 160);
+  $body = mb_substr(trim((string)($_POST['body'] ?? '')), 0, 8000);
+  if($title === '' || $body === '') fail('Write a short title and what you want.');
+  $pri = in_array($_POST['priority'] ?? '', ['urgent', 'normal', 'low']) ? $_POST['priority'] : 'normal';
+  $files = chFiles();
+  db()->prepare('INSERT INTO claude_help(title, body, page_url, priority, files, claude_note, created_by, created_at) VALUES(?,?,?,?,?,\'\',?,?)')
+    ->execute([$title, $body, mb_substr(trim((string)($_POST['page'] ?? '')), 0, 255), $pri, json_encode($files), (int)$_SESSION['admin'], time()]);
+  $id = (int)db()->lastInsertId();
+  logAct('claude', '#'.$id.' '.$title);
+  out(['ok' => 1, 'id' => $id]);
+
+case 'chReply': // a follow-up on a query: added under it and the query opens again
+  needSuper();
+  $id = (int)($_POST['id'] ?? 0);
+  $text = mb_substr(trim((string)($_POST['text'] ?? '')), 0, 4000);
+  if($text === '') fail('Write your reply.');
+  $q = db()->prepare('SELECT * FROM claude_help WHERE id=?'); $q->execute([$id]);
+  $r = $q->fetch() ?: fail('Not found', 404);
+  $files = array_merge(json_decode((string)$r['files'], true) ?: [], chFiles());
+  db()->prepare("UPDATE claude_help SET body=CONCAT(body, ?), files=?, status='open', updated_at=? WHERE id=?")
+    ->execute(["\n\n--- Reply (".date('d M Y, h:i A').") ---\n".$text, json_encode($files), time(), $id]);
+  logAct('claude', '#'.$id.' reply: '.mb_substr($text, 0, 80));
+  out(['ok' => 1]);
+
+case 'chStatus': // the Super Admin closes a query (or opens it again)
+  needSuper();
+  $st = in_array($in['status'] ?? '', ['open', 'closed']) ? $in['status'] : fail('Bad status');
+  db()->prepare('UPDATE claude_help SET status=?, updated_at=? WHERE id=?')->execute([$st, time(), (int)($in['id'] ?? 0)]);
+  out(['ok' => 1]);
+
+case 'chFile': // an attached file, only for the Super Admin
+  needSuper();
+  $f = (string)($_GET['f'] ?? '');
+  if(!preg_match('/^[a-f0-9]{20}\.(jpg|png|webp|pdf)$/', $f, $m) || !is_file(CH_DIR.$f)) fail('Not found', 404);
+  header('Content-Type: '.['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'pdf' => 'application/pdf'][$m[1]]);
+  header('Cache-Control: private, max-age=3600');
+  readfile(CH_DIR.$f);
+  exit;
 
 case 'invite': // admin: the private link the owner uses to fill in their card (made once per card)
   needAdmin();
@@ -723,7 +850,7 @@ case 'invite': // admin: the private link the owner uses to fill in their card (
   out(['link' => origin().basePath().'fill/'.$t, 'phone' => preg_replace('/\D/', '', ($d['whatsapp'] ?? '') ?: ($d['phone'] ?? ''))]);
 
 case 'csv':
-  needAdmin();
+  needSuper();
   $cols = ['name','title','business','phone','whatsapp','email','website','address','theme'];
   header('Content-Type: text/csv; charset=utf-8');
   header('Content-Disposition: attachment; filename=cards.csv');

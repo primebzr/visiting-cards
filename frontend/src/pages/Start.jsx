@@ -5,7 +5,7 @@ import { APP, api, cardFormData, shrink } from '../api'
 import { businessOf } from '../businesses'
 import BizSelect from '../components/BizSelect'
 import { dataToFile, fileToData, useDraft } from '../draft'
-import Brand from '../components/Brand'
+import SiteHeader from '../components/SiteHeader'
 import SiteFooter from '../components/SiteFooter'
 import WhatsAppFab from '../components/WhatsAppFab'
 import './landing.css'
@@ -17,7 +17,7 @@ const STEPS = [
   [F.FaCircleCheck, 'Your card goes live', 'On your own link, ready to share'],
   [F.FaIdCard, 'Get your NFC card', 'Tap it on any phone to share your card'],
 ]
-const PARTS = [[F.FaUser, 'You'], [F.FaAddressBook, 'Contact'], [F.FaStore, 'Services'], [F.FaShareNodes, 'Finish']]
+const PARTS = [[F.FaUser, 'You'], [F.FaAddressBook, 'Contact'], [F.FaStore, 'Services']]
 // t = private token of the request saved on our server; _photo / _logo = picked images as data URLs (so they stay in the draft),
 // _photoUp / _logoUp = the image last uploaded (not sent again)
 const EMPTY = { step: 0, t: '', name: '', title: '', business: '', businessType: '', askType: '', phone: '', whatsapp: '', email: '', website: '', address: '', mapUrl: '',
@@ -37,7 +37,7 @@ export default function Start() {
   latest.current = f
   const queue = useRef(Promise.resolve())
   const set = k => e => { const x = e.target.value; setF(v => ({ ...v, [k]: x })) }
-  const step = f.step
+  const step = Math.min(f.step, PARTS.length - 1) // older drafts could be on a 4th step
   const last = step === PARTS.length - 1
   useEffect(() => { document.title = APP.titles?.create || `Create My Card - ${APP.siteName}` }, [])
 
@@ -102,7 +102,7 @@ export default function Start() {
 
   return (
     <div className="site lp start">
-      <header className="s-nav"><div className="wrap"><Brand /><Link className="btn sm light" to="/"><F.FaArrowLeft /> Home</Link></div></header>
+      <SiteHeader />
       <main className="wrap start-in">
         {sent ? <div className="auth auth-page sf-done anim-up">
           <span className="sf-ok"><F.FaCircleCheck /></span>
@@ -114,7 +114,8 @@ export default function Start() {
 
         : <form ref={form} className="auth auth-page sf anim-up" onSubmit={next}>
           <h1 className="sf-title">Create My Card</h1>
-          <ol className="sf-steps">
+          <p className="sf-lead">Step {step + 1} of {PARTS.length} · takes about 2 minutes · only fields with * are needed</p>
+          <ol className="sf-steps" style={{ '--n': PARTS.length }}>
             {PARTS.map(([I, t], i) => <li key={t} className={i === step ? 'on' : i < step ? 'done' : ''}>
               <button type="button" disabled={i > step} onClick={() => go(i)} aria-label={`Step ${i + 1}: ${t}`}>{i < step ? <F.FaCheck /> : <I />}</button><span>{t}</span>
             </li>)}
@@ -134,21 +135,24 @@ export default function Start() {
               <label className="f"><span>WhatsApp number</span><input type="tel" placeholder="Only if different from mobile" value={f.whatsapp} onChange={set('whatsapp')} /></label>
               <label className="f"><span>Email</span><input type="email" autoComplete="email" maxLength={120} placeholder="Enquiries from your card come here" value={f.email} onChange={set('email')} /></label>
               <label className="f"><span>Address / city *</span><input required maxLength={200} placeholder="Shop no., area, city" value={f.address} onChange={set('address')} /></label>
-              <label className="f"><span>Google Maps link</span><input maxLength={300} placeholder="Optional" value={f.mapUrl} onChange={set('mapUrl')} /></label>
-              <label className="f"><span>Website</span><input maxLength={200} placeholder="Optional" value={f.website} onChange={set('website')} /></label>
+              <details className="sf-more" open={!!(f.mapUrl || f.website) || undefined}>
+                <summary><F.FaPlus /> Add Google Maps link or website <small>(optional)</small></summary>
+                <label className="f"><span>Google Maps link</span><input maxLength={300} placeholder="Paste the link from Google Maps" value={f.mapUrl} onChange={set('mapUrl')} /></label>
+                <label className="f"><span>Website</span><input maxLength={200} placeholder="e.g. www.yourshop.com" value={f.website} onChange={set('website')} /></label>
+              </details>
             </>}
             {step === 2 && <>
               <label className="f"><span>Your services / products</span>
                 <textarea rows={5} maxLength={2000} placeholder={'One per line, price is optional\ne.g. Hair Cut - 200\nFacial - 800'} value={f.items} onChange={set('items')} /></label>
               <label className="f"><span>About your business</span><textarea rows={3} maxLength={1000} placeholder="What you do, since when, what makes you special" value={f.about} onChange={set('about')} /></label>
               <div className="sf-files">{photo('_photo', 'Your photo', F.FaUser)}{photo('_logo', 'Business logo', F.FaImage)}</div>
-            </>}
-            {step === 3 && <>
-              <p className="sf-sub">Social media (optional)</p>
-              <label className="f"><span>Instagram</span><input maxLength={200} placeholder="Link to your page" value={f.instagram} onChange={set('instagram')} /></label>
-              <label className="f"><span>Facebook</span><input maxLength={200} placeholder="Link to your page" value={f.facebook} onChange={set('facebook')} /></label>
-              <label className="f"><span>YouTube</span><input maxLength={200} placeholder="Link to your channel" value={f.youtube} onChange={set('youtube')} /></label>
-              <label className="f"><span>Anything else? (optional)</span><textarea rows={2} maxLength={300} placeholder="e.g. card colour you like, timings" value={f.askNote} onChange={set('askNote')} /></label>
+              <details className="sf-more" open={!!(f.instagram || f.facebook || f.youtube || f.askNote) || undefined}>
+                <summary><F.FaPlus /> Add social media or a note <small>(optional)</small></summary>
+                <label className="f"><span>Instagram</span><input maxLength={200} placeholder="Link to your page" value={f.instagram} onChange={set('instagram')} /></label>
+                <label className="f"><span>Facebook</span><input maxLength={200} placeholder="Link to your page" value={f.facebook} onChange={set('facebook')} /></label>
+                <label className="f"><span>YouTube</span><input maxLength={200} placeholder="Link to your channel" value={f.youtube} onChange={set('youtube')} /></label>
+                <label className="f"><span>Anything else?</span><textarea rows={2} maxLength={300} placeholder="e.g. card colour you like, timings" value={f.askNote} onChange={set('askNote')} /></label>
+              </details>
             </>}
           </div>
 
@@ -158,7 +162,7 @@ export default function Start() {
             {last ? <button className="btn big st-wa" disabled={busy}>{busy ? 'Sending...' : <><F.FaWhatsapp /> Submit on WhatsApp</>}</button>
               : <button className="btn big" disabled={busy}>{busy ? 'Saving...' : <>Next <F.FaArrowRight /></>}</button>}
           </div>
-          <p className="sf-saved"><F.FaFloppyDisk /> What you type is sent to our team as you go, so we can help you set up your card. See our <Link to="/privacy-policy">privacy policy</Link>.</p>
+          <p className="sf-saved"><F.FaLock /><span>What you type is sent to our team as you go, so we can help you set up your card. See our <a href={`${APP.base}privacy-policy`}>privacy policy</a>.</span></p>
         </form>}
 
         <section className="start-info">

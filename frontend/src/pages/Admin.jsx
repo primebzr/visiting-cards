@@ -16,6 +16,7 @@ import Qr from '../components/Qr'
 import InstallButton, { useAppManifest } from '../components/AppInstall'
 import AdminSeo from './AdminSeo'
 import { BlogEdit, BlogList } from './AdminBlog'
+import { ClaudeHelp, Team, isSuper, me } from './AdminTeam'
 import './admin.css'
 import { MSG, waUrl } from '../messages'
 
@@ -26,8 +27,8 @@ const CARD_STATUS = { request: 'New request', draft: 'Draft (owner to fill)', pe
 const ENQ_TYPE = { booking: ['Booking', F.FaCalendarCheck], message: ['Message', F.FaEnvelope], callback: ['Call back', F.FaPhoneVolume], order: ['Order', F.FaCartShopping] }
 // activity log groups
 const ACT = { request: ['Owner requests', F.FaUserPlus], owner: ['Owner updates', F.FaPenToSquare], card: ['Card changes', F.FaIdCard],
-  enquiry: ['Customer enquiries', F.FaInbox], review: ['Reviews', F.FaStar], blog: ['Blog', F.FaNewspaper], login: ['Logins', F.FaRightToBracket] }
-const TITLES = { '': 'Dashboard', cards: 'Cards', new: 'New card', edit: 'Edit card', print: 'Print card', activity: 'Activity log', reviews: 'Reviews', blog: 'Blog', seo: 'SEO', settings: 'Settings' }
+  enquiry: ['Customer enquiries', F.FaInbox], review: ['Reviews', F.FaStar], blog: ['Blog', F.FaNewspaper], login: ['Logins & team', F.FaRightToBracket], claude: ['Claude Help', F.FaRobot] }
+const TITLES = { '': 'Dashboard', cards: 'Cards', new: 'New card', edit: 'Edit card', print: 'Print card', activity: 'Activity log', reviews: 'Reviews', blog: 'Blog', seo: 'SEO', settings: 'Settings', team: 'Team', claude: 'Claude Help' }
 const waNum = p => { const d = digits(p); return d.length === 10 ? '91' + d : d }
 const when = s => new Date(String(s).replace(' ', 'T')).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 const day = s => new Date(String(s).replace(' ', 'T')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
@@ -40,7 +41,7 @@ export default function Admin() {
   useAppManifest('admin')
   const [st, setSt] = useState({ loading: true })
   const [dash, setDash] = useState(null)
-  useEffect(() => { loadConfig().then(c => setSt({ admin: c.admin })).catch(e => setSt({ error: e.message })) }, [])
+  useEffect(() => { loadConfig().then(c => { Object.assign(me, { role: c.role, ...c.me }); setSt({ admin: c.admin }) }).catch(e => setSt({ error: e.message })) }, [])
   const loadDash = useCallback(() => api.get('dash').then(setDash).catch(e => setDash(v => v && !v.error ? v : { error: e.message })), [])
   useEffect(() => {
     if (!st.admin) return
@@ -61,13 +62,17 @@ export default function Admin() {
   const logout = () => api.post('logout', {}).then(() => nav('/'))
   const reqTab = page === 'cards' && loc.search.includes('f=request')
   const badge = n => n > 0 && <span className="adm-badge">{n > 99 ? '99+' : n}</span>
+  const sup = isSuper()
+  // Admin: daily work. Super Admin: also team, SEO, activity log and Claude Help
   const links = [['/admin', 'Dashboard', F.FaGaugeHigh, 0], ['/admin/cards', 'Cards', F.FaIdCard, todo], ['/admin/new', 'New card', F.FaPlus, 0],
-    ['/admin/activity', 'Activity log', F.FaClockRotateLeft, 0], ['/admin/reviews', 'Reviews', F.FaStar, 0], ['/admin/blog', 'Blog', F.FaNewspaper, 0], ['/admin/seo', 'SEO', F.FaMagnifyingGlassChart, 0], ['/admin/settings', 'Settings', F.FaGear, 0]]
+    sup && ['/admin/activity', 'Activity log', F.FaClockRotateLeft, 0], ['/admin/reviews', 'Reviews', F.FaStar, 0], ['/admin/blog', 'Blog', F.FaNewspaper, 0],
+    sup && ['/admin/seo', 'SEO', F.FaMagnifyingGlassChart, 0], sup && ['/admin/team', 'Team', F.FaUsersGear, 0],
+    sup && ['/admin/claude', 'Claude Help', F.FaRobot, dash?.super?.claudeOpen || 0], ['/admin/settings', 'Settings', F.FaGear, 0]].filter(Boolean)
 
   return (
     <div className="site adm">
       <aside className="adm-side">
-        <Link to="/admin" className="adm-logo"><img src="brand/emblem-sm.png" alt="" /><span><b>Tip-Top-NFC</b><small>Admin panel</small></span></Link>
+        <Link to="/admin" className="adm-logo"><img src="brand/emblem-sm.png" alt="" /><span><b>Tip-Top-NFC</b><small>{sup ? 'Super Admin' : 'Admin'} panel</small></span></Link>
         <nav className="adm-nav">
           {links.map(([to, l, I, n]) => <NavLink key={to} to={to} end={to === '/admin'}><I /> {l}{badge(n)}</NavLink>)}
         </nav>
@@ -95,14 +100,16 @@ export default function Admin() {
             <Route path="new" element={<Edit onSaved={loadDash} />} />
             <Route path="edit/:id" element={<Edit onSaved={loadDash} />} />
             <Route path="print/:id" element={<Print />} />
-            <Route path="activity" element={<Activity />} />
+            <Route path="activity" element={sup ? <Activity /> : <Navigate to="/admin" replace />} />
             <Route path="enquiries" element={<Navigate to="/admin/activity" replace />} />
             <Route path="reviews" element={<Reviews />} />
             <Route path="testimonials" element={<Navigate to="/admin/reviews" replace />} />
             <Route path="blog" element={<BlogList />} />
             <Route path="blog/new" element={<BlogEdit />} />
             <Route path="blog/:id" element={<BlogEdit />} />
-            <Route path="seo" element={<AdminSeo />} />
+            <Route path="seo" element={sup ? <AdminSeo /> : <Navigate to="/admin" replace />} />
+            <Route path="team" element={sup ? <Team /> : <Navigate to="/admin" replace />} />
+            <Route path="claude" element={sup ? <ClaudeHelp /> : <Navigate to="/admin" replace />} />
             <Route path="settings" element={<Settings logout={logout} />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
@@ -161,10 +168,26 @@ function Dashboard({ d }) {
     ['Reviews', d.reviews, 'reviews', F.FaStar, '', `${d.reviewsWeek} this week`],
     ['Owner to fill', c.draft || 0, 'cards?f=draft', F.FaPenToSquare, '', 'Owner link sent'],
     ['All cards', total, 'cards', F.FaIdCard, '', `${c.rejected || 0} rejected`],
-    ['Activity today', d.today, 'activity', F.FaClockRotateLeft, 'info', 'Requests, reviews, changes'],
+    isSuper() ? ['Activity today', d.today, 'activity', F.FaClockRotateLeft, 'info', 'Requests, reviews, changes']
+      : ['Enquiries this week', d.enqWeek, 'cards?f=approved', F.FaInbox, 'info', 'Sent to card owners'],
   ]
+  const s = d.super
   return <>
-    <h3 className="adm-sub first">Overview</h3>
+    <div className="dash-hello">
+      <b>Hello{me.name ? `, ${me.name}` : ''} 👋</b>
+      <span className={`tag ${s ? 't-approved' : 't-pending'}`}>{s ? 'Super Admin' : 'Admin'}</span>
+    </div>
+    {s && <>
+      <h3 className="adm-sub first">Super Admin</h3>
+      <div className="kpis">
+        {[['Claude Help open', s.claudeOpen, 'claude', F.FaRobot, s.claudeOpen ? 'warn' : '', `${s.claudeFixed} fixed`],
+          ['Team logins', s.team.filter(t => t.active).length, 'team', F.FaUsersGear, '', `${s.team.filter(t => t.role === 'superadmin').length} Super Admin`],
+          ['Failed logins (24h)', s.failedLogins, 'activity?f=login', F.FaShieldHalved, s.failedLogins ? 'warn' : 'ok', 'Wrong passwords tried'],
+          ['Blog posts', s.posts, 'blog', F.FaNewspaper, '', 'Published']]
+          .map(([l, n, to, I, tone, sub]) => <Link key={l} to={`/admin/${to}`} className={`kpi ${tone} ${tone === 'warn' && n ? 'hot' : ''}`}><i><I /></i><b>{n}</b><span>{l}</span><small>{sub}</small></Link>)}
+      </div>
+    </>}
+    <h3 className={`adm-sub ${s ? '' : 'first'}`}>Overview</h3>
     <div className="kpis">
       {tiles.map(([l, n, to, I, tone, sub], i) => <Link key={l} to={`/admin/${to}`} className={`kpi ${tone} ${tone === 'warn' && n ? 'hot' : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
         <i><I /></i><b>{n}</b><span>{l}</span><small>{sub}</small>
@@ -191,8 +214,16 @@ function Dashboard({ d }) {
           <span className={`tag t-${r.status}`}>{r.status === 'request' && r.askStep !== 'done' ? 'Not finished' : CARD_STATUS[r.status]}</span>
         </Link>)}
       </section>
+      {s && <section className="panel">
+        <h3><F.FaUsersGear /> Team <Link to="/admin/team">Manage</Link></h3>
+        {s.team.map(t => <div key={t.email} className="mini">
+          <span className="mini-ic"><F.FaUser /></span>
+          <span className="who"><b>{t.name || t.email}</b><small>{t.role === 'superadmin' ? 'Super Admin' : 'Admin'} · last login {t.lastLogin ? when(t.lastLogin) : 'never'}</small></span>
+          {!t.active && <span className="tag t-rejected">Blocked</span>}
+        </div>)}
+      </section>}
       <section className="panel">
-        <h3><F.FaClockRotateLeft /> Recent activity <Link to="/admin/activity">All</Link></h3>
+        <h3><F.FaClockRotateLeft /> Recent activity {isSuper() && <Link to="/admin/activity">All</Link>}</h3>
         {!d.activity.length && <p className="hint">Nothing yet.</p>}
         {d.activity.map((a, i) => { const I = (ACT[a.type] || ACT.card)[1]
           return <div key={i} className="mini">
@@ -249,7 +280,7 @@ function Cards({ onChange }) {
       </form>
       {q.q && <button className="btn sm light" onClick={() => setQ({ q: '', p: 1 })}><F.FaXmark /> Clear search</button>}
       <label className="check adm-all"><input type="checkbox" checked={!!d.items.length && sel.length === d.items.length} onChange={e => setSel(e.target.checked ? d.items.map(i => i.id) : [])} /> Select all</label>
-      <a className="btn sm light" href={apiUrl('csv')}><F.FaFileCsv /> Export CSV</a>
+      {isSuper() && <a className="btn sm light" href={apiUrl('csv')}><F.FaFileCsv /> Export CSV</a>}
     </div>
     {msg && <div className="alert ok" onClick={() => setMsg('')}>{msg}</div>}
 
@@ -278,7 +309,7 @@ function Cards({ onChange }) {
     {sel.length > 0 && <div className="adm-bulk">
       <b>{sel.length} selected</b>
       <select value={bulk} onChange={e => setBulk(e.target.value)} aria-label="Action">
-        <option value="approved">Make live</option><option value="pending">Set waiting</option><option value="draft">Set draft</option><option value="rejected">Reject</option><option value="delete">Delete</option>
+        <option value="approved">Make live</option><option value="pending">Set waiting</option><option value="draft">Set draft</option><option value="rejected">Reject</option>{isSuper() && <option value="delete">Delete</option>}
       </select>
       <button className="btn sm" onClick={() => act(sel, bulk)}>Apply</button>
       <button className="btn sm light" onClick={() => setSel([])}>Cancel</button>
@@ -482,7 +513,7 @@ function Edit({ onSaved }) {
                 <div className="acts">
                   {r.status !== 'approved' && <button type="button" className="btn xs" onClick={() => review(r.id, 'approved')}>Approve</button>}
                   {r.status !== 'rejected' && <button type="button" className="btn xs light" onClick={() => review(r.id, 'rejected')}>Hide</button>}
-                  <button type="button" className="btn xs ghost" onClick={() => review(r.id, 'delete')}><F.FaTrash /></button>
+                  {isSuper() && <button type="button" className="btn xs ghost" onClick={() => review(r.id, 'delete')} aria-label="Delete"><F.FaTrash /></button>}
                 </div>
               </div>)}
             </details>}
@@ -567,7 +598,7 @@ function Reviews() {
         <div className="acts">
           {t.status !== 'approved' && <button className="btn xs" onClick={() => act(t.id, 'approved')}>Show</button>}
           {t.status !== 'rejected' && <button className="btn xs light" onClick={() => act(t.id, 'rejected')}>Hide</button>}
-          <button className="btn xs ghost" onClick={() => act(t.id, 'delete')} aria-label="Delete"><F.FaTrash /></button>
+          {isSuper() && <button className="btn xs ghost" onClick={() => act(t.id, 'delete')} aria-label="Delete"><F.FaTrash /></button>}
         </div>
       </div>)}
       {!d.items.length && <div className="empty">No reviews here</div>}
@@ -605,26 +636,36 @@ function Settings({ logout }) {
       <p className="hint">Write posts that bring visitors from Google.</p>
       <Link className="btn sm light" to="/admin/blog">Open blog</Link>
     </section>
-    <section className="panel">
+    {isSuper() && <section className="panel">
+      <h3><F.FaUsersGear /> Team</h3>
+      <p className="hint">Add or block Admin logins and choose who is Super Admin.</p>
+      <Link className="btn sm light" to="/admin/team">Open team</Link>
+    </section>}
+    {isSuper() && <section className="panel">
+      <h3><F.FaRobot /> Claude Help</h3>
+      <p className="hint">Ask Claude to fix a problem or build something new on the website.</p>
+      <Link className="btn sm light" to="/admin/claude">Open Claude Help</Link>
+    </section>}
+    {isSuper() && <section className="panel">
       <h3><F.FaMagnifyingGlassChart /> SEO (Google)</h3>
       <p className="hint">Google titles and descriptions, Search Console, Analytics, business details and FAQ.</p>
       <Link className="btn sm light" to="/admin/seo">Open SEO</Link>
-    </section>
+    </section>}
     <section className="panel">
       <h3><F.FaStar /> Reviews</h3>
       <p className="hint">Hide or delete reviews of the website and of the cards.</p>
       <Link className="btn sm light" to="/admin/reviews">Open reviews</Link>
     </section>
-    <section className="panel">
+    {isSuper() && <section className="panel">
       <h3><F.FaFileCsv /> Export</h3>
       <p className="hint">Download all cards with their contact details as a spreadsheet (CSV).</p>
       <a className="btn sm light" href={apiUrl('csv')}><F.FaDownload /> Download CSV</a>
-    </section>
-    <section className="panel">
+    </section>}
+    {isSuper() && <section className="panel">
       <h3><F.FaClockRotateLeft /> Activity log</h3>
-      <p className="hint">Every request, review, owner update, card change and login.</p>
+      <p className="hint">Every request, review, owner update, card change, login and Claude Help query.</p>
       <Link className="btn sm light" to="/admin/activity">Open activity log</Link>
-    </section>
+    </section>}
     <form className="panel" onSubmit={changePw}>
       <h3><F.FaKey /> Change password</h3>
       <label className="f"><span>Current password</span><input type="password" autoComplete="current-password" required value={cp} onChange={e => setCp(e.target.value)} /></label>
@@ -634,6 +675,7 @@ function Settings({ logout }) {
     </form>
     <section className="panel">
       <h3><F.FaUser /> Account</h3>
+      <p className="hint">{me.name || 'You'} · {me.email} · {isSuper() ? 'Super Admin' : 'Admin'}</p>
       <div className="acts">
         <a className="btn sm light" href={APP.base}><F.FaGlobe /> View website</a>
         <button type="button" className="btn sm ghost" onClick={logout}><F.FaRightFromBracket /> Logout</button>

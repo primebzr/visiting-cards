@@ -6,7 +6,7 @@ import CustomerCards from '../components/CustomerCards'
 import useReveal from '../components/useReveal'
 import Testimonials from '../components/Testimonials'
 import WhatsAppFab from '../components/WhatsAppFab'
-import Brand from '../components/Brand'
+import SiteHeader from '../components/SiteHeader'
 import SiteFooter from '../components/SiteFooter'
 import './landing.css'
 
@@ -27,12 +27,7 @@ export default function Home() {
 
   return (
     <div className="site lp">
-      <header className="s-nav"><div className="wrap">
-        <Brand />
-        <button className="btn sm" onClick={() => nav('/create-my-card')}>
-          Create My Card
-        </button>
-      </div></header>
+      <SiteHeader />
 
       <section className="s-hero"><div className="wrap s-hero-in">
         <span className="kicker">NFC &amp; QR digital visiting cards</span>

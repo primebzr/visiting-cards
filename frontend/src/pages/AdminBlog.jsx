@@ -4,6 +4,7 @@ import * as F from 'react-icons/fa6'
 import { APP, api, shrink, uploadUrl } from '../api'
 import { clearDraft, loadDraft, saveDraft } from '../draft'
 import SeoPreview from '../components/SeoPreview'
+import { isSuper } from './AdminTeam'
 
 const day = s => s ? new Date(String(s).replace(' ', 'T')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 const EMPTY = { id: 0, title: '', slug: '', category: '', tags: '', excerpt: '', body: '', seoTitle: '', seoDesc: '', status: 'draft', cover: '' }
@@ -46,7 +47,7 @@ export function BlogList() {
         <div className="acts">
           <Link className="btn xs light" to={`/admin/blog/${p.id}`}><F.FaPen /> Edit</Link>
           <a className="btn xs light" href={p.url} aria-label="View"><F.FaEye /></a>
-          <button className="btn xs ghost" onClick={() => del(p)} aria-label="Delete"><F.FaTrash /></button>
+          {isSuper() && <button className="btn xs ghost" onClick={() => del(p)} aria-label="Delete"><F.FaTrash /></button>}
         </div>
       </div>)}
       {!d.items.length && <div className="empty">No posts yet - <Link to="/admin/blog/new">write the first one</Link></div>}

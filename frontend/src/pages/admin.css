@@ -338,3 +338,30 @@
   .ed-head{flex-wrap:wrap}
   .ed-print-btn{order:5}
 }
+
+/* ===== roles: hello bar, Team, Claude Help ===== */
+.dash-hello{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 6px}
+.dash-hello b{font-size:18px;color:var(--ink,#1f1708)}
+.team-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.team-head .hint{margin:0;max-width:640px}
+.team-form{margin-bottom:16px}
+.team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}
+.team-row .who{display:flex;align-items:center;gap:12px;min-width:0}
+.team-av{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:#8a7a5a}
+.team-av.r-superadmin{background:linear-gradient(135deg,#c9a02c,#7d6116)}
+.ch-stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.ch-form textarea{resize:vertical}
+.ch-files{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;margin:2px 0 12px;border:1px dashed rgba(125,97,22,.4);border-radius:12px;cursor:pointer;font-weight:600;color:#7d6116}
+.ch-list{display:flex;flex-direction:column;gap:10px}
+.ch-q{padding:0;overflow:hidden}
+.ch-q-head{width:100%;display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:14px 16px;background:none;border:0;text-align:left;font:inherit;cursor:pointer}
+.ch-q-head b{flex:1 1 260px;color:var(--ink,#1f1708)}
+.ch-q-head small{color:#6b6b6b}
+.ch-q-body{padding:0 16px 16px;border-top:1px solid rgba(125,97,22,.15)}
+.ch-text{white-space:pre-wrap;word-break:break-word;font:14.5px/1.6 Inter,system-ui,sans-serif;margin:12px 0;color:#3a3326}
+.ch-thumbs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.ch-thumbs img{width:110px;height:80px;object-fit:cover;border-radius:10px;border:1px solid rgba(125,97,22,.2)}
+.ch-pdf{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;background:#f7f2e8;font-size:13px}
+.ch-note{background:#f1f7ee;border:1px solid #cfe3c4;border-radius:12px;padding:10px 14px;margin:10px 0}
+.ch-note b{display:flex;align-items:center;gap:6px;color:#2f6b1f}
+.ch-reply textarea{width:100%;border:1px solid rgba(125,97,22,.3);border-radius:12px;padding:10px 12px;font:inherit;margin:6px 0 8px;resize:vertical}
