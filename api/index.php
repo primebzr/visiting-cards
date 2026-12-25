@@ -70,6 +70,16 @@ function remRestore(){
 remRestore();
 function isSuper(){ return ($_SESSION['role'] ?? '') === 'superadmin'; }
 function needSuper(){ needAdmin(); if(!isSuper()) fail('Only the Super Admin can do this.', 403); }
+// Admin = a customer: only their own cards (and those cards' enquiries / reviews). Super Admin: everything.
+// SQL condition on a cards column ("owner" or "c.owner")
+function own($col = 'owner'){ return isSuper() ? '1=1' : $col.'='.(int)$_SESSION['admin']; }
+function ownCard($id){ // a card this login may open, or 404
+  $q = db()->prepare('SELECT * FROM cards WHERE id=? AND '.own()); $q->execute([(int)$id]);
+  return $q->fetch() ?: fail('Card not found', 404);
+}
+function owners(){ // customers (Admin logins) a card can be given to
+  return array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name'], 'email' => $r['email']], db()->query("SELECT id, name, email FROM admins WHERE role='admin' ORDER BY name, email")->fetchAll());
+}
 const CH_DIR = __DIR__.'/../private/claude-help/';
 function chOut($r){ return ['id' => (int)$r['id'], 'title' => $r['title'], 'body' => $r['body'], 'page' => $r['page_url'], 'priority' => $r['priority'],
   'status' => $r['status'], 'note' => (string)$r['claude_note'], 'files' => json_decode((string)$r['files'], true) ?: [],
@@ -307,7 +317,7 @@ function keepOldSlug($old, $new, $cardId){
 
 function cardOut($row){
   return array_merge(json_decode($row['data'], true) ?: [], ['id' => (int)$row['id'], 'slug' => $row['slug'], 'status' => $row['status'],
-    'views' => (int)$row['views'], 'url' => cardUrl($row['slug']), 'created' => $row['created']]);
+    'views' => (int)$row['views'], 'url' => cardUrl($row['slug']), 'created' => $row['created'], 'owner' => (int)($row['owner'] ?? 0)]);
 }
 function postedData(){ return cleanData(json_decode($_POST['data'] ?? '', true) ?: []); }
 
@@ -452,9 +462,10 @@ case 'helpful': // one "helpful" vote per review per visitor session
 case 'tList': // admin: 20 per page, filter by status
   needAdmin();
   $per = 20; $pg = max(1, (int)($_GET['p'] ?? 1)); $f = in_array($_GET['f'] ?? '', STATUSES) ? $_GET['f'] : '';
-  $q = db()->prepare('SELECT t.*, c.slug card FROM testimonials t LEFT JOIN cards c ON c.id=t.card_id'.($f ? ' WHERE t.status=?' : '').' ORDER BY t.id DESC LIMIT '.$per.' OFFSET '.(($pg - 1) * $per));
+  $J = isSuper() ? 'LEFT JOIN cards c ON c.id=t.card_id WHERE 1=1' : 'JOIN cards c ON c.id=t.card_id WHERE '.own('c.owner'); // website reviews: Super Admin only
+  $q = db()->prepare('SELECT t.*, c.slug card FROM testimonials t '.$J.($f ? ' AND t.status=?' : '').' ORDER BY t.id DESC LIMIT '.$per.' OFFSET '.(($pg - 1) * $per));
   $q->execute($f ? [$f] : []);
-  $counts = db()->query('SELECT status, COUNT(*) FROM testimonials GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+  $counts = db()->query('SELECT t.status, COUNT(*) FROM testimonials t '.$J.' GROUP BY t.status')->fetchAll(PDO::FETCH_KEY_PAIR);
   out(['items' => array_map(fn($r) => reviewOut($r) + ['status' => $r['status'], 'card' => $r['card']], $q->fetchAll()), 'counts' => $counts,
        'pages' => max(1, (int)ceil(($f ? ($counts[$f] ?? 0) : array_sum($counts)) / $per))]);
 
@@ -462,6 +473,7 @@ case 'tSet':
   needAdmin();
   $id = (int)($in['id'] ?? 0); $act = $in['action'] ?? '';
   if($act === 'delete') needSuper();
+  if(!isSuper()){ $q = db()->prepare('SELECT 1 FROM testimonials t JOIN cards c ON c.id=t.card_id WHERE t.id=? AND '.own('c.owner')); $q->execute([$id]); if(!$q->fetchColumn()) fail('Not found', 404); }
   if($act === 'delete'){
     $q = db()->prepare('SELECT photo,photos FROM testimonials WHERE id=?'); $q->execute([$id]);
     if($r = $q->fetch()) foreach(array_merge([$r['photo']], json_decode($r['photos'] ?? '[]', true) ?: []) as $f) delFile($f);
@@ -472,7 +484,7 @@ case 'tSet':
 case 'card':
   $slug = (string)($_GET['slug'] ?? '');
   $c = approvedCard($slug);
-  if(!$c && !empty($_SESSION['admin'])){ $q = db()->prepare('SELECT * FROM cards WHERE slug=?'); $q->execute([$slug]); $c = $q->fetch() ?: null; }
+  if(!$c && !empty($_SESSION['admin'])){ $q = db()->prepare('SELECT * FROM cards WHERE slug=? AND '.own()); $q->execute([$slug]); $c = $q->fetch() ?: null; }
   if(!$c) fail('Card not found or not approved yet', 404);
   if(empty($_SESSION['admin']) && empty($_SESSION['seen'][$c['id']])){
     db()->prepare('UPDATE cards SET views=views+1 WHERE id=?')->execute([$c['id']]);
@@ -549,27 +561,28 @@ case 'track': // a customer's own requests on one card: ?slug=..&keys=id.token,i
   $items = array_filter($q->fetchAll(), fn($r) => $r['token'] !== '' && hash_equals($r['token'], $keys[(int)$r['id']]));
   out(['items' => array_values(array_map('enqOut', $items))]);
 
-case 'dash': // admin home: counts for the badges + what needs attention
+case 'dash': // admin home: counts for the badges + what needs attention (an Admin sees only their own cards)
   needAdmin();
+  $O = own('c.owner'); $sup = isSuper();
   $one = fn($sql) => (int)db()->query($sql)->fetchColumn();
-  $cards = db()->query('SELECT status, COUNT(*) FROM cards GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
-  $enq = db()->query('SELECT status, COUNT(*) FROM enquiries GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+  $cards = db()->query("SELECT status, COUNT(*) FROM cards c WHERE $O GROUP BY status")->fetchAll(PDO::FETCH_KEY_PAIR);
+  $enq = db()->query("SELECT e.status, COUNT(*) FROM enquiries e JOIN cards c ON c.id=e.card_id WHERE $O GROUP BY e.status")->fetchAll(PDO::FETCH_KEY_PAIR);
   $brief = fn($r) => array_intersect_key(cardOut($r), array_flip(['id', 'slug', 'status', 'name', 'business', 'phone', 'photo', 'primary', 'askType', 'askStep', 'views', 'created', 'url']));
   out([
     'cards' => array_map('intval', $cards),
-    'unfinished' => $one("SELECT COUNT(*) FROM cards WHERE status='request' AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.askStep')), '') <> 'done'"),
+    'unfinished' => $one("SELECT COUNT(*) FROM cards c WHERE $O AND status='request' AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.askStep')), '') <> 'done'"),
     'enquiries' => array_map('intval', $enq),
-    'views' => $one('SELECT COALESCE(SUM(views), 0) FROM cards'),
-    'reviews' => $one("SELECT COUNT(*) FROM testimonials WHERE status='approved'"),
-    'reviewsWeek' => $one('SELECT COUNT(*) FROM testimonials WHERE created > NOW() - INTERVAL 7 DAY'),
-    'enqWeek' => $one('SELECT COUNT(*) FROM enquiries WHERE created > NOW() - INTERVAL 7 DAY'),
-    'cardsMonth' => $one("SELECT COUNT(*) FROM cards WHERE status='approved' AND created > NOW() - INTERVAL 30 DAY"),
-    'requests' => array_map($brief, db()->query("SELECT * FROM cards WHERE status IN ('request','pending') ORDER BY id DESC LIMIT 6")->fetchAll()),
-    'latestEnq' => array_map('enqOut', db()->query('SELECT e.*, c.slug FROM enquiries e LEFT JOIN cards c ON c.id=e.card_id ORDER BY e.id DESC LIMIT 6')->fetchAll()),
+    'views' => $one("SELECT COALESCE(SUM(views), 0) FROM cards c WHERE $O"),
+    'reviews' => $one("SELECT COUNT(*) FROM testimonials t ".($sup ? 'WHERE 1=1' : "JOIN cards c ON c.id=t.card_id WHERE $O")." AND t.status='approved'"),
+    'reviewsWeek' => $one("SELECT COUNT(*) FROM testimonials t ".($sup ? 'WHERE 1=1' : "JOIN cards c ON c.id=t.card_id WHERE $O")." AND t.created > NOW() - INTERVAL 7 DAY"),
+    'enqWeek' => $one("SELECT COUNT(*) FROM enquiries e JOIN cards c ON c.id=e.card_id WHERE $O AND e.created > NOW() - INTERVAL 7 DAY"),
+    'cardsMonth' => $one("SELECT COUNT(*) FROM cards c WHERE $O AND status='approved' AND created > NOW() - INTERVAL 30 DAY"),
+    'requests' => $sup ? array_map($brief, db()->query("SELECT * FROM cards WHERE status IN ('request','pending') ORDER BY id DESC LIMIT 6")->fetchAll()) : [],
+    'latestEnq' => array_map('enqOut', db()->query("SELECT e.*, c.slug FROM enquiries e JOIN cards c ON c.id=e.card_id WHERE $O ORDER BY e.id DESC LIMIT 6")->fetchAll()),
     'today' => $one('SELECT COUNT(*) FROM activity WHERE created > CURDATE()'),
     'activity' => array_map(fn($r) => ['type' => $r['type'], 'text' => $r['text'], 'created' => $r['created'], 'card' => (($c = json_decode($r['data'] ?? '{}', true) ?: [])['business'] ?? '') ?: ($c['name'] ?? '')],
-      db()->query("SELECT a.*, c.data FROM activity a LEFT JOIN cards c ON c.id=a.card_id WHERE a.type <> 'login' ORDER BY a.id DESC LIMIT 6")->fetchAll()), // logins are in Team
-    'top' => array_map($brief, db()->query("SELECT * FROM cards WHERE status='approved' ORDER BY views DESC LIMIT 5")->fetchAll()),
+      db()->query("SELECT a.*, c.data FROM activity a ".($sup ? 'LEFT JOIN cards c ON c.id=a.card_id WHERE 1=1' : "JOIN cards c ON c.id=a.card_id WHERE $O")." AND a.type NOT IN ('login','payment','blog','claude') ORDER BY a.id DESC LIMIT 6")->fetchAll()), // logins are in Team
+    'top' => array_map($brief, db()->query("SELECT * FROM cards c WHERE $O AND status='approved' ORDER BY views DESC LIMIT 5")->fetchAll()),
   ] + (isSuper() ? ['super' => [
     'team' => array_map(fn($r) => ['email' => $r['email'], 'name' => $r['name'], 'role' => $r['role'], 'active' => (int)$r['active'], 'lastLogin' => $r['last_login']],
       db()->query('SELECT email, name, role, active, last_login FROM admins ORDER BY role DESC, id')->fetchAll()),
@@ -602,9 +615,10 @@ case 'activity': // Super Admin: the activity log, 30 per page, newest first; ?f
 case 'enqList': // admin: 20 per page
   needAdmin();
   $per = 20; $pg = max(1, (int)($_GET['p'] ?? 1)); $f = in_array($_GET['f'] ?? '', ENQ_STATUSES) ? $_GET['f'] : '';
-  $q = db()->prepare('SELECT e.*, c.slug FROM enquiries e LEFT JOIN cards c ON c.id=e.card_id'.($f ? ' WHERE e.status=?' : '').' ORDER BY e.id DESC LIMIT '.$per.' OFFSET '.(($pg - 1) * $per));
+  $J = (isSuper() ? 'LEFT ' : '').'JOIN cards c ON c.id=e.card_id WHERE '.own('c.owner');
+  $q = db()->prepare('SELECT e.*, c.slug FROM enquiries e '.$J.($f ? ' AND e.status=?' : '').' ORDER BY e.id DESC LIMIT '.$per.' OFFSET '.(($pg - 1) * $per));
   $q->execute($f ? [$f] : []);
-  $counts = db()->query('SELECT status, COUNT(*) FROM enquiries GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+  $counts = db()->query('SELECT e.status, COUNT(*) FROM enquiries e '.$J.' GROUP BY e.status')->fetchAll(PDO::FETCH_KEY_PAIR);
   out(['items' => array_map('enqOut', $q->fetchAll()), 'counts' => $counts,
        'pages' => max(1, (int)ceil(($f ? ($counts[$f] ?? 0) : array_sum($counts)) / $per))]);
 
@@ -612,6 +626,7 @@ case 'enqSet':
   needAdmin();
   $id = (int)($in['id'] ?? 0);
   if(($in['status'] ?? '') === 'delete') needSuper();
+  if(!isSuper()){ $q = db()->prepare('SELECT 1 FROM enquiries e JOIN cards c ON c.id=e.card_id WHERE e.id=? AND '.own('c.owner')); $q->execute([$id]); if(!$q->fetchColumn()) fail('Not found', 404); }
   if(($in['status'] ?? '') === 'delete') db()->prepare('DELETE FROM enquiries WHERE id=?')->execute([$id]);
   elseif(in_array($in['status'] ?? '', ENQ_STATUSES)) db()->prepare('UPDATE enquiries SET status=? WHERE id=?')->execute([$in['status'], $id]);
   out(['ok' => 1]);
@@ -664,10 +679,12 @@ case 'logout':
 
 case 'list':
   needAdmin();
-  $w = []; $a = [];
+  $w = [own()]; $a = [];
+  if(isSuper() && ($_GET['o'] ?? '') !== ''){ $w[] = 'owner=?'; $a[] = (int)$_GET['o']; } // Super Admin: one customer's cards
   if(in_array($_GET['f'] ?? '', CARD_STATUSES)){ $w[] = 'status=?'; $a[] = $_GET['f']; }
   // customers only (default), sample cards only, or both
-  if(($_GET['s'] ?? 'real') === 'real') $w[] = 'data NOT LIKE '.db()->quote('%"sample":true%');
+  if(!isSuper()){} // an Admin's own cards: samples too (they never get one)
+  elseif(($_GET['s'] ?? 'real') === 'real') $w[] = 'data NOT LIKE '.db()->quote('%"sample":true%');
   elseif(($_GET['s'] ?? '') === 'sample') $w[] = 'data LIKE '.db()->quote('%"sample":true%');
   if(($q = trim($_GET['q'] ?? '')) !== ''){ $w[] = '(slug LIKE ? OR data LIKE ?)'; array_push($a, "%$q%", "%$q%"); }
   $W = $w ? 'WHERE '.implode(' AND ', $w) : '';
@@ -675,26 +692,30 @@ case 'list':
   $t = db()->prepare("SELECT COUNT(*) FROM cards $W"); $t->execute($a); $total = (int)$t->fetchColumn();
   $L = db()->prepare("SELECT * FROM cards $W ORDER BY id DESC LIMIT $pp OFFSET ".(($pg - 1) * $pp)); $L->execute($a);
   $items = array_map(function($r){ $c = cardOut($r);
-    return array_intersect_key($c, array_flip(['id','slug','status','views','created','url','name','business','phone','theme','photo','primary','askStep','sample'])); }, $L->fetchAll());
-  $stats = db()->query('SELECT status, COUNT(*) FROM cards GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
-  $stats['views'] = (int)db()->query('SELECT SUM(views) FROM cards')->fetchColumn();
-  $stats['reviews'] = (int)db()->query("SELECT COUNT(*) FROM testimonials WHERE status='pending'")->fetchColumn();
-  out(['items' => $items, 'total' => $total, 'pages' => max(1, (int)ceil($total / $pp)), 'stats' => $stats]);
+    return array_intersect_key($c, array_flip(['id','slug','status','views','created','url','name','business','phone','theme','photo','primary','askStep','sample','owner'])); }, $L->fetchAll());
+  $stats = db()->query('SELECT status, COUNT(*) FROM cards WHERE '.own().' GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
+  $stats['views'] = (int)db()->query('SELECT SUM(views) FROM cards WHERE '.own())->fetchColumn();
+  out(['items' => $items, 'total' => $total, 'pages' => max(1, (int)ceil($total / $pp)), 'stats' => $stats] + (isSuper() ? ['owners' => owners()] : []));
 
 case 'get':
   needAdmin();
-  $q = db()->prepare('SELECT * FROM cards WHERE id=?'); $q->execute([(int)($_GET['id'] ?? 0)]);
-  $c = $q->fetch() ?: fail('Not found', 404);
+  $c = ownCard($_GET['id'] ?? 0);
   $r = db()->prepare('SELECT * FROM testimonials WHERE card_id=? ORDER BY id DESC LIMIT 100'); $r->execute([$c['id']]);
-  out(['card' => cardOut($c), 'reviews' => array_map(fn($x) => reviewOut($x) + ['status' => $x['status']], $r->fetchAll())]);
+  out(['card' => cardOut($c), 'reviews' => array_map(fn($x) => reviewOut($x) + ['status' => $x['status']], $r->fetchAll())] + (isSuper() ? ['owners' => owners()] : []));
 
 case 'save':
   needAdmin();
   $id = (int)($_POST['id'] ?? 0);
   $old = [];
-  if($id){ $q = db()->prepare('SELECT * FROM cards WHERE id=?'); $q->execute([$id]); $row = $q->fetch() ?: fail('Not found', 404); $old = json_decode($row['data'], true) ?: []; }
+  if(!$id && !isSuper()) fail('Only the Super Admin can make a new card.', 403);
+  if($id){ $row = ownCard($id); $old = json_decode($row['data'], true) ?: []; }
   $d = postedData();
   $status = in_array($_POST['status'] ?? '', CARD_STATUSES) ? $_POST['status'] : 'draft';
+  $owner = isSuper() ? (int)($_POST['owner'] ?? 0) : (int)$row['owner'];
+  if(isSuper() && $owner && !in_array($owner, array_column(owners(), 'id'), true)) fail('Pick a customer from the list.');
+  if(!isSuper()){ // a customer edits the details; going live, the link and "sample" stay with the Super Admin
+    $status = $row['status']; $_POST['slug'] = $row['slug']; $d['sample'] = !empty($old['sample']);
+  }
   // a draft can be saved empty - the owner fills the details in from the link
   if($status !== 'draft' && ($d['name'] === '' || $d['phone'] === '')) fail('Name and phone are required (or keep it as Draft and send the owner the link)');
   $slug = slugify($_POST['slug'] ?? '');
@@ -702,12 +723,12 @@ case 'save':
   saveUploads($d, $old);
   if($id) keepOldSlug($row['slug'], $slug, $id); // old printed NFC / QR cards keep opening this card
   $json = json_encode($d, JSON_UNESCAPED_UNICODE);
-  if($id){ db()->prepare('UPDATE cards SET slug=?, status=?, data=? WHERE id=?')->execute([$slug, $status, $json, $id]); logAct('card', 'Card saved ('.$status.')', $id); }
-  else { db()->prepare('INSERT INTO cards(slug,status,data) VALUES(?,?,?)')->execute([$slug, $status, $json]); $id = (int)db()->lastInsertId(); logAct('card', 'Card created', $id); }
+  if($id){ db()->prepare('UPDATE cards SET slug=?, status=?, data=?, owner=? WHERE id=?')->execute([$slug, $status, $json, $owner, $id]); logAct('card', 'Card saved ('.$status.')'.(isSuper() ? '' : ' by '.($_SESSION['email'] ?? '')), $id); }
+  else { db()->prepare('INSERT INTO cards(slug,status,data,owner) VALUES(?,?,?,?)')->execute([$slug, $status, $json, $owner]); $id = (int)db()->lastInsertId(); logAct('card', 'Card created', $id); }
   out(['ok' => 1, 'id' => $id, 'slug' => $slug, 'url' => cardUrl($slug)]);
 
 case 'bulk':
-  needAdmin();
+  needSuper();
   $ids = array_map('intval', (array)($in['ids'] ?? [])); $act = $in['action'] ?? '';
   if($act === 'delete') needSuper();
   foreach($ids as $id){
@@ -734,7 +755,7 @@ case 'posts': // public: latest published posts (home page section), ?n = how ma
   out(['items' => latestPosts(min(12, max(1, (int)($_GET['n'] ?? 3))))]);
 
 case 'postList': // admin: all posts, 20 per page, ?f=status ?q=search
-  needAdmin();
+  needSuper();
   $w = []; $a = [];
   if(in_array($_GET['f'] ?? '', ['draft', 'published'])){ $w[] = 'status=?'; $a[] = $_GET['f']; }
   if(($qq = trim($_GET['q'] ?? '')) !== ''){ $w[] = '(title LIKE ? OR category LIKE ?)'; array_push($a, "%$qq%", "%$qq%"); }
@@ -747,13 +768,13 @@ case 'postList': // admin: all posts, 20 per page, ?f=status ?q=search
        'categories' => db()->query("SELECT DISTINCT category FROM posts WHERE category<>'' ORDER BY category")->fetchAll(PDO::FETCH_COLUMN)]);
 
 case 'postGet':
-  needAdmin();
+  needSuper();
   $q = db()->prepare('SELECT * FROM posts WHERE id=?'); $q->execute([(int)($_GET['id'] ?? 0)]);
   $p = $q->fetch() ?: fail('Not found', 404);
   out(['post' => $p + ['url' => postUrl($p['slug'])]]);
 
 case 'postSave': // multipart: post = JSON fields, cover = image file, removeCover = 1
-  needAdmin();
+  needSuper();
   $in2 = json_decode($_POST['post'] ?? '', true) ?: [];
   $str = fn($k, $n) => trim(mb_substr((string)($in2[$k] ?? ''), 0, $n));
   $id = (int)($in2['id'] ?? 0);
@@ -791,7 +812,7 @@ case 'postDelete':
   out(['ok' => 1]);
 
 case 'blogImg': // a picture inside a post (from the editor)
-  needAdmin();
+  needSuper();
   $name = uploadOne($_FILES['img'] ?? fail('No picture'));
   out(['url' => basePath().'uploads/'.$name]);
 
@@ -841,14 +862,14 @@ case 'payUpi': // public: buyer paid by UPI or bank transfer and types the trans
   out(['ok' => 1, 'id' => $id]);
 
 case 'payList': // admin: 30 per page, newest first
-  needAdmin();
+  needSuper();
   $pg = max(1, (int)($_GET['p'] ?? 1));
   $q = db()->prepare('SELECT * FROM payments WHERE status<>? ORDER BY id DESC LIMIT 31 OFFSET '.(($pg - 1) * 30)); $q->execute(['created']);
   $rows = $q->fetchAll();
   out(['items' => array_slice($rows, 0, 30), 'more' => count($rows) > 30, 'toCheck' => (int)db()->query("SELECT COUNT(*) FROM payments WHERE status='claimed'")->fetchColumn()]);
 
 case 'paySet': // admin: a UPI payment checked in the bank -> verified, or not received -> failed
-  needAdmin();
+  needSuper();
   $s = (string)($in['status'] ?? '');
   if(!in_array($s, ['verified', 'failed', 'claimed'], true)) fail('Bad status');
   $q = db()->prepare("UPDATE payments SET status=? WHERE id=? AND method IN ('upi','bank')"); $q->execute([$s, (int)($in['id'] ?? 0)]);
@@ -902,8 +923,8 @@ case 'password': // own password
 // ---------- Super Admin: team ----------
 case 'team':
   needSuper();
-  $rows = db()->query('SELECT id, email, name, role, active, last_login, created, pass_hash <> \'\' has_pw FROM admins ORDER BY role DESC, id')->fetchAll();
-  foreach($rows as &$r){ $r['id'] = (int)$r['id']; $r['active'] = (int)$r['active']; $r['hasPw'] = (bool)$r['has_pw']; unset($r['has_pw']); }
+  $rows = db()->query('SELECT a.id, email, name, role, active, last_login, a.created, pass_hash <> \'\' has_pw, (SELECT COUNT(*) FROM cards c WHERE c.owner=a.id) cards FROM admins a ORDER BY role DESC, a.id')->fetchAll();
+  foreach($rows as &$r){ $r['id'] = (int)$r['id']; $r['active'] = (int)$r['active']; $r['cards'] = (int)$r['cards']; $r['hasPw'] = (bool)$r['has_pw']; unset($r['has_pw']); }
   out(['items' => $rows, 'me' => (int)$_SESSION['admin']]);
 
 case 'teamSave': // add / edit a login: email, name, role, active, password (needed for a new login; empty = keep)
@@ -934,7 +955,7 @@ case 'teamDelete':
   $id = (int)($in['id'] ?? 0);
   if($id === (int)$_SESSION['admin']) fail('You cannot delete yourself.');
   $q = db()->prepare('SELECT email FROM admins WHERE id=?'); $q->execute([$id]);
-  if($em = $q->fetchColumn()){ db()->prepare('DELETE FROM admins WHERE id=?')->execute([$id]); db()->prepare('DELETE FROM admin_tokens WHERE admin_id=?')->execute([$id]); logAct('login', 'Team: '.$em.' removed by '.($_SESSION['email'] ?? '')); }
+  if($em = $q->fetchColumn()){ db()->prepare('DELETE FROM admins WHERE id=?')->execute([$id]); db()->prepare('DELETE FROM admin_tokens WHERE admin_id=?')->execute([$id]); db()->prepare('UPDATE cards SET owner=0 WHERE owner=?')->execute([$id]); logAct('login', 'Team: '.$em.' removed by '.($_SESSION['email'] ?? '')); }
   out(['ok' => 1]);
 
 // ---------- Super Admin: Claude Help ----------
@@ -1009,8 +1030,7 @@ case 'chFile': // an attached file, only for the Super Admin
 
 case 'invite': // admin: the private link the owner uses to fill in their card (made once per card)
   needAdmin();
-  $q = db()->prepare('SELECT id,invite,data FROM cards WHERE id=?'); $q->execute([(int)($in['id'] ?? 0)]);
-  $c = $q->fetch() ?: fail('Not found', 404);
+  $c = ownCard($in['id'] ?? 0);
   $t = $c['invite'] ?: bin2hex(random_bytes(16));
   if(!$c['invite']) db()->prepare('UPDATE cards SET invite=? WHERE id=?')->execute([$t, $c['id']]);
   $d = json_decode($c['data'], true) ?: [];

@@ -595,3 +595,10 @@
   .bl-th{width:64px;height:48px}
   .bl-acts .btn{flex:1;justify-content:center}
 }
+/* customer (Admin login) of a card: on the Super Admin's card list and Team page */
+.tag.t-owner{display:inline-flex;align-items:center;gap:4px;border:0;cursor:pointer;background:#eef2ff;color:#3730a3;font:inherit;font-size:11.5px;font-weight:700}
+.tag.t-owner svg{font-size:10px}
+.tm-cards{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#8a6414;background:#fbf3df;border-radius:99px;padding:2px 9px;text-decoration:none}
+/* a customer's own list has no select boxes */
+.adm-row.no-sel{grid-template-columns:minmax(0,1.6fr) minmax(150px,1fr) auto}
+@media (max-width:700px){.adm-row.no-sel{grid-template-columns:minmax(0,1fr)}.adm-row.no-sel .adm-meta{grid-column:1/-1}}

@@ -28,7 +28,7 @@ foreach ([
 ] as $k => $v) { defined($k) || define($k, $v); }
 // ====================
 
-const SCHEMA = 17; // bump when migrate() gets new steps
+const SCHEMA = 18; // bump when migrate() gets new steps
 
 function db(){
   static $db;
@@ -117,6 +117,8 @@ function migrate($db){
   // "stay logged in": one row per device; the cookie holds sel:token, only a hash of the token is kept here
   $db->exec("CREATE TABLE IF NOT EXISTS admin_tokens(sel CHAR(16) PRIMARY KEY, admin_id INT NOT NULL, hash CHAR(64) NOT NULL,
     created INT NOT NULL, used INT NOT NULL, INDEX a(admin_id)) CHARACTER SET ascii");
+  // whose card it is: an Admin login is a customer and sees only the cards given to them (0 = only the Super Admin)
+  $alter("ALTER TABLE cards ADD owner INT NOT NULL DEFAULT 0, ADD INDEX owner(owner)");
   $db->prepare("REPLACE INTO settings VALUES('schema', ?)")->execute([SCHEMA]);
 }
 

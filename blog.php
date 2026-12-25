@@ -72,7 +72,7 @@ if($path === 'blog/feed.xml'){
   exit;
 }
 
-$admin = !empty($_SESSION['admin']);
+$admin = !empty($_SESSION['admin']) && ($_SESSION['role'] ?? '') === 'superadmin'; // drafts: only the Super Admin (the blog is theirs)
 $slug = preg_match('#^blog/([a-z0-9-]+)$#', $path, $m) ? $m[1] : '';
 $post = null;
 $missing = $path !== 'blog' && !$slug;

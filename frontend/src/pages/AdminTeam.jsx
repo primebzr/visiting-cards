@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as F from 'react-icons/fa6'
 import { api, apiUrl } from '../api'
 import { Failed } from './Admin'
+import { Link } from 'react-router-dom'
 
 // who is logged in (set once by the admin panel after it loads)
 export const me = { role: '', name: '', email: '' }
@@ -34,7 +35,7 @@ export function Team() {
     <div className="tm-top">
       <div className="tm-roles">
         <div><span className="tm-badge sup"><F.FaCrown /></span><span><b>Super Admin</b><small>Everything: team, SEO, payments, Claude Help, activity log, delete and export</small></span></div>
-        <div><span className="tm-badge"><F.FaUser /></span><span><b>Admin</b><small>Daily work: cards, requests, reviews and blog posts. Cannot delete or change settings</small></span></div>
+        <div><span className="tm-badge"><F.FaUser /></span><span><b>Admin (customer)</b><small>Sees and edits only their own cards, with those cards' reviews and enquiries. Give a card to them from the card's Publish step</small></span></div>
       </div>
       <button className="btn" onClick={() => { setMsg(null); setEdit({ email: '', name: '', role: 'admin', active: 1, password: '' }) }}><F.FaUserPlus /> Add login</button>
     </div>
@@ -48,6 +49,7 @@ export function Team() {
           <small>{u.email}</small>
           <span className="tm-meta"><span className={`tag ${u.role === 'superadmin' ? 't-approved' : 't-pending'}`}>{ROLE[u.role]}</span>
             {!u.active && <span className="tag t-rejected">Blocked</span>}
+            {u.role === 'admin' && <Link className="tm-cards" to={`/admin/cards?o=${u.id}`}><F.FaIdCard /> {u.cards} card{u.cards === 1 ? '' : 's'}</Link>}
             <small><F.FaClock /> {u.last_login ? `Last login ${when(u.last_login)}` : 'Never logged in'}</small></span>
         </span>
         <span className="tm-acts">
@@ -78,7 +80,7 @@ function TeamForm({ edit, setEdit, save, close, self, msg }) {
         <label className="f"><span>Name</span><input maxLength={80} value={edit.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Rahul" /></label>
         <div className="f"><span>Role</span>
           <div className="tm-pick" role="radiogroup" aria-label="Role">
-            {[['admin', 'Admin', 'Daily work', F.FaUser], ['superadmin', 'Super Admin', 'Everything', F.FaCrown]].map(([k, l, sub, I]) =>
+            {[['admin', 'Admin', 'Customer - own cards only', F.FaUser], ['superadmin', 'Super Admin', 'Everything', F.FaCrown]].map(([k, l, sub, I]) =>
               <button type="button" key={k} role="radio" aria-checked={edit.role === k} className={edit.role === k ? 'on' : ''} disabled={self && k === 'admin'} onClick={() => set('role', k)}>
                 <I /><span><b>{l}</b><small>{sub}</small></span>{edit.role === k && <F.FaCircleCheck className="tm-on" />}</button>)}
           </div>

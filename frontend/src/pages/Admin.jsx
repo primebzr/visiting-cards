@@ -52,7 +52,7 @@ export default function Admin() {
     return () => clearInterval(t)
   }, [st.admin, loc.pathname, loadDash])
 
-  const todo = dash?.cards ? (dash.cards.request || 0) + (dash.cards.pending || 0) : 0
+  const todo = dash?.cards && dash.super ? (dash.cards.request || 0) + (dash.cards.pending || 0) : 0 // only the Super Admin handles requests
   const page = loc.pathname.split('/admin')[1]?.split('/')[1] || ''
   useEffect(() => { document.title = `${TITLES[page] ?? 'Admin'} · ${APP.siteName} Admin` }, [page])
   useEffect(() => { navigator.setAppBadge?.(todo).catch(() => {}) }, [todo]) // number on the installed app icon: owner requests to handle
@@ -65,9 +65,9 @@ export default function Admin() {
   const reqTab = page === 'cards' && loc.search.includes('f=request')
   const badge = n => n > 0 && <span className="adm-badge">{n > 99 ? '99+' : n}</span>
   const sup = isSuper()
-  // Admin: daily work. Super Admin: also team, SEO, activity log and Claude Help
-  const links = [['/admin', 'Dashboard', F.FaGaugeHigh, 0], ['/admin/cards', 'Cards', F.FaIdCard, todo], ['/admin/new', 'New card', F.FaPlus, 0],
-    sup && ['/admin/activity', 'Activity log', F.FaClockRotateLeft, 0], ['/admin/reviews', 'Reviews', F.FaStar, 0], ['/admin/blog', 'Blog', F.FaNewspaper, 0], ['/admin/payments', 'Payments', F.FaIndianRupeeSign, 0],
+  // Admin = a customer: only their own cards and those cards' reviews. Super Admin: everything
+  const links = [['/admin', 'Dashboard', F.FaGaugeHigh, 0], ['/admin/cards', sup ? 'Cards' : 'My cards', F.FaIdCard, todo], sup && ['/admin/new', 'New card', F.FaPlus, 0],
+    sup && ['/admin/activity', 'Activity log', F.FaClockRotateLeft, 0], ['/admin/reviews', 'Reviews', F.FaStar, 0], sup && ['/admin/blog', 'Blog', F.FaNewspaper, 0], sup && ['/admin/payments', 'Payments', F.FaIndianRupeeSign, 0],
     sup && ['/admin/seo', 'SEO', F.FaMagnifyingGlassChart, 0], sup && ['/admin/team', 'Team', F.FaUsersGear, 0],
     sup && ['/admin/claude', 'Claude Help', F.FaRobot, dash?.super?.claudeOpen || 0], ['/admin/settings', 'Settings', F.FaGear, 0]].filter(Boolean)
 
@@ -88,28 +88,28 @@ export default function Admin() {
       <div className="adm-main">
         <header className="adm-top">
           <img className="adm-top-logo" src="brand/emblem-sm.png" alt="" />
-          <h1>{TITLES[page] ?? 'Admin'}</h1>
+          <h1>{page === 'cards' && !sup ? 'My cards' : TITLES[page] ?? 'Admin'}</h1>
           <form className="adm-search" onSubmit={e => { e.preventDefault(); nav(`/admin/cards?q=${encodeURIComponent(e.target.q.value)}`) }}>
-            <F.FaMagnifyingGlass /><input name="q" placeholder="Search cards - name, phone, link" aria-label="Search cards" />
+            <F.FaMagnifyingGlass /><input name="q" placeholder={sup ? 'Search cards - name, phone, link' : 'Search my cards'} aria-label="Search cards" />
           </form>
-          <Link className="btn sm adm-new" to="/admin/new"><F.FaPlus /> New card</Link>
+          {sup && <Link className="btn sm adm-new" to="/admin/new"><F.FaPlus /> New card</Link>}
           <a className="adm-top-ic" href={APP.base} aria-label="View website"><F.FaGlobe /></a>
         </header>
         <main className="adm-body">
           <Routes>
             <Route index element={<Dashboard d={dash} />} />
             <Route path="cards" element={<Cards onChange={loadDash} />} />
-            <Route path="new" element={<Edit onSaved={loadDash} />} />
+            <Route path="new" element={sup ? <Edit onSaved={loadDash} /> : <Navigate to="/admin/cards" replace />} />
             <Route path="edit/:id" element={<Edit onSaved={loadDash} />} />
             <Route path="print/:id" element={<Print />} />
             <Route path="activity" element={sup ? <Activity /> : <Navigate to="/admin" replace />} />
             <Route path="enquiries" element={<Navigate to="/admin/activity" replace />} />
             <Route path="reviews" element={<Reviews />} />
             <Route path="testimonials" element={<Navigate to="/admin/reviews" replace />} />
-            <Route path="blog" element={<BlogList />} />
-            <Route path="blog/new" element={<BlogEdit />} />
-            <Route path="blog/:id" element={<BlogEdit />} />
-            <Route path="payments" element={<AdminPay />} />
+            <Route path="blog" element={sup ? <BlogList /> : <Navigate to="/admin" replace />} />
+            <Route path="blog/new" element={sup ? <BlogEdit /> : <Navigate to="/admin" replace />} />
+            <Route path="blog/:id" element={sup ? <BlogEdit /> : <Navigate to="/admin" replace />} />
+            <Route path="payments" element={sup ? <AdminPay /> : <Navigate to="/admin" replace />} />
             <Route path="seo" element={sup ? <AdminSeo /> : <Navigate to="/admin" replace />} />
             <Route path="team" element={sup ? <Team /> : <Navigate to="/admin" replace />} />
             <Route path="claude" element={sup ? <ClaudeHelp /> : <Navigate to="/admin" replace />} />
@@ -122,8 +122,10 @@ export default function Admin() {
       <nav className="adm-tabs">
         <NavLink to="/admin" end><F.FaGaugeHigh /><span>Home</span></NavLink>
         <Link to="/admin/cards" className={page === 'cards' && !reqTab ? 'active' : ''}><F.FaIdCard /><span>Cards</span></Link>
-        <NavLink to="/admin/new" className="adm-plus"><F.FaPlus /><span>New</span></NavLink>
-        <Link to="/admin/cards?f=request" className={reqTab ? 'active' : ''}><F.FaUserPlus /><span>Requests</span>{badge(dash?.cards?.request || 0)}</Link>
+        {sup ? <>
+          <NavLink to="/admin/new" className="adm-plus"><F.FaPlus /><span>New</span></NavLink>
+          <Link to="/admin/cards?f=request" className={reqTab ? 'active' : ''}><F.FaUserPlus /><span>Requests</span>{badge(dash?.cards?.request || 0)}</Link>
+        </> : <NavLink to="/admin/reviews"><F.FaStar /><span>Reviews</span></NavLink>}
         <NavLink to="/admin/settings"><F.FaBars /><span>More</span></NavLink>
       </nav>
     </div>
@@ -166,7 +168,7 @@ function Dashboard({ d }) {
   const hr = new Date().getHours()
   const hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening'
   // only what needs a person now; each row opens the right list
-  const todo = [
+  const todo = !s ? [] : [
     [c.request || 0, 'New card requests', d.unfinished ? `${d.unfinished} not finished by the customer` : 'From "Create My Card"', 'cards?f=request', F.FaInbox],
     [c.pending || 0, 'Waiting for your approval', 'Owners sent their details', 'cards?f=pending', F.FaHourglassHalf],
     [c.draft || 0, 'Owner still has to fill', 'Owner link was sent', 'cards?f=draft', F.FaPenToSquare],
@@ -175,13 +177,14 @@ function Dashboard({ d }) {
     s && [s.failedLogins, 'Wrong password tries (24h)', 'Check the activity log', 'activity?f=login', F.FaShieldHalved],
   ].filter(x => x && x[0] > 0)
   const stats = [
-    ['Live cards', c.approved || 0, `+${d.cardsMonth} in 30 days`, 'cards?f=approved', F.FaCircleCheck, 'ok'],
-    ['Card views', d.views, 'All cards together', 'cards', F.FaEye, 'info'],
+    s ? ['Live cards', c.approved || 0, `+${d.cardsMonth} in 30 days`, 'cards?f=approved', F.FaCircleCheck, 'ok']
+      : ['My live cards', c.approved || 0, `${total} card${total === 1 ? '' : 's'} in all`, 'cards', F.FaCircleCheck, 'ok'],
+    ['Card views', d.views, s ? 'All cards together' : 'People who opened your cards', 'cards', F.FaEye, 'info'],
     ['Reviews', d.reviews, `${d.reviewsWeek} this week`, 'reviews', F.FaStar, 'gold'],
-    ['Enquiries', d.enqWeek, 'Last 7 days', 'cards?f=approved', F.FaEnvelopeOpenText, 'rose'],
+    ['Enquiries', d.enqWeek, 'Last 7 days', s ? 'cards?f=approved' : 'cards', F.FaEnvelopeOpenText, 'rose'],
   ]
   const small = [
-    ['All cards', total, 'cards'], ['Rejected', c.rejected || 0, 'cards?f=rejected'],
+    ['All cards', total, 'cards'], s && ['Rejected', c.rejected || 0, 'cards?f=rejected'], !s && ['Waiting to go live', (c.pending || 0) + (c.draft || 0) + (c.request || 0), 'cards'],
     isSuper() && ['Activity today', d.today, 'activity'], s && ['Blog posts', s.posts, 'blog'],
     s && ['Paid (30 days)', `₹${(s.paidMonth || 0).toLocaleString('en-IN')}`, 'payments'], s && ['Claude fixed', s.claudeFixed, 'claude'],
   ].filter(Boolean)
@@ -191,12 +194,17 @@ function Dashboard({ d }) {
       <div className="dh-hi">
         <small>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</small>
         <h2>{hello}{me.name ? `, ${me.name}` : ''} <span className="dh-role">{s ? 'Super Admin' : 'Admin'}</span></h2>
-        <p>{todo.length ? <>You have <b>{todo.reduce((a, t) => a + t[0], 0)}</b> thing{todo.reduce((a, t) => a + t[0], 0) > 1 ? 's' : ''} to look at today.</> : 'All clear - nothing is waiting for you.'}</p>
+        <p>{!s ? 'Your cards, their views, reviews and customer enquiries - all in one place.' : todo.length ? <>You have <b>{todo.reduce((a, t) => a + t[0], 0)}</b> thing{todo.reduce((a, t) => a + t[0], 0) > 1 ? 's' : ''} to look at today.</> : 'All clear - nothing is waiting for you.'}</p>
       </div>
       <div className="dh-acts">
-        <Link className="dh-btn main" to="/admin/new"><F.FaPlus /> New card</Link>
-        <a className="dh-btn" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}><F.FaWhatsapp /> Send form link</a>
-        <button type="button" className="dh-btn" onClick={copy}>{copied ? <><F.FaCheck /> Copied</> : <><F.FaCopy /> Copy form link</>}</button>
+        {s ? <>
+          <Link className="dh-btn main" to="/admin/new"><F.FaPlus /> New card</Link>
+          <a className="dh-btn" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}><F.FaWhatsapp /> Send form link</a>
+          <button type="button" className="dh-btn" onClick={copy}>{copied ? <><F.FaCheck /> Copied</> : <><F.FaCopy /> Copy form link</>}</button>
+        </> : <>
+          <Link className="dh-btn main" to="/admin/cards"><F.FaIdCard /> My cards</Link>
+          <Link className="dh-btn" to="/admin/reviews"><F.FaStar /> Reviews</Link>
+        </>}
         <a className="dh-btn" href={APP.base}><F.FaGlobe /> Website</a>
       </div>
     </section>
@@ -209,15 +217,26 @@ function Dashboard({ d }) {
 
     <div className="dh-grid">
       <div className="dh-col">
-        <section className="panel dh-todo">
+        {s && <section className="panel dh-todo">
           <h3><F.FaBell /> Needs you now</h3>
           {!todo.length && <div className="dh-clear"><F.FaCircleCheck /><span><b>All clear</b><small>New requests, approvals and payments show up here.</small></span></div>}
           {todo.map(([n, l, sub, to, I]) => <Link key={l} to={`/admin/${to}`} className="dh-row">
             <i><I /></i><span className="who"><b>{l}</b><small>{sub}</small></span><em>{n}</em><F.FaChevronRight className="dh-go" />
           </Link>)}
-        </section>
+        </section>}
 
-        <section className="panel">
+        {!s && <section className="panel">
+          <h3><F.FaEnvelopeOpenText /> Latest enquiries</h3>
+          {!d.latestEnq.length && <p className="hint">No enquiries yet. When a customer books or sends a message from your card, it shows up here (and comes to your email).</p>}
+          {d.latestEnq.map(e => { const [tl, TI] = ENQ_TYPE[e.type] || [e.type, F.FaEnvelope]
+            return <div key={e.id} className="mini">
+            <span className="mini-ic"><TI /></span>
+            <span className="who"><b>{e.name || 'Customer'}{e.phone && ` · ${e.phone}`}</b><small>{[tl, e.slug && `/${e.slug}`, when(e.created)].filter(Boolean).join(' · ')}</small></span>
+            {e.phone && <a className="btn xs light" href={`tel:${e.phone}`} aria-label="Call"><F.FaPhone /></a>}
+          </div> })}
+        </section>}
+
+        {s && <section className="panel">
           <h3><F.FaInbox /> Latest requests <Link to="/admin/cards?f=request">See all</Link></h3>
           {!d.requests.length && <p className="hint">Nothing waiting. New requests show up here.</p>}
           {d.requests.map(r => <Link key={r.id} to={`/admin/edit/${r.id}`} className="mini">
@@ -225,7 +244,7 @@ function Dashboard({ d }) {
             <span className="who"><b>{r.business || r.name}</b><small>{[r.business && r.name !== r.business ? r.name : '', r.askType, when(r.created)].filter(Boolean).join(' · ')}</small></span>
             <span className={`tag t-${r.status}`}>{r.status === 'request' && r.askStep !== 'done' ? 'Not finished' : CARD_STATUS[r.status]}</span>
           </Link>)}
-        </section>
+        </section>}
 
         <section className="panel">
           <h3><F.FaClockRotateLeft /> Recent activity {isSuper() && <Link to="/admin/activity">See all</Link>}</h3>
@@ -270,7 +289,8 @@ function Dashboard({ d }) {
 // ---------- cards ----------
 function Cards({ onChange }) {
   const [sp, setSp] = useSearchParams()
-  const q = { f: sp.get('f') || '', q: sp.get('q') || '', p: +(sp.get('p') || 1), s: sp.get('s') || 'real' }
+  const sup = isSuper()
+  const q = { f: sp.get('f') || '', q: sp.get('q') || '', p: +(sp.get('p') || 1), s: sp.get('s') || 'real', o: sp.get('o') || '' }
   const setQ = v => setSp(Object.fromEntries(Object.entries({ ...q, ...v }).filter(([k, x]) => x && x !== 1 && !(k === 's' && x === 'real'))))
   const [search, setSearch] = useState(q.q)
   const [d, setD] = useState(null)
@@ -278,7 +298,7 @@ function Cards({ onChange }) {
   const [msg, setMsg] = useState('')
   const [bulk, setBulk] = useState('approved')
 
-  const load = useCallback(() => api.get('list', { f: q.f, q: q.q, p: q.p, s: q.s }).then(r => { setD(r); setSel([]) }).catch(e => setMsg(e.message)), [q.f, q.q, q.p, q.s])
+  const load = useCallback(() => api.get('list', { f: q.f, q: q.q, p: q.p, s: q.s, o: q.o }).then(r => { setD(r); setSel([]) }).catch(e => setMsg(e.message)), [q.f, q.q, q.p, q.s, q.o])
   useEffect(() => { load() }, [load])
   useEffect(() => { setSearch(q.q) }, [q.q])
 
@@ -289,14 +309,17 @@ function Cards({ onChange }) {
   if (!d) return msg ? <Failed msg={msg} retry={load} /> : <div className="spinner" />
   const s = d.stats
   const count = k => k ? s[k] || 0 : ['request', 'draft', 'pending', 'approved', 'rejected'].reduce((a, x) => a + (s[x] || 0), 0)
+  const ownerName = id => { const o = (d.owners || []).find(x => x.id === id); return o ? o.name || o.email : '' }
 
   return <>
-    <div className="adm-chips">
+    {!sup && <p className="hint">Your cards. Edit the details any time - changes show on the card straight away. To make a new card or change the card link, message us.</p>}
+    {sup && q.o !== '' && <div className="alert ok">Cards of <b>{+q.o ? ownerName(+q.o) || 'this customer' : 'nobody (yours)'}</b> <button className="btn xs light" onClick={() => setQ({ o: '', p: 1 })}><F.FaXmark /> Show all</button></div>}
+    {sup && <><div className="adm-chips">
       {[['', 'All'], ...Object.entries(CARD_STATUS)].map(([k, l]) => <button key={k} className={q.f === k ? 'on' : ''} onClick={() => setQ({ f: k, p: 1 })}>{l}<em>{count(k)}</em></button>)}
     </div>
     <div className="adm-chips adm-chips-sm" aria-label="Which cards">
       {[['real', 'Customers'], ['sample', 'Sample cards'], ['all', 'Both']].map(([k, l]) => <button key={k} className={q.s === k ? 'on' : ''} onClick={() => setQ({ s: k, p: 1 })}>{l}</button>)}
-    </div>
+    </div></>}
     <div className="adm-tools">
       <form className="search adm-find" onSubmit={e => { e.preventDefault(); setQ({ q: search, p: 1 }) }}>
         <F.FaMagnifyingGlass className="adm-find-ic" />
@@ -305,36 +328,38 @@ function Cards({ onChange }) {
         <button className="btn sm">Search</button>
       </form>
       <div className="adm-tools2">
-        <label className="check adm-all"><input type="checkbox" checked={!!d.items.length && sel.length === d.items.length} onChange={e => setSel(e.target.checked ? d.items.map(i => i.id) : [])} /> Select all</label>
+        {sup && <label className="check adm-all"><input type="checkbox" checked={!!d.items.length && sel.length === d.items.length} onChange={e => setSel(e.target.checked ? d.items.map(i => i.id) : [])} /> Select all</label>}
         <span className="adm-count">{d.total ?? d.items.length} card{(d.total ?? d.items.length) === 1 ? '' : 's'}</span>
-        {isSuper() && <a className="btn xs light" href={apiUrl('csv')}><F.FaFileCsv /> CSV</a>}
+        {sup && <a className="btn xs light" href={apiUrl('csv')}><F.FaFileCsv /> CSV</a>}
       </div>
     </div>
     {msg && <div className="alert ok" onClick={() => setMsg('')}>{msg}</div>}
 
     <div className="adm-list">
-      {d.items.map(c => <div key={c.id} className={`adm-row card-row ${sel.includes(c.id) ? 'sel' : ''}`}>
-        <input type="checkbox" aria-label="Select" checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} />
+      {d.items.map(c => <div key={c.id} className={`adm-row card-row ${sup ? '' : 'no-sel'} ${sel.includes(c.id) ? 'sel' : ''}`}>
+        {sup && <input type="checkbox" aria-label="Select" checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} />}
         <Link to={`/admin/edit/${c.id}`} className="who"><Avatar c={c} /><span><b>{c.business || c.name || 'No name yet'}</b><small>{c.name}{c.phone && ` · ${c.phone}`} · /{c.slug}</small></span></Link>
         <div className="adm-meta">
           <span className={`tag t-${c.status}`}>{CARD_STATUS[c.status]}</span>{c.sample && <span className="tag t-draft">Sample</span>}
+          {sup && c.owner > 0 && <button type="button" className="tag t-owner" onClick={() => setQ({ o: String(c.owner), p: 1 })} title="Show this customer's cards"><F.FaUser /> {ownerName(c.owner)}</button>}
           {c.status === 'request' && c.askStep !== 'done' && <small className="warn-txt">Form not finished ({c.askStep || 1}/4)</small>}
           <small><F.FaEye /> {c.views} · {day(c.created)}</small>
         </div>
         <div className="acts">
-          {c.status !== 'approved' && <button className="btn xs" onClick={() => act([c.id], 'approved')}><F.FaCheck /> Make live</button>}
+          {sup && c.status !== 'approved' && <button className="btn xs" onClick={() => act([c.id], 'approved')}><F.FaCheck /> Make live</button>}
           <Link className="btn xs light" to={`/admin/edit/${c.id}`}><F.FaPen /> Edit</Link>
-          {c.status !== 'approved' && <OwnerLink id={c.id} name={c.name} />}
-          {c.phone && <a className="btn xs light" href={`https://wa.me/${waNum(c.phone)}`} target="_blank" rel="noopener" aria-label="WhatsApp owner"><F.FaWhatsapp /><span className="lbl">WhatsApp</span></a>}
+          {sup && c.status !== 'approved' && <OwnerLink id={c.id} name={c.name} />}
+          {sup ? c.phone && <a className="btn xs light" href={`https://wa.me/${waNum(c.phone)}`} target="_blank" rel="noopener" aria-label="WhatsApp owner"><F.FaWhatsapp /><span className="lbl">WhatsApp</span></a>
+            : <a className="btn xs light" href={waUrl('', c.url)} target="_blank" rel="noopener" aria-label="Share card on WhatsApp"><F.FaWhatsapp /><span className="lbl">Share</span></a>}
           <a className="btn xs light" href={c.url} aria-label="Open card"><F.FaEye /><span className="lbl">Open</span></a>
           <Link className="btn xs light" to={`/admin/print/${c.id}`}><F.FaPrint /> Print</Link>
         </div>
       </div>)}
-      {!d.items.length && <div className="empty">No cards found</div>}
+      {!d.items.length && <div className="empty">{sup ? 'No cards found' : 'No cards yet. Your card will show here once we make it for you.'}</div>}
     </div>
     {d.pages > 1 && <Pager page={q.p} pages={d.pages} go={p => setQ({ p })} />}
 
-    {sel.length > 0 && <div className="adm-bulk">
+    {sup && sel.length > 0 && <div className="adm-bulk">
       <b>{sel.length} selected</b>
       <div className="adm-bulk-pick"><Pick className="pk-sm" value={bulk} onChange={setBulk} title="Do this with the selected cards" aria-label="Action"
         options={[['approved', 'Make live'], ['pending', 'Set waiting'], ['draft', 'Set draft'], ['rejected', 'Reject'], ...(isSuper() ? [['delete', 'Delete']] : [])]} /></div>
@@ -392,7 +417,9 @@ function Edit({ onSaved }) {
   const { id } = useParams()
   const nav = useNavigate()
   const [card, setCard] = useState(null) // new card: chosen in the business picker first
-  const [meta, setMeta] = useState({ status: 'draft', slug: '', url: '' })
+  const [meta, setMeta] = useState({ status: 'draft', slug: '', url: '', owner: 0 })
+  const [owners, setOwners] = useState([])
+  const sup = isSuper()
   const [reviews, setReviews] = useState([])
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -414,12 +441,14 @@ function Edit({ onSaved }) {
     api.get('get', { id }).then(async d => {
       setCard({ ...emptyCard(d.card.theme), ...d.card, ...(saved ? await cardFromDraft(saved) : {}) })
       setRestored(!!saved)
-      setMeta({ status: d.card.status, slug: d.card.slug, url: d.card.url })
+      setMeta({ status: d.card.status, slug: d.card.slug, url: d.card.url, owner: d.card.owner || 0 })
+      setOwners(d.owners || [])
       if (d.card.status === 'request') setTab(0) // a new request starts with choosing the business type
       setReviews(d.reviews)
     }).catch(e => setMsg({ err: e.message }))
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setCard(null); setDirty(false); setRestored(false); load() }, [load])
+  useEffect(() => { if (sup && !id) api.get('list', { p: 1, f: 'none' }).then(r => setOwners(r.owners || [])).catch(() => {}) }, [sup, id])
   function discard() {
     clearDraft(draftKey); setDirty(false); setRestored(false)
     if (id) load(); else setCard(null)
@@ -431,7 +460,7 @@ function Edit({ onSaved }) {
     if (stop) { go(stop.step); return setMsg({ err: `${stop.text} - or set the status to Draft to save without it.` }) }
     setBusy(true); setMsg(null)
     try {
-      const r = await api.post('save', await cardFormData(card, { id: id || 0, status: meta.status, slug: meta.slug }))
+      const r = await api.post('save', await cardFormData(card, { id: id || 0, status: meta.status, slug: meta.slug, owner: meta.owner || 0 }))
       clearDraft(draftKey); setDirty(false); setRestored(false)
       setMsg({ ok: 'Saved!' }); onSaved()
       if (id) load(); else nav(`/admin/edit/${r.id}`)
@@ -479,7 +508,7 @@ function Edit({ onSaved }) {
               {i < 7 && <em className={st.some(x => x.required) ? 'bad' : st.length ? 'warn' : 'ok'} title={st.map(x => x.text).join('\n') || 'Done'}>
                 {st.some(x => x.required) ? '!' : st.length ? '' : <F.FaCheck />}</em>}</button></li> })}
         </ol>
-        <div className="ed-intro"><span><StepIcon /></span><div><b>Step {tab + 1} of {ED_STEPS.length}: {label}</b><p>{help}</p></div></div>
+        <div className="ed-intro"><span><StepIcon /></span><div><b>Step {tab + 1} of {ED_STEPS.length}: {label}</b><p>{key === 'publish' && !sup ? 'Check everything, download the printed card and see your reviews. Press Save Card to apply.' : help}</p></div></div>
 
         {here.length > 0 && <div className="ed-needs">{here.map(x => <p key={x.text} className={x.required ? 'req' : ''}>
           {x.required ? <F.FaCircleExclamation /> : <F.FaCircleInfo />} {x.text}{x.required && ' (required)'}</p>)}</div>}
@@ -505,7 +534,7 @@ function Edit({ onSaved }) {
               <h3 className="ed-h"><F.FaListCheck /> Checklist</h3>
               {issues.length ? issues.map(x => <button type="button" key={x.text} className={`ed-issue ${x.required ? 'req' : ''}`} onClick={() => go(x.step)}>
                 {x.required ? <F.FaCircleExclamation /> : <F.FaCircleInfo />}<span>{x.text}</span><b>Step {x.step + 1} <F.FaArrowRight /></b></button>)
-                : <p className="ed-allok"><F.FaCircleCheck /> Everything looks good - set the status to Live and save.</p>}
+                : <p className="ed-allok"><F.FaCircleCheck /> {sup ? 'Everything looks good - set the status to Live and save.' : 'Everything looks good - press Save Card.'}</p>}
             </div>
             <div className="box">
               <h3 className="ed-h"><F.FaIdCard /> Printed PVC card</h3>
@@ -520,7 +549,11 @@ function Edit({ onSaved }) {
                 {id && <Link className="btn sm light" to={`/admin/print/${id}`}><F.FaPrint /> Print page</Link>}
               </div>
             </div>
-            <div className="box grid">
+            {sup ? <div className="box grid">
+              <label className="f full"><span>Customer (who owns this card)</span>
+                <Pick value={String(meta.owner || 0)} title="Customer" onChange={v => setMeta({ ...meta, owner: +v })}
+                  options={[['0', 'Nobody - only Super Admin'], ...owners.map(o => [String(o.id), o.name ? `${o.name} (${o.email})` : o.email])]} />
+                <small className="hint">This customer sees and edits this card when they log in. {!owners.length && 'Add the customer as an Admin login in Team first.'}</small></label>
               <label className="f"><span>Status</span>
                 <Pick value={meta.status} title="Status" onChange={v => setMeta({ ...meta, status: v })} options={Object.entries(CARD_STATUS)} /></label>
               <label className="f"><span>Link name (slug)</span><input value={meta.slug} placeholder="auto from business name" onChange={e => setMeta({ ...meta, slug: e.target.value })} /></label>
@@ -529,7 +562,11 @@ function Edit({ onSaved }) {
               {meta.url && <p className="hint full">Card link: <a href={meta.url}>{meta.url}</a> · <Link to={`/admin/print/${id}`}>Print card / QR</Link></p>}
               {id ? meta.status !== 'approved' && <p className="hint full ol-row"><OwnerLink id={+id} name={card.name} className="btn sm" /> Send the owner a link to fill in their own details.</p>
                 : <p className="hint full">Save the card first - then you can send the owner a link to fill in their details.</p>}
-            </div>
+            </div> : <div className="box">
+              <p><b>Status:</b> <span className={`tag t-${meta.status}`}>{CARD_STATUS[meta.status]}</span></p>
+              {meta.url && <p className="hint">Card link: <a href={meta.url}>{meta.url}</a></p>}
+              <p className="hint">Press Save Card to apply your changes. To make the card live or change its link, message us.</p>
+            </div>}
             {id && <details open className="sec">
               <summary><F.FaStar /> Reviews ({reviews.length})</summary>
               {!reviews.length && <p className="hint">No reviews yet.</p>}
@@ -538,7 +575,7 @@ function Edit({ onSaved }) {
                 <div className="acts">
                   {r.status !== 'approved' && <button type="button" className="btn xs" onClick={() => review(r.id, 'approved')}>Approve</button>}
                   {r.status !== 'rejected' && <button type="button" className="btn xs light" onClick={() => review(r.id, 'rejected')}>Hide</button>}
-                  {isSuper() && <button type="button" className="btn xs ghost" onClick={() => review(r.id, 'delete')} aria-label="Delete"><F.FaTrash /></button>}
+                  {sup && <button type="button" className="btn xs ghost" onClick={() => review(r.id, 'delete')} aria-label="Delete"><F.FaTrash /></button>}
                 </div>
               </div>)}
             </details>}
@@ -644,8 +681,9 @@ function Settings({ logout }) {
   const sup = isSuper()
   // every other admin page, one tap away
   const links = [
-    ['/admin/blog', F.FaNewspaper, 'Blog', 'Posts that bring visitors from Google'],
-    ['/admin/reviews', F.FaStar, 'Reviews', 'Hide or delete reviews'],
+    !sup && ['/admin/cards', F.FaIdCard, 'My cards', 'Edit your card details'],
+    sup && ['/admin/blog', F.FaNewspaper, 'Blog', 'Posts that bring visitors from Google'],
+    ['/admin/reviews', F.FaStar, 'Reviews', sup ? 'Hide or delete reviews' : 'Show or hide reviews on your cards'],
     sup && ['/admin/team', F.FaUsersGear, 'Team', 'Add or block Admin logins'],
     sup && ['/admin/seo', F.FaMagnifyingGlassChart, 'SEO (Google)', 'Titles, Search Console, Analytics, FAQ'],
     sup && ['/admin/payments', F.FaIndianRupeeSign, 'Payments', 'UPI / Razorpay and who paid'],
@@ -662,12 +700,12 @@ function Settings({ logout }) {
       </span>
     </section>
 
-    <section className="panel st-form">
+    {sup && <section className="panel st-form">
       <h3><F.FaLink /> "Create My Card" form link</h3>
       <p className="st-txt">Send this to a new customer. What they fill in comes to Cards as a New request.</p>
       <div className="st-link"><input readOnly value={createLink()} onFocus={e => e.target.select()} aria-label="Form link" /><CopyBtn text={createLink()} /></div>
       <a className="btn sm st-wa" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}><F.FaWhatsapp /> Share on WhatsApp</a>
-    </section>
+    </section>}
 
     <section className="panel">
       <h3><F.FaTableCellsLarge /> Pages</h3>
