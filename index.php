@@ -144,8 +144,7 @@ $robots = $seo['noindex'] || $private || !$found || $sample ? 'noindex, nofollow
 $app = ($card ? ['card' => array_merge($d, ['id' => (int)$card['id'], 'slug' => $card['slug'], 'status' => $card['status'], 'views' => (int)$card['views'], 'url' => cardUrl($card['slug']), 'created' => $card['created']]),
   'cardStats' => ['count' => (int)$r['n'], 'avg' => round((float)$r['a'], 1)]] : []) + ['base' => $base, 'home' => BASE_DOMAIN ? 'https://'.BASE_DOMAIN.'/' : $site, 'slug' => subdomainSlug(), 'siteName' => SITE_NAME, 'whatsapp' => SITE_WHATSAPP,
   'h1' => $seo['h1'], 'faq' => $seo['faq'], 'social' => array_filter(array_intersect_key($seo['org'], array_flip(['instagram', 'facebook', 'youtube', 'linkedin']))), 'email' => $seo['org']['email'], 'titles' => array_map(fn($p) => $p['title'], $seo['pages'])];
-$ga = $seo['ga'] && !$private ? '<script async src="https://www.googletagmanager.com/gtag/js?id='.$e($seo['ga']).'"></script>'
-  .'<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","'.$e($seo['ga']).'")</script>' : '';
+$ga = $private ? '' : gaTag($seo['ga']);
 
 $head = '<base href="'.$e($base).'dist/">'
   .'<meta name="description" content="'.$e($desc).'">'

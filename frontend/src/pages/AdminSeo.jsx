@@ -81,8 +81,8 @@ export default function AdminSeo() {
       </section>
       <section className="panel">
         <h3><F.FaChartLine /> Google Analytics</h3>
-        <p className="hint">Create a GA4 property at <a href="https://analytics.google.com">analytics.google.com</a> and paste its Measurement ID (starts with G-).</p>
-        <label className="f"><span>Measurement ID</span><input value={s.ga} placeholder="G-XXXXXXXXXX" onChange={e => set('ga', e.target.value.trim())} /></label>
+        <p className="hint">Create a GA4 property at <a href="https://analytics.google.com">analytics.google.com</a> and paste its Measurement ID (starts with G-) or Google tag ID (starts with GTM- or GT-). Only the ID, not the whole code.</p>
+        <label className="f"><span>Measurement ID</span><input value={s.ga} placeholder="G-XXXXXXXXXX or GTM-XXXXXXX" onChange={e => set('ga', e.target.value.trim().toUpperCase())} /></label>
       </section>
       <section className="panel">
         <h3><F.FaImage /> Share image</h3>

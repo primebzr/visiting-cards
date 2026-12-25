@@ -17,7 +17,7 @@ function siteHead(array $m){
     .($seo['google'] ? '<meta name="google-site-verification" content="'.$e($seo['google']).'">' : '')
     .($seo['bing'] ? '<meta name="msvalidate.01" content="'.$e($seo['bing']).'">' : '')
     .implode('', array_map(fn($j) => '<script type="application/ld+json">'.json_encode($j, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG).'</script>', $m['ld'] ?? []))
-    .($seo['ga'] ? '<script async src="https://www.googletagmanager.com/gtag/js?id='.$e($seo['ga']).'"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","'.$e($seo['ga']).'")</script>' : '')
+    .gaTag($seo['ga'])
     .$seo['headCode']
     .'<link rel="icon" href="'.$e($base).'dist/brand/favicon.png"><meta name="theme-color" content="#f5ecd9">'
     .'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cinzel:wght@700&display=swap" rel="stylesheet">'

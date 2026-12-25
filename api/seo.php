@@ -48,6 +48,15 @@ function seoDefaults(){
   ];
 }
 
+// Google Analytics / Google tag for <head>: a GTM-... ID loads Google Tag Manager, G-... / GT-... / AW-... load gtag.js
+function gaTag($id){
+  if(!preg_match('/^(G|GT|AW|GTM)-[A-Z0-9]{4,20}$/', (string)$id)) return '';
+  if(str_starts_with($id, 'GTM-'))
+    return '<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({"gtm.start":new Date().getTime(),event:"gtm.js"});var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src="https://www.googletagmanager.com/gtm.js?id="+i;f.parentNode.insertBefore(j,f)})(window,document,"script","dataLayer","'.$id.'")</script>';
+  return '<script async src="https://www.googletagmanager.com/gtag/js?id='.$id.'"></script>'
+    .'<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","'.$id.'")</script>';
+}
+
 // saved settings over the defaults (empty saved fields fall back to the default)
 function seoSettings(){
   static $s;
@@ -70,7 +79,7 @@ function seoClean($in){
   // a pasted <meta ... content="xyz"> tag keeps only the code
   $code = fn($v) => preg_match('/content=["\']([^"\']+)/i', (string)$v, $m) ? $str($m[1], 120) : $str($v, 120);
   $o = ['h1' => $str($in['h1'] ?? '', 120), 'ogImage' => preg_match('/^[a-f0-9]+\.(jpg|png|webp)$/', (string)($in['ogImage'] ?? '')) ? $in['ogImage'] : '',
-        'google' => $code($in['google'] ?? ''), 'bing' => $code($in['bing'] ?? ''), 'ga' => preg_match('/^G-[A-Z0-9]{4,20}$/i', $str($in['ga'] ?? '')) ? strtoupper($str($in['ga'])) : '',
+        'google' => $code($in['google'] ?? ''), 'bing' => $code($in['bing'] ?? ''), 'ga' => preg_match('/^(G|GT|AW|GTM)-[A-Z0-9]{4,20}$/i', $str($in['ga'] ?? '')) ? strtoupper($str($in['ga'])) : '',
         'noindex' => !empty($in['noindex']), 'nofest' => !empty($in['nofest']), 'headCode' => mb_substr((string)($in['headCode'] ?? ''), 0, 5000), 'org' => [], 'pages' => [], 'faq' => []];
   foreach(array_keys(seoDefaults()['org']) as $k)
     $o['org'][$k] = in_array($k, ['instagram', 'facebook', 'youtube', 'linkedin']) ? $url($in['org'][$k] ?? '') : $str($in['org'][$k] ?? '', 200);
