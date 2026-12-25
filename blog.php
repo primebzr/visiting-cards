@@ -6,7 +6,7 @@ require __DIR__.'/api/config.php';
 const BLOG_CSS = <<<'CSS'
 .pc{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;text-decoration:none;color:inherit;transition:transform .25s,box-shadow .25s}
 .pc:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(60,40,10,.12)}
-.pc>img,.pc-ph{width:100%;aspect-ratio:16/9;object-fit:cover;display:grid;place-items:center;background:linear-gradient(135deg,#2a2318,#1c1710)}
+.pc>img,.pc-ph{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:grid;place-items:center;background:linear-gradient(135deg,#2a2318,#1c1710)}
 .pc-ph img{width:34%;height:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4))}
 .pc-in{display:flex;flex-direction:column;gap:6px;padding:16px 18px 18px}
 .pc em{font-style:normal;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
