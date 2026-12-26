@@ -321,6 +321,82 @@ function cardOut($row){
 }
 function postedData(){ return cleanData(json_decode($_POST['data'] ?? '', true) ?: []); }
 
+// ---------- "Create My Card" -> payment -> emails ----------
+// the request a payment / email link belongs to (its private token, made on the first save of the form)
+function requestByToken($t){
+  if(!preg_match('/^[a-f0-9]{32}$/', (string)$t)) return null;
+  $q = db()->prepare('SELECT * FROM cards WHERE invite=?'); $q->execute([$t]);
+  return $q->fetch() ?: null;
+}
+function firstName($n){ return trim(explode(' ', trim((string)$n))[0] ?? ''); }
+function rs($n){ return 'Rs '.number_format((int)$n); }
+function payLink($t = ''){ return origin().basePath().'payment'.($t ? '?t='.$t : ''); }
+function finishLink($t){ return origin().basePath().'create-my-card?t='.$t; }
+function waOf($phone){ $wa = preg_replace('/\D/', '', (string)$phone); return strlen($wa) === 10 ? '91'.$wa : $wa; }
+function siteWa($text){ return 'https://wa.me/'.waOf(SITE_WHATSAPP).'?text='.rawurlencode($text); }
+// email to the customer of a payment (the email they typed, or the one on their request)
+function payMailCustomer($p, $title, $intro, $buttons = []){
+  if(!filter_var($p['email'] ?? '', FILTER_VALIDATE_EMAIL)) return;
+  sendMail($p['email'], $title.' - '.SITE_NAME, mailLayout(['sub' => SITE_NAME, 'title' => $title, 'hello' => 'Hello'.(firstName($p['name'] ?? '') ? ' '.firstName($p['name']) : '').',',
+    'intro' => $intro, 'rows' => ['Amount' => rs($p['amount']), 'Paid by' => ['razorpay' => 'Online', 'upi' => 'UPI', 'bank' => 'Bank transfer'][$p['method']] ?? $p['method'],
+      'Reference' => $p['utr'] ?: $p['payment_id'], 'Business' => $p['business']],
+    'buttons' => $buttons ?: [['Message us on WhatsApp', siteWa('Hi '.SITE_NAME.', about my payment of '.rs($p['amount'])), '#25d366']]]));
+}
+function payMailTeam($p, $title, $intro){
+  sendMail(teamEmail(), $title.' - '.rs($p['amount']), mailLayout(['sub' => SITE_NAME.' Admin', 'title' => $title, 'intro' => $intro,
+    'rows' => ['Amount' => rs($p['amount']), 'Method' => $p['method'], 'Reference' => $p['utr'] ?: $p['payment_id'], 'Name' => $p['name'], 'Business' => $p['business'],
+      'Mobile' => $p['phone'], 'Email' => $p['email']],
+    'buttons' => [['Open payments', origin().basePath().'admin/payments', '']]]), $p['email'] ?? '');
+}
+// fills a payment row with who it is from (their "Create My Card" request), so admin and the emails know the customer
+function payWho($t, $email){
+  $c = requestByToken($t); $d = $c ? (json_decode($c['data'], true) ?: []) : [];
+  return ['card_id' => $c ? (int)$c['id'] : null, 'name' => mb_substr($d['name'] ?? '', 0, 80), 'phone' => mb_substr($d['phone'] ?? '', 0, 30),
+    'business' => mb_substr($d['business'] ?? '', 0, 120), 'email' => $email];
+}
+
+// Reminder emails - no cron needed: any visit to the API runs this at most once an hour (after the answer is sent).
+//  1. "Create My Card" left half-filled for 24 hours -> one email with a link to finish it
+//  2. form sent but nothing paid after 24 hours -> one "payment pending" email with the payment link
+// Only requests from the last 14 days, and only when the customer gave an email address.
+function runReminders($force = false){
+  $stamp = __DIR__.'/../private/remind-at';
+  if(!$force && is_file($stamp) && filemtime($stamp) > time() - 3600) return;
+  @mkdir(dirname($stamp), 0755, true); @touch($stamp);
+  $rows = db()->query("SELECT id, invite, data, remind FROM cards WHERE status='request' AND invite IS NOT NULL AND remind<3
+    AND updated < NOW() - INTERVAL 24 HOUR AND updated > NOW() - INTERVAL 14 DAY ORDER BY id LIMIT 30")->fetchAll();
+  $sent = 0;
+  foreach($rows as $c){
+    if($sent >= 10) break;
+    $d = json_decode($c['data'], true) ?: [];
+    $email = $d['email'] ?? ''; $r = (int)$c['remind'];
+    $hello = 'Hello'.(firstName($d['name'] ?? '') ? ' '.firstName($d['name']) : '').',';
+    if(($d['askStep'] ?? '') !== 'done'){
+      if($r & 1) continue;
+      $r |= 1;
+      if(filter_var($email, FILTER_VALIDATE_EMAIL) && sendMail($email, 'Your digital card is waiting - finish your details', mailLayout(['sub' => SITE_NAME,
+        'title' => 'Your card is almost ready', 'hello' => $hello,
+        'intro' => 'You started making your digital visiting card'.(!empty($d['business']) ? ' for '.$d['business'] : '').' but did not finish the form. Your details are saved - tap below to finish it in about a minute.',
+        'buttons' => [['Finish my card', finishLink($c['invite']), ''], ['Need help? WhatsApp us', siteWa('Hi '.SITE_NAME.', I need help with my card form.'), '#25d366']]]))) $sent++;
+    } else {
+      if($r & 2) continue;
+      $r |= 2;
+      $q = db()->prepare("SELECT 1 FROM payments WHERE card_id=? AND status IN ('paid','claimed','verified') LIMIT 1"); $q->execute([$c['id']]);
+      $price = payPrice()['price'];
+      if(!$q->fetch() && filter_var($email, FILTER_VALIDATE_EMAIL) && sendMail($email, 'Payment pending for your digital card', mailLayout(['sub' => SITE_NAME,
+        'title' => 'Payment pending', 'hello' => $hello,
+        'intro' => 'We got your details'.(!empty($d['business']) ? ' for '.$d['business'] : '').'. Pay '.rs($price).' so we can make your digital visiting card ready. If you have already paid, please ignore this email.',
+        'buttons' => [['Pay '.rs($price).' now', payLink($c['invite']), ''], ['WhatsApp us', siteWa('Hi '.SITE_NAME.', about the payment for my card.'), '#25d366']]]))) $sent++;
+    }
+    db()->prepare('UPDATE cards SET remind=?, updated=updated WHERE id=?')->execute([$r, $c['id']]);
+  }
+}
+register_shutdown_function(function(){
+  if(PHP_SAPI === 'cli' || !empty($GLOBALS['noReminders'])) return;
+  if(function_exists('fastcgi_finish_request')) fastcgi_finish_request(); // the visitor already has the answer
+  try { runReminders(); } catch(Throwable $x) {}
+});
+
 // enqAct is a signed link from an email (its own key, no browser session)
 if($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['r'] ?? '') !== 'enqAct' && !hash_equals(csrf(), $_SERVER['HTTP_X_CSRF'] ?? '')) fail('Session expired, please reload the page', 419);
 $in = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -423,12 +499,30 @@ case 'request': // "Create My Card": the owner's details become a card request -
     logAct('request', 'Started the "Create My Card" form', (int)db()->lastInsertId()); }
   if($final) logAct('request', 'Sent the "Create My Card" form', $row['id'] ?? (int)db()->query("SELECT id FROM cards WHERE invite=".db()->quote($t))->fetchColumn());
   if(!$final) out(['ok' => 1, 't' => $t]);
-  $wa = preg_replace('/\D/', '', $d['phone']); if(strlen($wa) === 10) $wa = '91'.$wa;
+  $wa = waOf($d['phone']);
   sendMail(teamEmail(), '🆕 New card request - '.$d['business'], mailLayout(['sub' => SITE_NAME.' Admin', 'title' => '🆕 New card request',
     'intro' => $d['name'].' from '.$d['business'].' filled in "Create My Card". Pick the design, add photos and make the card live.',
-    'rows' => ['Name' => $d['name'], 'Business' => $d['business'], 'Type' => $d['askType'], 'Mobile' => $d['phone'], 'Address' => $d['address'], 'Note' => $d['askNote']],
-    'buttons' => [['Open in admin', origin().basePath().'admin/cards?f=request', ''], ['WhatsApp '.explode(' ', $d['name'])[0], "https://wa.me/$wa", '#25d366']]]));
-  out(['ok' => 1]);
+    'rows' => ['Name' => $d['name'], 'Business' => $d['business'], 'Type' => $d['askType'], 'Mobile' => $d['phone'], 'Address' => $d['address'], 'Email' => $d['email'], 'Note' => $d['askNote']],
+    'buttons' => [['Open in admin', origin().basePath().'admin/cards?f=request', ''], ['WhatsApp '.explode(' ', $d['name'])[0], "https://wa.me/$wa", '#25d366']]]), $d['email']);
+  // the customer: a copy of what they sent + the payment link (the website opens the Payment page next)
+  if(filter_var($d['email'], FILTER_VALIDATE_EMAIL)){ $price = payPrice()['price'];
+    sendMail($d['email'], 'We got your details ✅ - '.SITE_NAME, mailLayout(['sub' => SITE_NAME, 'title' => 'Thank you, '.firstName($d['name']).'! ✅',
+      'intro' => 'We got your details for your digital visiting card. Pay '.rs($price).' and we will make your card ready and send you its link.',
+      'rows' => ['Name' => $d['name'], 'Business' => $d['business'], 'Type' => $d['askType'], 'Mobile' => $d['phone'], 'City / area' => $d['address']],
+      'buttons' => [['Pay '.rs($price).' now', payLink($t), ''], ['WhatsApp us', siteWa('Hi '.SITE_NAME.', I sent my card details.'), '#25d366']],
+      'foot' => 'Already paid? Please ignore the button - we will write to you soon.'])); }
+  out(['ok' => 1, 't' => $t]);
+
+case 'requestGet': // the "Finish my card" link in the reminder email: the details saved so far (only while it is still a request)
+  throttle('requestGet', 30);
+  $c = requestByToken($_GET['t'] ?? '');
+  if(!$c) fail('This link is not valid any more.', 404);
+  if($c['status'] !== 'request') fail('We already have your details - our team will contact you soon.', 409);
+  $d = json_decode($c['data'], true) ?: [];
+  $keep = ['name','title','business','businessType','askType','phone','whatsapp','email','website','address','mapUrl','about','instagram','facebook','youtube','askNote','askStep'];
+  $o = array_intersect_key($d, array_flip($keep));
+  $o['items'] = implode("\n", array_map(function($sv){ return trim(($sv['title'] ?? '').(($sv['price'] ?? '') !== '' ? ' - '.$sv['price'] : '')); }, $d['services'] ?? []));
+  out($o);
 
 case 'inviteGet':
   $c = inviteCard($_GET['t'] ?? '');
@@ -862,7 +956,11 @@ case 'blogImg': // a picture inside a post (from the editor)
 // ---------- Payment page: one price for a card, paid online (Razorpay) or by UPI ----------
 case 'payInfo': // public: what the Payment page shows (never the Razorpay secret)
   $c = payCfg(); $pp = payPrice();
-  out(['price' => $pp['price'], 'mrp' => $pp['mrp'], 'offer' => $pp['offer'], 'upi' => $c['upi'], 'bank' => $c['bank'], 'payee' => $c['payee'] ?: SITE_NAME, 'online' => $c['rzpKey'] !== '' && $c['rzpSecret'] !== '', 'whatsapp' => SITE_WHATSAPP]);
+  $rq = requestByToken($_GET['t'] ?? ''); $rd = $rq ? (json_decode($rq['data'], true) ?: []) : [];
+  $paid = false;
+  if($rq){ $q = db()->prepare("SELECT 1 FROM payments WHERE card_id=? AND status IN ('paid','verified') LIMIT 1"); $q->execute([$rq['id']]); $paid = (bool)$q->fetch(); }
+  out(['who' => $rq ? ['name' => $rd['name'] ?? '', 'business' => $rd['business'] ?? '', 'email' => $rd['email'] ?? '', 'paid' => $paid] : null,
+    'price' => $pp['price'], 'mrp' => $pp['mrp'], 'offer' => $pp['offer'], 'upi' => $c['upi'], 'bank' => $c['bank'], 'payee' => $c['payee'] ?: SITE_NAME, 'online' => $c['rzpKey'] !== '' && $c['rzpSecret'] !== '', 'whatsapp' => SITE_WHATSAPP]);
 
 case 'payOrder': // public: starts an online payment - makes a Razorpay order for the price set by admin (not by the browser)
   throttle('pay', 20);
@@ -871,12 +969,13 @@ case 'payOrder': // public: starts an online payment - makes a Razorpay order fo
   $email = mb_strtolower(trim(mb_substr((string)($in['email'] ?? ''), 0, 120)));
   if(!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Please enter your email address');
   $price = payPrice()['price']; // festival offer included, worked out here (never taken from the browser)
+  $w = payWho($in['t'] ?? '', $email); $phone = $w['phone'];
   $ch = curl_init('https://api.razorpay.com/v1/orders');
   curl_setopt_array($ch, [CURLOPT_POST => 1, CURLOPT_RETURNTRANSFER => 1, CURLOPT_TIMEOUT => 20, CURLOPT_USERPWD => $c['rzpKey'].':'.$c['rzpSecret'],
     CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => json_encode(['amount' => $price * 100, 'currency' => 'INR', 'receipt' => 'card-'.time(), 'notes' => ['email' => $email, 'phone' => $phone]])]);
   $res = json_decode((string)curl_exec($ch), true); curl_close($ch);
   if(empty($res['id'])) fail('Could not start the payment. Please try again or pay by UPI.', 502);
-  db()->prepare("INSERT INTO payments(name,email,phone,business,amount,method,order_id,status) VALUES('',?,'','',?, 'razorpay', ?, 'created')")->execute([$email, $price, $res['id']]);
+  db()->prepare("INSERT INTO payments(name,email,phone,business,amount,method,order_id,status,card_id) VALUES(?,?,?,?,?, 'razorpay', ?, 'created', ?)")->execute([$w['name'], $email, $w['phone'], $w['business'], $price, $res['id'], $w['card_id']]);
   out(['order' => $res['id'], 'key' => $c['rzpKey'], 'amount' => $price * 100, 'name' => SITE_NAME]);
 
 case 'payVerify': // public: Razorpay sends back order + payment id + signature; only a valid signature marks it paid
@@ -887,7 +986,10 @@ case 'payVerify': // public: Razorpay sends back order + payment id + signature;
   if(!($row = $q->fetch())) fail('Payment not found', 404);
   if($row['status'] !== 'paid'){
     db()->prepare("UPDATE payments SET status='paid', payment_id=? WHERE id=?")->execute([$p, $row['id']]);
-    logAct('payment', 'Paid online Rs '.$row['amount'].' - '.($row['email'] ?: $row['name'].' ('.$row['phone'].')'), null, (int)$row['id']);
+    logAct('payment', 'Paid online Rs '.$row['amount'].' - '.($row['email'] ?: $row['name'].' ('.$row['phone'].')'), $row['card_id'] ?: null, (int)$row['id']);
+    $row['payment_id'] = $p;
+    payMailCustomer($row, 'Payment received ✅', 'Thank you! We got your payment. We will now make your digital visiting card ready and send you its link.');
+    payMailTeam($row, '💰 Payment received online', ($row['name'] ?: $row['email']).' paid online. Make their card ready.');
   }
   out(['ok' => 1, 'id' => (int)$row['id']]);
 
@@ -899,9 +1001,13 @@ case 'payUpi': // public: buyer paid by UPI or bank transfer and types the trans
   $utr = preg_replace('/[^A-Za-z0-9]/', '', (string)($in['utr'] ?? ''));
   if(!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Please enter your email address');
   if(strlen($utr) < 6 || strlen($utr) > 30) fail($how === 'bank' ? 'Please enter the transaction / reference number (UTR) from your bank app' : 'Please enter the UPI transaction ID (UTR / reference number) from your UPI app');
-  db()->prepare("INSERT INTO payments(name,email,phone,business,amount,method,utr,status) VALUES('',?,'','',?,?,?, 'claimed')")->execute([$email, $price = payPrice()['price'], $how, $utr]);
+  $w = payWho($in['t'] ?? '', $email);
+  db()->prepare("INSERT INTO payments(name,email,phone,business,amount,method,utr,status,card_id) VALUES(?,?,?,?,?,?,?, 'claimed', ?)")->execute([$w['name'], $email, $w['phone'], $w['business'], $price = payPrice()['price'], $how, $utr, $w['card_id']]);
   $id = (int)db()->lastInsertId();
-  logAct('payment', ($how === 'bank' ? 'Bank transfer' : 'UPI payment').' to check: Rs '.$price.' - '.$email.', UTR '.$utr, null, $id);
+  logAct('payment', ($how === 'bank' ? 'Bank transfer' : 'UPI payment').' to check: Rs '.$price.' - '.$email.', UTR '.$utr, $w['card_id'], $id);
+  $p = $w + ['amount' => $price, 'method' => $how, 'utr' => $utr, 'payment_id' => ''];
+  payMailCustomer($p, 'We are checking your payment', 'Thank you! We got your payment details. We will match the reference number in our bank and confirm by email, usually within a few hours.');
+  payMailTeam($p, '💰 Payment to check', ($w['name'] ?: $email).' says they paid by '.($how === 'bank' ? 'bank transfer' : 'UPI').'. Match the reference number in the bank, then mark it Verified or Not received.');
   out(['ok' => 1, 'id' => $id]);
 
 case 'payList': // admin: 30 per page, newest first
@@ -916,7 +1022,13 @@ case 'paySet': // admin: a UPI payment checked in the bank -> verified, or not r
   $s = (string)($in['status'] ?? '');
   if(!in_array($s, ['verified', 'failed', 'claimed'], true)) fail('Bad status');
   $q = db()->prepare("UPDATE payments SET status=? WHERE id=? AND method IN ('upi','bank')"); $q->execute([$s, (int)($in['id'] ?? 0)]);
-  if($q->rowCount()) logAct('payment', 'Payment #'.(int)$in['id'].' marked '.$s.' by '.($_SESSION['email'] ?? 'admin'), null, (int)$in['id']);
+  if($q->rowCount()){
+    logAct('payment', 'Payment #'.(int)$in['id'].' marked '.$s.' by '.($_SESSION['email'] ?? 'admin'), null, (int)$in['id']);
+    $g = db()->prepare('SELECT * FROM payments WHERE id=?'); $g->execute([(int)$in['id']]); $p = $g->fetch();
+    if($s === 'verified') payMailCustomer($p, 'Payment confirmed ✅', 'We have checked and received your payment. We will now make your digital visiting card ready and send you its link.');
+    if($s === 'failed') payMailCustomer($p, 'Payment not received', 'We could not find this payment in our bank. Please check the reference number, or message us on WhatsApp and we will help.',
+      [['Pay again', payLink(), ''], ['WhatsApp us', siteWa('Hi '.SITE_NAME.', about my payment of '.rs($p['amount']).' (ref '.$p['utr'].')'), '#25d366']]);
+  }
   out(['ok' => 1]);
 
 case 'payCfgGet': // Super Admin: settings, the secret only as "saved"

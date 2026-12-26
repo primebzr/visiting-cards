@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import * as F from 'react-icons/fa6'
 import { APP, api, cardFormData, shrink } from '../api'
 import { businessOf, cardForBusiness } from '../businesses'
@@ -53,9 +53,20 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
       for (const [k, u, up] of [['photo', _photo, _photoUp], ['logo', _logo, _logoUp]]) if (u && u !== up) { card._files[k] = await dataToFile(u); card._blobs[k] = u }
       const r = await api.post('request', await cardFormData(card, { t, step: s + 1, ...(final ? { final: 1 } : {}) }))
       if (!final) setF(x => ({ ...x, t: r.t, _photoUp: _photo, _logoUp: _logo }))
+      return r
     }
     return (queue.current = queue.current.catch(() => {}).then(run))
   }
+  const nav = useNavigate()
+  // "Finish my card" link from the reminder email (?t=token): bring back what they saved on our server
+  useEffect(() => {
+    const t = new URLSearchParams(location.search).get('t')
+    if (!t || !/^[a-f0-9]{32}$/.test(t)) return
+    api.get('requestGet', { t }).then(d => setF(v => ({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY)), t, step: 0,
+      _photo: v.t === t ? v._photo : '', _logo: v.t === t ? v._logo : '', _photoUp: v.t === t ? v._photoUp : '', _logoUp: v.t === t ? v._logoUp : '' })))
+      .catch(x => setErr(x.message))
+    history.replaceState(null, '', location.pathname)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // autosave a moment after they stop typing
   const sig = typed(f)
   useEffect(() => {
@@ -78,22 +89,23 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
     if (!f.businessType) return bad('basic', 'Please choose your type of business.')
     if (f.phone.replace(/\D/g, '').length < 10) return bad('basic', 'Please enter a valid mobile number.')
     if (!f.address.trim()) return bad('basic', 'Please enter your city or area.')
-    if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return bad('more', 'Please enter a valid email.')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return bad('basic', 'Please enter a valid email - we send your card link and payment receipt there.')
     setErr(''); setBusy(true)
     try {
       latest.current = { ...f, step: 0 }
-      await save(true)
+      const r = await save(true)
       const who = { name: f.name, phone: f.phone, business: f.business }
-      clearDraft(); setF(EMPTY); setSent(who); scrollTo(0, 0)
-      // phones: open WhatsApp with the message ready (back in the browser they see the thank-you screen); computers stay on it
-      if (!full && window.matchMedia('(pointer: coarse)').matches) location.href = waLink(who)
+      clearDraft(); setF(EMPTY); scrollTo(0, 0)
+      // next: the Payment page for this request (it shows the thank-you after paying)
+      if (r?.t) return nav(`/payment?t=${r.t}`)
+      setSent(who)
     } catch (x) { setErr(x.message) }
     setBusy(false)
   }
 
   // what the printed card would look like with what they typed so far
   const base = cardForBusiness(f.businessType)
-  const preview = { ...emptyCard(base.theme || 'tech'), ...base, name: f.name || 'Your Name', business: f.business || 'Your Business',
+  const preview = { ...emptyCard(base.theme || 'legal'), ...(f.businessType ? {} : { brandIcon: 'briefcase', primary: '' }), ...base, name: f.name || 'Your Name', business: f.business || 'Your Business',
     title: f.title || base.title || '', phone: f.phone || '+91 98765 43210', email: f.email, address: f.address || 'Your city', website: f.website,
     _blobs: f._logo ? { logo: f._logo } : {} }
 
@@ -148,14 +160,14 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
               <label className="f"><span>Mobile number *</span><input required type="tel" autoComplete="tel" inputMode="tel" placeholder="98765 43210" value={f.phone} onChange={set('phone')} /></label>
               <label className="f"><span>City / area *</span><input required maxLength={200} placeholder="e.g. Karol Bagh, Delhi" value={f.address} onChange={set('address')} /></label>
             </div>
+            <label className="f"><span>Email *</span><input required type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder="you@gmail.com" value={f.email} onChange={set('email')} /><small className="hint">Your card link and payment receipt come here</small></label>
 
             {!full && <button type="button" className="sf-next" onClick={() => setPart('more')}>Add photo, services, email and more <small>(optional)</small> <F.FaArrowRight /></button>}
           </div>
           {full && <h2 className="sf-sec"><span>2</span> Photo, services and more <small>optional - makes your card better</small></h2>}
           <div className="sf-body sf-pane" id="sf-more" {...(full ? {} : { role: 'tabpanel', 'aria-labelledby': 'sf-tab-more' })} hidden={!full && part !== 'more'}>
-              <label className="f"><span>Your designation</span><input maxLength={80} placeholder="e.g. Owner, Doctor, Manager" value={f.title} onChange={set('title')} /></label>
               <div className="sf-row">
-                <label className="f"><span>Email</span><input type="email" autoComplete="email" maxLength={120} placeholder="you@example.com" value={f.email} onChange={set('email')} /></label>
+                <label className="f"><span>Your designation</span><input maxLength={80} placeholder="e.g. Owner, Doctor, Manager" value={f.title} onChange={set('title')} /></label>
                 <label className="f"><span>WhatsApp number</span><input type="tel" inputMode="tel" placeholder="If different from mobile" value={f.whatsapp} onChange={set('whatsapp')} /></label>
               </div>
               <div className="sf-files">{photo('_photo', 'Your photo', F.FaUser)}{photo('_logo', 'Business logo', F.FaImage)}</div>
@@ -175,7 +187,7 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
           </div>
 
           {err && <div className="alert err">{err}</div>}
-          <button className={`btn big full ${full ? '' : 'st-wa'}`} disabled={busy}>{busy ? 'Sending...' : full ? <><F.FaPaperPlane /> Send my details</> : <><F.FaWhatsapp /> Create my card</>}</button>
+          <button className="btn big full" disabled={busy}>{busy ? 'Sending...' : <>Next: Payment <F.FaArrowRight /></>}</button>
           <p className="sf-saved"><F.FaLock /><span>Your details go only to our team, to make your card. See our <a href={`${APP.base}privacy-policy`}>privacy policy</a>.</span></p>
         </form>
         {aside && <aside className="sf-side">

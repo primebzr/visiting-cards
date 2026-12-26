@@ -29,7 +29,7 @@ foreach ([
 ] as $k => $v) { defined($k) || define($k, $v); }
 // ====================
 
-const SCHEMA = 18; // bump when migrate() gets new steps
+const SCHEMA = 19; // bump when migrate() gets new steps
 
 function db(){
   static $db;
@@ -120,6 +120,9 @@ function migrate($db){
     created INT NOT NULL, used INT NOT NULL, INDEX a(admin_id)) CHARACTER SET ascii");
   // whose card it is: an Admin login is a customer and sees only the cards given to them (0 = only the Super Admin)
   $alter("ALTER TABLE cards ADD owner INT NOT NULL DEFAULT 0, ADD INDEX owner(owner)");
+  // which "Create My Card" request a payment is for, and which reminder emails a request already got (1 = form not finished, 2 = payment pending)
+  $alter("ALTER TABLE payments ADD card_id INT NULL, ADD INDEX card(card_id)");
+  $alter("ALTER TABLE cards ADD remind TINYINT NOT NULL DEFAULT 0");
   $db->prepare("REPLACE INTO settings VALUES('schema', ?)")->execute([SCHEMA]);
 }
 
