@@ -268,9 +268,22 @@ function enqRows($det, $type){
 const ENQ_MAIL = ['booking' => ['New booking request', '📅'], 'message' => ['New message', '💬'], 'callback' => ['Call back request', '📞'], 'order' => ['New order', '🛒']];
 
 // emails a new form request to the card owner (the email on their card), with buttons to reply and to set the status
+// who gets a card's bookings / messages: the email on the card, the card's Admin login (the customer who owns it),
+// and when the card has no Admin login, our team (Super Admin) - so a form is never lost
+function enquiryRecipients($c, $d){
+  $to = [];
+  if(filter_var($d['email'] ?? '', FILTER_VALIDATE_EMAIL)) $to[] = $d['email'];
+  if(!empty($c['owner'])){
+    $q = db()->prepare('SELECT email FROM admins WHERE id=? AND active=1'); $q->execute([(int)$c['owner']]);
+    if(($e = $q->fetchColumn()) && filter_var($e, FILTER_VALIDATE_EMAIL)) $to[] = $e;
+  } elseif(filter_var(teamEmail(), FILTER_VALIDATE_EMAIL)) $to[] = teamEmail();
+  return array_values(array_unique(array_map('strtolower', $to)));
+}
+
 function notifyOwner($c, $id, $type, $name, $phone, $email, $det){
   $d = json_decode($c['data'], true) ?: [];
-  if(empty($d['email'])) return;
+  $to = enquiryRecipients($c, $d);
+  if(!$to) return;
   [$label, $icon] = ENQ_MAIL[$type] ?? ['New enquiry', '📩'];
   $wa = preg_replace('/\D/', '', $phone); if(strlen($wa) === 10) $wa = '91'.$wa;
   $first = trim(explode(' ', preg_replace('/^(dr|adv|mr|mrs|ms)\.?\s+/i', '', $d['name'] ?? ''))[0] ?? '');
@@ -281,7 +294,7 @@ function notifyOwner($c, $id, $type, $name, $phone, $email, $det){
     'buttons' => [['Call '.explode(' ', $name)[0], 'tel:'.$phone, ''], ['Reply on WhatsApp', "https://wa.me/$wa", '#25d366']],
     'note' => '<b>Update the status</b> - your customer sees it on your card:<br>'.$btn('Confirmed', 'confirmed', '#16a34a').$btn('Done', 'done', '#475569').$btn('Cancelled', 'cancelled', '#b91c1c'),
     'foot' => 'Sent from your '.SITE_NAME.' digital visiting card']);
-  sendMail($d['email'], "$icon $label from $name", $html);
+  foreach($to as $t) sendMail($t, "$icon $label from $name", $html, filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '');
 }
 
 // emails the customer a copy of what they sent (when they gave an email address)
