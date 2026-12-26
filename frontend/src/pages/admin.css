@@ -405,6 +405,14 @@
 
 /* Payments list: status + buttons in one row */
 .pay-row .adm-meta{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.pay-row{grid-template-columns:minmax(0,1fr) auto}
+.pay-row .adm-meta{justify-content:flex-end}
+.pay-row .adm-meta .btn{width:auto;white-space:nowrap;flex:none}
+.pay-row .who b{white-space:normal;overflow-wrap:anywhere}
+@media (max-width:700px){
+  .adm-row.pay-row{grid-template-columns:minmax(0,1fr)}
+  .pay-row .adm-meta{grid-column:1;justify-content:flex-start;padding-top:10px;border-top:1px solid #f3ecdd}
+}
 
 /* dashboard v2: one header with the main buttons, what needs you, 4 big numbers, then lists */
 .dh{display:flex;flex-direction:column;gap:18px}

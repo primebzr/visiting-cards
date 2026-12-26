@@ -908,11 +908,14 @@ case 'list':
   $items = array_map(function($r){ $c = cardOut($r);
     return array_intersect_key($c, array_flip(['id','slug','status','views','created','url','name','business','phone','theme','photo','primary','askStep','sample','owner']))
       + (isSuper() ? ['account' => $r['account_email'] ?? ''] : []); }, $L->fetchAll());
-  if(isSuper() && $items){ // the latest payment of each card (Super Admin): shown and changed on the Cards list
+  if($items){ // the latest payment of each card: Super Admin sees and changes it on the Cards list; everyone gets the invoice of a paid card
     $ids = array_map(fn($c) => (int)$c['id'], $items);
     $pq = db()->query("SELECT * FROM payments WHERE status<>'created' AND card_id IN (".implode(',', $ids).") ORDER BY id DESC")->fetchAll();
-    $pays = []; foreach($pq as $p) if(!isset($pays[(int)$p['card_id']])) $pays[(int)$p['card_id']] = payBrief($p);
-    foreach($items as &$it) $it['pay'] = $pays[$it['id']] ?? null; unset($it);
+    $pays = []; $inv = [];
+    foreach($pq as $p){ $k = (int)$p['card_id'];
+      if(!isset($pays[$k])) $pays[$k] = payBrief($p);
+      if(!isset($inv[$k]) && in_array($p['status'], ['verified', 'paid'], true)) $inv[$k] = (int)$p['id']; }
+    foreach($items as &$it){ if(isSuper()) $it['pay'] = $pays[$it['id']] ?? null; $it['inv'] = $inv[$it['id']] ?? 0; } unset($it);
   }
   $stats = db()->query('SELECT status, COUNT(*) FROM cards WHERE '.own().' GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
   $stats['views'] = (int)db()->query('SELECT SUM(views) FROM cards WHERE '.own())->fetchColumn();
@@ -1143,6 +1146,67 @@ case 'paySet': // admin: a UPI payment checked in the bank -> verified, or not r
       [['Pay again', payLink(), ''], ['WhatsApp us', siteWa('Hi '.SITE_NAME.', about my payment of '.rs($p['amount']).' (ref '.$p['utr'].')'), '#25d366']]);
   }
   out(['ok' => 1]);
+
+case 'invCfgGet': // Super Admin: the invoice details
+  needSuper();
+  out(invCfg());
+
+case 'invCfgSave':
+  needSuper();
+  $t = fn($k, $n) => trim(mb_substr(str_replace("\r", '', strip_tags((string)($in[$k] ?? ''))), 0, $n));
+  $g = strtoupper(preg_replace('/\s+/', '', $t('gstin', 20)));
+  if($g !== '' && !preg_match('/^\d{2}[A-Z0-9]{13}$/', $g)) fail('GSTIN looks wrong - it has 15 letters and numbers, like 07ABCDE1234F1Z5');
+  $em = $t('email', 190);
+  if($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) fail('Email looks wrong');
+  $n = ['name' => $t('name', 100), 'address' => $t('address', 400), 'phone' => $t('phone', 40), 'email' => $em, 'gstin' => $g,
+        'gstPct' => $g === '' ? 0 : max(0, min(28, (float)($in['gstPct'] ?? 18))), 'note' => $t('note', 300)];
+  db()->prepare("REPLACE INTO settings VALUES('invoice', ?)")->execute([json_encode($n, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+  logAct('login', 'Invoice details changed by '.($_SESSION['email'] ?? 'Super Admin'));
+  out(['ok' => 1]);
+
+case 'invoice': // a printable invoice of a received payment: Super Admin any, a customer only for their own card
+  needAdmin();
+  $q = db()->prepare("SELECT * FROM payments WHERE id=? AND status IN ('verified','paid')"); $q->execute([(int)($_GET['id'] ?? 0)]);
+  $p = $q->fetch();
+  $c = null;
+  if($p && $p['card_id']){ $g = db()->prepare('SELECT * FROM cards WHERE id=?'); $g->execute([(int)$p['card_id']]); $c = $g->fetch() ?: null; }
+  if(!$p || (!isSuper() && (!$c || (int)$c['owner'] !== (int)$_SESSION['admin']))){ http_response_code(404); header('Content-Type: text/html; charset=utf-8'); exit('Invoice not found'); }
+  $I = invCfg(); $d = $c ? (json_decode($c['data'], true) ?: []) : [];
+  $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+  $amt = (float)$p['amount']; $tax = $I['gstin'] !== '' && $I['gstPct'] > 0;
+  $base = $tax ? round($amt * 100 / (100 + $I['gstPct']), 2) : $amt; $gst = round($amt - $base, 2);
+  $m = fn($v) => '₹'.number_format($v, 2);
+  $how = ['upi' => 'UPI', 'bank' => 'Bank transfer', 'cash' => 'Cash', 'razorpay' => 'Online (Razorpay)'][$p['method']] ?? $p['method'];
+  $ref = $p['method'] === 'razorpay' ? $p['payment_id'] : $p['utr'];
+  $billName = $p['name'] ?: ($d['name'] ?? ''); $billBiz = $p['business'] ?: ($d['business'] ?? '');
+  $item = 'NFC + QR Digital Visiting Card'.($c ? ' - '.($d['business'] ?: $d['name'] ?? '') : '');
+  $from = array_filter([$I['address'] !== '' ? nl2br($e($I['address'])) : '', $I['phone'] !== '' ? 'Phone: '.$e($I['phone']) : '', $I['email'] !== '' ? $e($I['email']) : '', $tax ? 'GSTIN: '.$e($I['gstin']) : '']);
+  $to = array_filter([$billBiz && $billBiz !== $billName ? $e($billBiz) : '', $e($p['phone']), $e($p['email'])]);
+  header('Content-Type: text/html; charset=utf-8'); header('X-Robots-Tag: noindex');
+  echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invoice '.$e(invNo($p)).'</title><style>'
+    .'body{margin:0;background:#f5efe2;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1f1a10}'
+    .'.pg{max-width:780px;margin:24px auto;background:#fff;border-radius:14px;padding:36px 40px;box-shadow:0 10px 30px rgba(60,40,10,.08)}'
+    .'.top{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-bottom:2px solid #a57d18;padding-bottom:18px}'
+    .'h1{margin:0;font-size:26px;color:#a57d18;letter-spacing:.5px}.mut{color:#6b6150;font-size:13.5px}.r{text-align:right}'
+    .'.two{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:22px 0}'
+    .'table{width:100%;border-collapse:collapse;margin-top:8px}th,td{padding:10px 8px;border-bottom:1px solid #eee3cc;text-align:left}th{background:#faf5ea;font-size:13px;color:#6b6150}'
+    .'.tot td{border:0;padding:6px 8px}.grand td{font-size:17px;font-weight:700;border-top:2px solid #1f1a10}'
+    .'.paid{display:inline-block;margin-top:6px;padding:3px 12px;border-radius:99px;background:#e6f4ea;color:#1e7a3c;font-weight:700;font-size:13px}'
+    .'.foot{margin-top:28px;font-size:13px;color:#6b6150;border-top:1px solid #eee3cc;padding-top:14px}'
+    .'.bar{max-width:780px;margin:16px auto 0;display:flex;gap:10px;justify-content:flex-end;padding:0 12px}.bar button{font:inherit;font-weight:600;padding:9px 18px;border-radius:10px;border:0;background:#a57d18;color:#fff;cursor:pointer}'
+    .'@media (max-width:600px){.pg{margin:12px;padding:22px 18px}.r{text-align:left}}'
+    .'@media print{body{background:#fff}.pg{box-shadow:none;margin:0;max-width:none;padding:0}.bar{display:none}}'
+    .'</style></head><body><div class="bar"><button onclick="print()">Print / Save as PDF</button></div><div class="pg">'
+    .'<div class="top"><div><h1>'.($tax ? 'TAX INVOICE' : 'INVOICE').'</h1><div class="mut">Invoice No: <b>'.$e(invNo($p)).'</b><br>Date: '.$e(date('d M Y', strtotime($p['created']))).'</div><span class="paid">PAID</span></div>'
+    .'<div class="r"><b style="font-size:17px">'.$e($I['name']).'</b><br><span class="mut">'.implode('<br>', $from).'</span></div></div>'
+    .'<div class="two"><div><span class="mut">Bill to</span><br><b>'.$e($billName ?: '-').'</b><br><span class="mut">'.implode('<br>', $to).'</span></div>'
+    .'<div class="r"><span class="mut">Payment</span><br><b>'.$e($how).'</b>'.($ref ? '<br><span class="mut">Ref: '.$e($ref).'</span>' : '').'</div></div>'
+    .'<table><tr><th>#</th><th>Description</th><th class="r">Amount</th></tr><tr><td>1</td><td>'.$e($item).'<br><span class="mut">Digital card with own link, QR code and NFC card</span></td><td class="r">'.$m($tax ? $base : $amt).'</td></tr></table>'
+    .'<table class="tot">'.($tax ? '<tr><td class="r mut">Taxable value</td><td class="r" style="width:150px">'.$m($base).'</td></tr><tr><td class="r mut">GST '.$e(rtrim(rtrim(number_format($I['gstPct'], 2), '0'), '.')).'%</td><td class="r">'.$m($gst).'</td></tr>' : '')
+    .'<tr class="grand"><td class="r">Total paid</td><td class="r" style="width:150px">'.$m($amt).'</td></tr></table>'
+    .'<div class="foot">'.($I['note'] !== '' ? nl2br($e($I['note'])).'<br>' : '').'Thank you for choosing '.$e($I['name']).'. This is a computer-generated invoice.</div>'
+    .'</div></body></html>';
+  exit;
 
 case 'payCfgGet': // Super Admin: settings, the secret only as "saved"
   needSuper();

@@ -169,6 +169,16 @@ require __DIR__.'/site.php';
 require __DIR__.'/festival.php';
 require __DIR__.'/dir.php';
 
+// Invoice details (Super Admin -> Settings -> Invoice): who the invoice is from. With a GSTIN and a GST % the invoice
+// becomes a Tax Invoice and the price (GST included) is split into taxable value + GST; without them it is a plain Invoice.
+function invCfg(){
+  $c = json_decode(setting('invoice') ?: '{}', true) ?: [];
+  return ['name' => (string)($c['name'] ?? '') ?: SITE_NAME, 'address' => (string)($c['address'] ?? ''), 'phone' => (string)($c['phone'] ?? ''),
+          'email' => (string)($c['email'] ?? ''), 'gstin' => (string)($c['gstin'] ?? ''), 'gstPct' => max(0, min(28, (float)($c['gstPct'] ?? 0))),
+          'note' => (string)($c['note'] ?? '')];
+}
+function invNo($p){ return 'TT-'.date('Y', strtotime($p['created'])).'-'.str_pad((string)(int)$p['id'], 4, '0', STR_PAD_LEFT); }
+
 // Payment page settings (Super Admin -> Payment): price in rupees, UPI ID + name, Razorpay keys (the secret never leaves the server)
 function payCfg(){
   $c = json_decode(setting('pay') ?: '{}', true) ?: [];

@@ -15,7 +15,7 @@ import { downloadCard } from '../cardImage'
 import Qr from '../components/Qr'
 import InstallButton, { useAppManifest } from '../components/AppInstall'
 import AdminSeo from './AdminSeo'
-import AdminPay, { PaySettings } from './AdminPay'
+import AdminPay, { PaySettings, InvoiceSettings } from './AdminPay'
 import { BlogEdit, BlogList } from './AdminBlog'
 import { ClaudeHelp, Team, isSuper, me } from './AdminTeam'
 import './admin.css'
@@ -394,6 +394,7 @@ function Cards({ onChange }) {
             : <a className="btn xs light" href={waUrl('', c.url)} target="_blank" rel="noopener" aria-label="Share card on WhatsApp"><F.FaWhatsapp /><span className="lbl">Share</span></a>}
           <a className="btn xs light" href={c.url} aria-label="Open card"><F.FaEye /><span className="lbl">Open</span></a>
           <Link className="btn xs light" to={`/admin/print/${c.id}`}><F.FaPrint /> Print</Link>
+          {c.inv > 0 && <a className="btn xs light" href={apiUrl('invoice', { id: c.inv })} target="_blank" rel="noopener" title="Invoice of the payment (print or save as PDF)"><F.FaFileInvoice /><span className="lbl">Invoice</span></a>}
           {sup && c.status !== 'rejected' && <button className="btn xs light bad" onClick={() => window.confirm(`Reject "${c.business || c.name || c.slug}"? The card goes offline. You can make it live again later.`) && act([c.id], 'rejected')} title="Reject - hide this card"><F.FaBan /><span className="lbl">Reject</span></button>}
           {isSuper() && <button className="btn xs light bad" onClick={() => act([c.id], 'delete')} title="Delete this card for ever"><F.FaTrash /><span className="lbl">Delete</span></button>}
         </div>
@@ -798,6 +799,7 @@ function Settings({ logout }) {
     </section>}
 
     {sup && <PaySettings />}
+    {sup && <InvoiceSettings />}
 
     <section className="panel">
       <h3><F.FaTableCellsLarge /> Pages</h3>

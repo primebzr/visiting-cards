@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as F from 'react-icons/fa6'
-import { api } from '../api'
+import { api, apiUrl } from '../api'
 import { isSuper } from './AdminTeam'
 import { waUrl } from '../messages'
 
@@ -39,6 +39,7 @@ export default function AdminPay() {
               {(p.method === 'upi' || p.method === 'bank') && p.status === 'claimed' && <>
                 <button className="btn sm" onClick={() => mark(p, 'verified')}><F.FaCheck /> Received</button>
                 <button className="btn sm light" onClick={() => mark(p, 'failed')}>Not received</button></>}
+              {(p.status === 'verified' || p.status === 'paid') && <a className="btn sm light" href={apiUrl('invoice', { id: p.id })} target="_blank" rel="noopener"><F.FaFileInvoice /> Invoice</a>}
               {p.email ? <a className="btn sm light" href={`mailto:${p.email}?subject=${encodeURIComponent(`Your payment of ₹${p.amount}`)}`} aria-label="Email"><F.FaEnvelope /></a>
                 : <a className="btn sm light" href={waUrl(wa(p.phone), `Hi ${p.name}, about your payment of ₹${p.amount}`)} target="_blank" rel="noopener"><F.FaWhatsapp /></a>}
             </div>
@@ -53,6 +54,34 @@ export default function AdminPay() {
 }
 
 // also shown on Settings (burger menu), so the UPI ID is easy to find and change
+// Super Admin -> Settings: who the invoice is from (name, address, GSTIN)
+export function InvoiceSettings() {
+  const [c, setC] = useState(null)
+  const [msg, setMsg] = useState(null)
+  useEffect(() => { api.get('invCfgGet').then(setC).catch(e => setMsg({ err: e.message })) }, [])
+  if (!c) return msg ? <div className="alert err">{msg.err}</div> : null
+  const set = k => e => setC({ ...c, [k]: e.target.value })
+  async function save(e) {
+    e.preventDefault()
+    try { await api.post('invCfgSave', c); setMsg({ ok: 'Saved' }); if (!c.gstin) setC({ ...c, gstPct: 0 }) } catch (x) { setMsg({ err: x.message }) }
+  }
+  return <form className="panel" onSubmit={save}>
+    <h3><F.FaFileInvoice /> Invoice details</h3>
+    <p className="hint">Shown on every invoice. A paid card gets an <b>Invoice</b> button (Cards list and Payments) that opens a page to print or save as PDF. Fill a GSTIN only if you are GST registered - then it becomes a Tax Invoice and the price is shown as taxable value + GST.</p>
+    <div className="team-grid">
+      <label className="f"><span>Business name</span><input maxLength={100} value={c.name} onChange={set('name')} /></label>
+      <label className="f"><span>Phone</span><input maxLength={40} value={c.phone} onChange={set('phone')} /></label>
+      <label className="f"><span>Email</span><input type="email" maxLength={190} value={c.email} onChange={set('email')} /></label>
+      <label className="f"><span>GSTIN (only if GST registered)</span><input maxLength={20} value={c.gstin} onChange={set('gstin')} placeholder="e.g. 07ABCDE1234F1Z5" /></label>
+      {c.gstin && <label className="f"><span>GST % (included in the price)</span><input type="number" min={0} max={28} step="0.01" value={c.gstPct || 18} onChange={set('gstPct')} /></label>}
+      <label className="f team-wide"><span>Address</span><textarea rows={3} maxLength={400} value={c.address} onChange={set('address')} /></label>
+      <label className="f team-wide"><span>Note at the bottom (optional)</span><textarea rows={2} maxLength={300} value={c.note} onChange={set('note')} placeholder="e.g. Terms, bank details or a thank-you line" /></label>
+    </div>
+    {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`} onClick={() => setMsg(null)}>{msg.ok || msg.err}</div>}
+    <div className="acts"><button className="btn sm">Save</button></div>
+  </form>
+}
+
 export function PaySettings() {
   const [c, setC] = useState(null)
   const [msg, setMsg] = useState(null)
