@@ -18,20 +18,22 @@ export default function Login() {
   const [show, setShow] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { loadConfig().then(c => c.admin && nav('/admin', { replace: true })).catch(() => {}) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // ?next=/create-my-card: back to that page after login (only a path on this site)
+  const next = (n => /^\/[a-z0-9/-]*$/i.test(n || '') && !n.startsWith('//') ? n : '/admin')(new URLSearchParams(loc.search).get('next'))
+  useEffect(() => { loadConfig().then(c => c.admin && nav(next, { replace: true })).catch(() => {}) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.title = `${tab === 'login' ? 'Login' : 'Create account'} - ${APP.siteName}`; setErr('') }, [tab])
 
   async function go(e) {
     e.preventDefault()
     setErr(''); setBusy(true)
-    try { await api.post('login', f); nav('/admin', { replace: true }) } catch (x) { setErr(x.message) }
+    try { await api.post('login', f); nav(next, { replace: true }) } catch (x) { setErr(x.message) }
     setBusy(false)
   }
   async function signup(e) {
     e.preventDefault()
     if (s.password.length < 8) return setErr('Password must be at least 8 characters.')
     setErr(''); setBusy(true)
-    try { await api.post('signup', s); nav('/admin', { replace: true }) } catch (x) { setErr(x.message) }
+    try { await api.post('signup', s); nav(next, { replace: true }) } catch (x) { setErr(x.message) }
     setBusy(false)
   }
   const tabBtn = (k, I, label) => <button type="button" role="tab" id={`tab-${k}`} aria-selected={tab === k} aria-controls={`panel-${k}`}

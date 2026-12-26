@@ -18,7 +18,7 @@ const STEPS = [
 ]
 // t = private token of the request saved on our server; _photo / _logo = picked images as data URLs (so they stay in the draft),
 // _photoUp / _logoUp = the image last uploaded (not sent again)
-const EMPTY = { step: 0, t: '', name: '', title: '', business: '', businessType: '', askType: '', phone: '', whatsapp: '', email: '', website: '', address: '', mapUrl: '',
+const EMPTY = { step: 0, t: '', account: '', sameAcct: true, name: '', title: '', business: '', businessType: '', askType: '', phone: '', whatsapp: '', email: '', website: '', address: '', mapUrl: '',
   about: '', items: '', instagram: '', facebook: '', youtube: '', askNote: '', _photo: '', _logo: '', _photoUp: '', _logoUp: '' }
 // the details the owner typed (what autosave watches)
 // the demo card shows our own number until they type theirs (APP.whatsapp = 91XXXXXXXXXX)
@@ -53,12 +53,14 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
         const [title, price = ''] = l.split(/\s+-\s+/) // "Hair Cut - 200": price after " - "
         return { title, price }
       })
-      const { step: s, t, items: _i, _photo, _logo, _photoUp, _logoUp, ...rest } = v // eslint-disable-line no-unused-vars
+      const { step: s, t, items: _i, _photo, _logo, _photoUp, _logoUp, account, sameAcct, ...rest } = v // eslint-disable-line no-unused-vars
       // the chosen business's design (theme, colour, icon, tagline, buttons) - the same as the preview, so the card admin opens matches it
       const { services: _s, title: _ti, businessType: _b, ...design } = cardForBusiness(v.businessType) // eslint-disable-line no-unused-vars
       const card = { ...design, ...rest, services, _files: {}, _blobs: {} }
       for (const [k, u, up] of [['photo', _photo, _photoUp], ['logo', _logo, _logoUp]]) if (u && u !== up) { card._files[k] = await dataToFile(u); card._blobs[k] = u }
-      const r = await api.post('request', await cardFormData(card, { t, step: s + 1, ...(final ? { final: 1 } : {}) }))
+      // whose account the card goes into (logged in: the server uses the login, whatever is sent)
+      const accountEmail = me || (sameAcct ? v.email : account).trim()
+      const r = await api.post('request', await cardFormData(card, { t, step: s + 1, accountEmail, ...(final ? { final: 1 } : {}) }))
       if (!final) setF(x => ({ ...x, t: r.t, _photoUp: _photo, _logoUp: _logo }))
       return r
     }
@@ -97,6 +99,7 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
     if (f.phone.replace(/\D/g, '').length < 10) return bad('basic', 'Please enter a valid mobile number.')
     if (!f.address.trim()) return bad('basic', 'Please enter your city or area.')
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return bad('basic', 'Please enter a valid email - we send your card link and payment receipt there.')
+    if (!me && !f.sameAcct && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.account.trim())) return bad('basic', 'Please enter a valid account (login) email, or tick "Use this email for my account too".')
     setErr(''); setBusy(true)
     try {
       latest.current = { ...f, step: 0 }
@@ -158,6 +161,11 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
             <button type="button" role="tab" id="sf-tab-more" aria-selected={part === 'more'} aria-controls="sf-more" className={part === 'more' ? 'on' : ''} onClick={() => setPart('more')}><F.FaPlus /> More details <small>optional</small></button>
           </div>}
           <div className="sf-body sf-pane" id="sf-basic" {...(full ? {} : { role: 'tabpanel', 'aria-labelledby': 'sf-tab-basic' })} hidden={!full && part !== 'basic'}>
+            {/* whose account this card goes into - always shown, so nobody wonders */}
+            {me ? <div className="sf-acct on"><F.FaCircleUser /><span>This card goes into your account <b>{me}</b>
+                <small>Not you? <button type="button" onClick={() => api.post('logout', {}).then(() => location.reload())}>Log out</button> and log in with your own account.</small></span></div>
+              : <div className="sf-acct"><F.FaCircleUser /><span>Already have an account? <Link to="/account?next=/create-my-card">Log in first</Link>
+                <small>Then this card goes straight into it. New here? Just fill the form - your account email is asked below.</small></span></div>}
             <label className="f"><span>Your name *</span><input required autoComplete="name" maxLength={80} placeholder="e.g. Rakesh Soni" value={f.name} onChange={set('name')} /></label>
             <label className="f"><span>Business name *</span><input required maxLength={120} placeholder="Your shop, clinic or company" value={f.business} onChange={set('business')} /></label>
             <div className="f"><span>Type of business *</span>
@@ -167,7 +175,14 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
               <label className="f"><span>Mobile number *</span><input required type="tel" autoComplete="tel" inputMode="tel" placeholder="98765 43210" value={f.phone} onChange={set('phone')} /></label>
               <label className="f"><span>City / area *</span><input required maxLength={200} placeholder="e.g. Karol Bagh, Delhi" value={f.address} onChange={set('address')} /></label>
             </div>
-            <label className="f"><span>{me ? "Business email *" : "Email *"}</span><input required type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder="you@gmail.com" value={f.email} onChange={set('email')} /><small className="hint">{me ? <>This card goes into your account ({me}) even if you type a different email here. Bookings and enquiries of this card come to this email. Password mails still go to your login email. <Link to="/account">Not you?</Link></> : 'Your card link and payment receipt come here. Use the same email later for your account login.'}</small></label>
+            <label className="f"><span>Business email *</span><input required type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder="you@gmail.com" value={f.email} onChange={set('email')} />
+              <small className="hint">Shown on your card. Bookings and enquiries from your card come here.</small></label>
+            {me ? <p className="hint sf-acct-note">Account: <b>{me}</b> - password and account mails go there. You can use a different business email for each card.</p>
+              : <div className="sf-acct-pick">
+                <label className="check"><input type="checkbox" checked={f.sameAcct} onChange={e => { const x = e.target.checked; setF(v => ({ ...v, sameAcct: x })) }} /> Use this email for my account login too</label>
+                {!f.sameAcct && <label className="f"><span>Account (login) email *</span><input type="email" inputMode="email" autoComplete="username" maxLength={120} placeholder="the email you log in with" value={f.account} onChange={set('account')} />
+                  <small className="hint">Your account email. All your cards stay together in this one account, even with different business emails.</small></label>}
+              </div>}
 
             {!full && <button type="button" className="sf-next" onClick={() => setPart('more')}>Add photo, services, email and more <small>(optional)</small> <F.FaArrowRight /></button>}
           </div>

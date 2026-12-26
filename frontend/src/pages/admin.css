@@ -682,3 +682,6 @@
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:900px){.adm-drawer-me .who{text-align:left;align-items:flex-start}}
 .dc-plot svg{max-height:230px;margin:0 auto}
+.tag.t-acct{display:inline-flex;align-items:center;gap:4px;background:#f2eee6;color:#5c5240;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-asked{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:#5c5240}
+.acct-asked svg{color:#a57d18}

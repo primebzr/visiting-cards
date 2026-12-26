@@ -628,3 +628,16 @@ body:has(.solo) :is(.fx-fest,.fx-fall,.fx-pop,.fx-ride){display:none!important}
 .pay2-next li{display:flex;align-items:center;gap:8px}
 .pay2-next svg{color:#16a34a;flex:none}
 .pay2-next .wait{color:var(--muted);font-weight:500}.pay2-next .wait svg{color:var(--gold-400)}
+
+/* Create My Card: whose account the card goes into */
+.sf-acct{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:12px;background:#faf6ec;border:1px dashed #e3d4ad;font-size:13.5px;color:#4a4030;line-height:1.45}
+.sf-acct>svg{flex:none;font-size:18px;color:#a57d18;margin-top:1px}
+.sf-acct small{display:block;color:#7a705e;font-size:12.5px;margin-top:2px}
+.sf-acct a,.sf-acct button{color:#7d6116;font-weight:700}
+.sf-acct button{background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer}
+.sf-acct.on{background:#eef8f0;border:1px solid #c6e6cf}
+.sf-acct.on>svg{color:#15803d}
+.sf-acct-note{margin:-4px 0 0;font-size:12.5px}
+.sf-acct-pick{display:flex;flex-direction:column;gap:8px;margin-top:-2px}
+.sf-acct-pick .check{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.sf-acct{margin-bottom:6px}

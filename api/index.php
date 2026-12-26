@@ -532,6 +532,10 @@ case 'request': // "Create My Card": the owner's details become a card request -
   // so one login can have many businesses; with no email typed, their login email is used
   $me = (!empty($_SESSION['admin']) && ($_SESSION['role'] ?? '') === 'admin') ? strtolower((string)($_SESSION['email'] ?? '')) : '';
   if($me !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) $d['email'] = $me;
+  // whose account the card is for: the login when logged in, else the account email they typed (or their business email)
+  $acct = strtolower(trim(mb_substr((string)($_POST['accountEmail'] ?? ''), 0, 190)));
+  if($me !== '') $acct = $me;
+  elseif(!filter_var($acct, FILTER_VALIDATE_EMAIL)) $acct = filter_var($d['email'], FILTER_VALIDATE_EMAIL) ? strtolower($d['email']) : '';
   $final = !empty($_POST['final']);
   if($d['name'] === '') fail('Please fill your name');
   if($final){
@@ -554,18 +558,18 @@ case 'request': // "Create My Card": the owner's details become a card request -
   saveUploads($d, $old);
   $slug = uniqueSlug($d['business'] ?: $d['name'], $row['id'] ?? 0, cityOf($d['address']));
   $json = json_encode($d, JSON_UNESCAPED_UNICODE);
-  if($row) db()->prepare('UPDATE cards SET slug=?, data=? WHERE id=?')->execute([$slug, $json, $row['id']]);
+  if($row) db()->prepare('UPDATE cards SET slug=?, data=?, account_email=? WHERE id=?')->execute([$slug, $json, $acct, $row['id']]);
   else { $t = bin2hex(random_bytes(16));
     // a customer logged in to their account: the card is theirs (shows in their "My cards" once made)
     $owner = (!empty($_SESSION['admin']) && ($_SESSION['role'] ?? '') === 'admin') ? (int)$_SESSION['admin'] : 0;
-    db()->prepare("INSERT INTO cards(slug,status,data,invite,owner) VALUES(?,'request',?,?,?)")->execute([$slug, $json, $t, $owner]);
+    db()->prepare("INSERT INTO cards(slug,status,data,invite,owner,account_email) VALUES(?,'request',?,?,?,?)")->execute([$slug, $json, $t, $owner, $acct]);
     logAct('request', 'Started the "Create My Card" form', (int)db()->lastInsertId()); }
   if($final) logAct('request', 'Sent the "Create My Card" form', $row['id'] ?? (int)db()->query("SELECT id FROM cards WHERE invite=".db()->quote($t))->fetchColumn());
   if(!$final) out(['ok' => 1, 't' => $t]);
   $wa = waOf($d['phone']);
   sendMail(teamEmail(), '🆕 New card request - '.$d['business'], mailLayout(['sub' => SITE_NAME.' Admin', 'title' => '🆕 New card request',
     'intro' => $d['name'].' from '.$d['business'].' filled in "Create My Card". Pick the design, add photos and make the card live.',
-    'rows' => ['Name' => $d['name'], 'Business' => $d['business'], 'Type' => $d['askType'], 'Mobile' => $d['phone'], 'Address' => $d['address'], 'Email' => $d['email'], 'Note' => $d['askNote']],
+    'rows' => ['Name' => $d['name'], 'Business' => $d['business'], 'Type' => $d['askType'], 'Mobile' => $d['phone'], 'Address' => $d['address'], 'Business email' => $d['email'], 'Account (login) email' => $acct, 'Note' => $d['askNote']],
     'buttons' => [['Open in admin', origin().basePath().'admin/cards?f=request', ''], ['WhatsApp '.explode(' ', $d['name'])[0], "https://wa.me/$wa", '#25d366']]]), $d['email']);
   // the customer: a copy of what they sent + the payment link (the website opens the Payment page next)
   if(filter_var($d['email'], FILTER_VALIDATE_EMAIL)){ $price = payPrice()['price'];
@@ -894,7 +898,8 @@ case 'list':
   $t = db()->prepare("SELECT COUNT(*) FROM cards $W"); $t->execute($a); $total = (int)$t->fetchColumn();
   $L = db()->prepare("SELECT * FROM cards $W ORDER BY id DESC LIMIT $pp OFFSET ".(($pg - 1) * $pp)); $L->execute($a);
   $items = array_map(function($r){ $c = cardOut($r);
-    return array_intersect_key($c, array_flip(['id','slug','status','views','created','url','name','business','phone','theme','photo','primary','askStep','sample','owner'])); }, $L->fetchAll());
+    return array_intersect_key($c, array_flip(['id','slug','status','views','created','url','name','business','phone','theme','photo','primary','askStep','sample','owner']))
+      + (isSuper() ? ['account' => $r['account_email'] ?? ''] : []); }, $L->fetchAll());
   $stats = db()->query('SELECT status, COUNT(*) FROM cards WHERE '.own().' GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
   $stats['views'] = (int)db()->query('SELECT SUM(views) FROM cards WHERE '.own())->fetchColumn();
   out(['items' => $items, 'total' => $total, 'pages' => max(1, (int)ceil($total / $pp)), 'stats' => $stats] + (isSuper() ? ['owners' => owners()] : []));
@@ -903,7 +908,7 @@ case 'get':
   needAdmin();
   $c = ownCard($_GET['id'] ?? 0);
   $r = db()->prepare('SELECT * FROM testimonials WHERE card_id=? ORDER BY id DESC LIMIT 100'); $r->execute([$c['id']]);
-  out(['card' => cardOut($c), 'reviews' => array_map(fn($x) => reviewOut($x) + ['status' => $x['status']], $r->fetchAll())] + (isSuper() ? ['owners' => owners()] : []));
+  out(['card' => cardOut($c), 'reviews' => array_map(fn($x) => reviewOut($x) + ['status' => $x['status']], $r->fetchAll())] + (isSuper() ? ['owners' => owners(), 'account' => $c['account_email'] ?? ''] : []));
 
 case 'save':
   needAdmin();

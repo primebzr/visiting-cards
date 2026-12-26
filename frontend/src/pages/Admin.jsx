@@ -380,6 +380,7 @@ function Cards({ onChange }) {
         <Link to={`/admin/edit/${c.id}`} className="who"><Avatar c={c} /><span><b>{c.business || c.name || 'No name yet'}</b><small>{c.name}{c.phone && ` · ${c.phone}`} · /{c.slug}</small></span></Link>
         <div className="adm-meta">
           <span className={`tag t-${c.status}`}>{CARD_STATUS[c.status]}</span>{c.sample && <span className="tag t-draft">Sample</span>}
+          {sup && !c.owner && c.account && <span className="tag t-acct" title="Account email given in the form - not given to a login yet"><F.FaCircleUser /> {c.account}</span>}
           {sup && c.owner > 0 && <button type="button" className="tag t-owner" onClick={() => setQ({ o: String(c.owner), p: 1 })} title="Show this customer's cards"><F.FaUser /> {ownerName(c.owner)}</button>}
           {c.status === 'request' && c.askStep !== 'done' && <small className="warn-txt">Form not finished ({c.askStep || 1}/4)</small>}
           <small><F.FaEye /> {c.views} · {day(c.created)}</small>
@@ -461,6 +462,7 @@ function Edit({ onSaved }) {
   const [card, setCard] = useState(null) // new card: chosen in the business picker first
   const [meta, setMeta] = useState({ status: 'draft', slug: '', url: '', owner: 0 })
   const [owners, setOwners] = useState([])
+  const [account, setAccount] = useState('') // the account (login) email the customer gave in Create My Card
   const sup = isSuper()
   const [reviews, setReviews] = useState([])
   const [msg, setMsg] = useState(null)
@@ -484,7 +486,7 @@ function Edit({ onSaved }) {
       setCard({ ...emptyCard(d.card.theme), ...d.card, ...(saved ? await cardFromDraft(saved) : {}) })
       setRestored(!!saved)
       setMeta({ status: d.card.status, slug: d.card.slug, url: d.card.url, owner: d.card.owner || 0 })
-      setOwners(d.owners || [])
+      setOwners(d.owners || []); setAccount(d.account || '')
       if (d.card.status === 'request') setTab(0) // a new request starts with choosing the business type
       setReviews(d.reviews)
     }).catch(e => setMsg({ err: e.message }))
@@ -597,7 +599,8 @@ function Edit({ onSaved }) {
                   options={[['0', 'Not given yet - only Super Admin sees it'], ...owners.map(o => [String(o.id), o.name ? `${o.name} (${o.email})` : o.email])]} />
                 {/* the card's email already has an Admin login: one tap gives the card to that account  */}
                 {!meta.owner && (m => m && <button type="button" className="btn sm owner-match" onClick={() => setMeta({ ...meta, owner: m.id })}>
-                  <F.FaUserCheck /> Give to {m.name || m.email} - same email as the card</button>)(owners.find(o => o.email && (card.email || '').trim().toLowerCase() === o.email.toLowerCase()))}
+                  <F.FaUserCheck /> Give to {m.name || m.email} - {account ? 'the account they asked for' : 'same email as the card'}</button>)(owners.find(o => o.email && (account || card.email || '').trim().toLowerCase() === o.email.toLowerCase()))}
+                {account && <small className="acct-asked"><F.FaCircleUser /> Account email given in the form: <b>{account}</b>{!owners.some(o => o.email && o.email.toLowerCase() === account) && ' - no login with this email yet (add it in Team, or they can make an account)'}</small>}
                 <small className="hint">The card belongs to this Admin (your customer): when they log in they see and edit only their own cards. Super Admin sees every card. A customer who makes an account and fills Create My Card gets their card here on their own. One Admin login can own many cards. Each card can have its own business email - bookings and enquiries of that card go to it. The login email gets account mails (password etc.), and card mails only when the card has no email. {!owners.length && 'No Admin logins yet - add one in Team.'}</small></label>
               <label className="f"><span>Status</span>
                 <Pick value={meta.status} title="Status" onChange={v => setMeta({ ...meta, status: v })} options={Object.entries(CARD_STATUS)} /></label>
