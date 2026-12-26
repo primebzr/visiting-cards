@@ -41,7 +41,7 @@ export function BlogList() {
     </div>
     <div className="adm-list bl-list">
       {d.items.map(p => <div key={p.id} className="bl-row">
-        <Link to={`/admin/blog/${p.id}`} className="bl-th">{p.cover ? <img src={uploadUrl(p.cover)} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = 'none' }} /> : null}<F.FaFileLines /></Link>
+        <Link to={`/admin/blog/${p.id}`} className="bl-th" aria-label={`Edit ${p.title || "post"}`}>{p.cover ? <img src={uploadUrl(p.cover)} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = 'none' }} /> : null}<F.FaFileLines /></Link>
         <Link to={`/admin/blog/${p.id}`} className="bl-who">
           <b>{p.title}</b>
           <span className="bl-meta"><span className={`tag ${p.scheduled ? 't-request' : p.status === 'published' ? 't-approved' : 't-draft'}`}>{p.scheduled ? `Goes live ${day(p.published)}` : p.status === 'published' ? `Live · ${day(p.published)}` : 'Draft'}</span>

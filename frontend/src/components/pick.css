@@ -8,7 +8,7 @@
 .pk-ic{flex:none;display:grid;place-items:center;color:var(--pk-a)}
 .pk-car{flex:none;font-size:12px;color:#9a8a68;transition:transform .2s}
 .pk.on .pk-car{transform:rotate(180deg)}
-.pk-req{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.pk-req{position:absolute;opacity:0;width:1px!important;height:1px!important;min-width:0!important;padding:0!important;border:0!important;margin:0!important;pointer-events:none}
 
 .pk-float{position:fixed;inset:0;z-index:1000;pointer-events:none}
 .pk-drop{position:fixed;pointer-events:auto;max-height:min(340px,60vh);overflow:auto;padding:6px;border-radius:14px;background:#fff;border:1px solid #e7dcc6;box-shadow:0 18px 40px rgba(40,28,8,.18);animation:pkIn .16s ease-out}

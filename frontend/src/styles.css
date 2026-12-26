@@ -565,6 +565,7 @@ img{max-width:100%}
 .rv-score small{display:block;color:var(--muted);font-size:13px;margin-top:4px}
 .rv-bars{display:grid;gap:6px}
 .rv-bar{display:grid;grid-template-columns:34px 1fr 30px;align-items:center;gap:8px;font-size:13px;color:var(--txt)}
+.rv-bar small{font-size:12.5px}
 .rv-bar span{display:inline-flex;align-items:center;gap:3px;font-weight:600}
 .rv-bar span svg{font-size:10px}
 .rv-bar i{height:6px;border-radius:9px;background:var(--ink-700);overflow:hidden}

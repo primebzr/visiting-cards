@@ -2,13 +2,20 @@
 // Query values are always plain text (an array like ?sort[]=x would break the code that reads them).
 foreach($_GET as $k => $v) if(!is_string($v)) unset($_GET[$k]);
 ini_set('display_errors', '0'); // errors go to the server log, never onto a page
+// safety headers on every PHP page: no PHP version for attackers, HTTPS-only once visited, no plugins / no other <base>, framing only by us
+if(PHP_SAPI !== 'cli' && !headers_sent()){
+  header_remove('X-Powered-By');
+  if(($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') header('Strict-Transport-Security: max-age=31536000');
+  header("Content-Security-Policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'");
+}
 // A session only where it is needed (the API, or a visitor who already has one, e.g. admin): plain pages stay cacheable.
 if(PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE && (defined('NEED_SESSION') || isset($_COOKIE[session_name()]))){
   ini_set('session.use_strict_mode', '1');
   session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
     'secure' => ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https']);
   session_start();
-}date_default_timezone_set('Asia/Kolkata'); // India time for dates (blog schedule, activity log)
+}
+date_default_timezone_set('Asia/Kolkata'); // India time for dates (blog schedule, activity log)
 // ===== Settings =====
 // Your own values (admin login, database, SMTP, WhatsApp...) go in api/config.local.php, which is NOT in git.
 // Copy api/config.local.sample.php to api/config.local.php and fill it in. Anything not set there uses the default below.

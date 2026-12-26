@@ -46,7 +46,7 @@
   .bs-pop{max-width:none;max-height:85vh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom,0px);animation:sheetUp .3s cubic-bezier(.2,.8,.2,1)}
   .bs-opt{min-height:70px;padding:7px 2px}
   .bs-opt .bs-ic{width:28px;height:28px;font-size:13px}
-  .bs-opt b{font-size:10.5px}
+  .bs-opt b{font-size:11px}
 }
 @keyframes sheetUp{from{transform:translateY(100%)}}
 /* inside an admin/form label the general ".f input" box style must not draw a second box in the pill */

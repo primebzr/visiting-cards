@@ -48,14 +48,15 @@ export const ACTIONS = {
   website: 'Website', booking: 'Booking (uses button below)', save: 'Save Contact', share: 'Share',
 }
 
-export const emptyCard = (theme = 'tech') => ({
+// an unknown / removed theme name falls back to 'tech' (it must never break the page)
+export const emptyCard = (want = 'tech') => { const theme = THEMES[want] ? want : 'tech'; return {
   offerType: 'services', theme, primary: THEMES[theme].primary, verified: false,
   name: '', title: '', qualification: '', business: '', tagline: '', headline: '', footer: '',
   phone: '', whatsapp: '', email: '', website: '', address: '', mapUrl: '', about: '',
   actions: ['call', 'whatsapp', 'email', 'location'], services: [],
   ctaLabel: 'Contact Now', ctaType: 'contact', ctaUrl: '', promoTitle: '', promoButton: 'Contact Now',
   rating: '', reviewCount: '', instagram: '', facebook: '', youtube: '', linkedin: '', twitter: '',
-})
+}}
 
 export const SAMPLES = {
   legal: {
