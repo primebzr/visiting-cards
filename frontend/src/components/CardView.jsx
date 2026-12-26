@@ -31,7 +31,7 @@ const ext = href => /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(href || '') 
 const TABS = ['home', 'about', 'services', 'reviews', 'contact', 'cart']
 const FORM_HASH = { book: 'booking', message: 'message', callback: 'callback', order: 'order' }
 const BAR_PAUSE = 7 * 24 * 3600 * 1000 // install popup stays away for 7 days after it was closed
-const EXTRA_SCROLL = 190         // Home tab may scroll at most ~2 inches; beyond that it shrinks to fit
+const EXTRA_SCROLL = 0           // Home tab fits the screen: no scrolling (first less spacing, then shrink)
 const MIN_FIT = 0.78             // ...but never smaller than this
 // phones dial "tel:" links; on laptops that link is often grabbed by the WhatsApp desktop app, so show the number instead
 const canDial = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
@@ -118,28 +118,31 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
   const rating = stats.count > 0 ? stats.avg : 0
   const count = stats.count || ''
 
-  // Home tab: may scroll a little (about 2 inches); if it is longer than that, shrink everything together until it fits
+  // Home tab: everything on one screen. Too tall? first tighten the spacing (cv-tight), then shrink everything together until it fits
   useLayoutEffect(() => {
     const box = body.current, el = fit.current
     if (tab !== 'home' || !box || !el) return
     const resize = () => {
       el.style.zoom = 1
+      el.classList.remove('cv-tight')
       const room = box.clientHeight + EXTRA_SCROLL
-      let z = 1
-      for (let i = 0; i < 4; i++) { // a zoomed box re-flows to the same visual width, so refine a few times
-        const h = el.getBoundingClientRect().height
-        if (h <= room + 1) break
-        z = Math.max(MIN_FIT, z * room / h)
-        el.style.zoom = z
-      }
+      if (el.getBoundingClientRect().height > room + 1) el.classList.add('cv-tight')
+      const fits = z => { el.style.zoom = z; return el.getBoundingClientRect().height <= room + 0.5 }
+      if (fits(1)) return
+      // a zoomed box re-flows (text wraps less), so look for the largest size that still fits
+      if (!fits(MIN_FIT)) return
+      let lo = MIN_FIT, hi = 1
+      for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m }
+      el.style.zoom = lo
     }
     resize()
+    document.fonts?.ready.then(resize) // web font arrives later and changes the height
     const ro = new ResizeObserver(resize)
     ro.observe(box)
     const imgs = [...el.querySelectorAll('img')]
     imgs.forEach(i => i.addEventListener('load', resize))
     return () => { ro.disconnect(); imgs.forEach(i => i.removeEventListener('load', resize)) }
-  }, [tab, card])
+  }, [tab, card, stats.count])
 
   // short message at the bottom; `action` = 'cart' adds a "View Cart" button
   const toastTimer = useRef()

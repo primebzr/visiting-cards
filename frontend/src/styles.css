@@ -797,3 +797,20 @@ html,body{overflow-x:clip}
 .nfc-title,.nfc-tag{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nfc.m-dark .nfc-title{margin-top:1.2cqw}
 .nfc.m-dark ul,.nfc.m-dark ul:has(li:nth-child(3)),.nfc.m-dark ul:has(li:nth-child(4)){margin-bottom:4cqw}
+
+/* #89 card home on one screen: when it is taller than the phone, less empty space (the card then shrinks a little only if still needed) */
+.cv-tight .cv-hero.dark,.cv-tight .cv-hero.light{margin-bottom:38px}
+.cv-tight .cv-photo{width:94px;height:94px;margin:8px auto -38px}
+.cv-tight .cv-photo img,.cv-tight .cv-photo span{font-size:38px}
+.cv-tight .cv-id{padding-top:8px}
+.cv-tight .cv-id .cv-nm{font-size:23px;margin-bottom:5px}
+.cv-tight .cv-id small{margin-top:3px}.cv-tight .cv-id em{margin-top:4px}
+.cv-tight .cv-rate{margin-top:4px;min-height:32px}
+.cv-tight .cv-actions{padding-top:8px}
+.cv-tight .cv-actions>*{min-height:64px;padding:8px 3px;gap:4px}
+.cv-tight .cv-row{margin-top:8px;padding:9px 12px}
+.cv-tight .cv-row-ic{width:40px;height:40px;font-size:25px}
+.cv-tight .cv-cta{margin-top:10px;padding:12px}
+.cv-tight .cv-socials{margin:8px 0 0}.cv-tight .cv-socials a{padding:7px 14px}
+.cv-tight>:nth-last-child(2){margin-bottom:8px}
+.cv-tight .cv-foot{padding:16px 16px 10px}.cv-tight .cv-made{margin-top:6px}
