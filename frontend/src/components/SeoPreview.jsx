@@ -1,10 +1,22 @@
-// How a page shows up in Google: title, link and description, with length checks (Google cuts titles ~60 and descriptions ~160 characters)
-export default function SeoPreview({ title, description, url }) {
+import { APP } from '../api'
+
+// How a page shows up in Google: site icon + name, link, title, description and (for cards) the photo / logo thumbnail,
+// with length checks (Google cuts titles ~60 and descriptions ~160 characters)
+export default function SeoPreview({ title, description, url, image, hint }) {
   const meter = (n, lo, hi) => n === 0 ? 'bad' : n < lo || n > hi ? 'ok' : 'good'
   return <div className="seo-prev">
-    <small className="seo-url">{url}</small>
-    <b className="seo-t">{title || 'No title'}</b>
-    <p className="seo-d">{description || 'No description - Google will pick some text from the page.'}</p>
+    <div className="seo-site">
+      <img src="brand/emblem-sm.png" alt="" width="26" height="26" />
+      <span><b>{APP.siteName}</b><small className="seo-url">{url}</small></span>
+    </div>
+    <div className="seo-main">
+      <div>
+        <b className="seo-t">{title || 'No title'}</b>
+        <p className="seo-d">{description || 'No description - Google will pick some text from the page.'}</p>
+      </div>
+      {image && <img className="seo-thumb" src={image} alt="" />}
+    </div>
+    {hint && <p className="seo-hint">{hint}</p>}
     <div className="seo-len">
       <span className={meter(title.length, 30, 60)}>Title {title.length}/60</span>
       <span className={meter(description.length, 70, 160)}>Description {description.length}/160</span>

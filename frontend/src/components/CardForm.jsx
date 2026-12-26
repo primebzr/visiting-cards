@@ -201,7 +201,10 @@ export default function CardForm({ card, onChange, admin = false, owner = false,
             <label className="f full"><span>Google description</span><textarea rows={3} maxLength={300} placeholder={auto.description} value={card.seoDesc || ''} onChange={e => set({ seoDesc: e.target.value })} /></label>
             <label className="f full"><span>Keywords (comma separated)</span><input maxLength={300} placeholder="e.g. dentist in Uttam Nagar, root canal Delhi" value={card.seoKeywords || ''} onChange={e => set({ seoKeywords: e.target.value })} /></label>
           </div>
-          <SeoPreview title={card.seoTitle || auto.title} description={card.seoDesc || auto.description} url={card.url || `${location.host}/c/${card.slug || 'your-card'}`} />
+          <SeoPreview title={card.seoTitle || auto.title} description={card.seoDesc || auto.description} url={card.url || `${location.host}/c/${card.slug || 'your-card'}`}
+            image={img(card, 'photo') || img(card, 'logo')}
+            hint={img(card, 'photo') || img(card, 'logo') ? 'Google can show the photo next to the result and in Google Images. The small icon on top is the website\'s icon - Google shows one icon for the whole website.'
+              : 'Add a photo or logo (Design step) - Google can show it next to the result and in Google Images.'} />
         </details> })()}
 
       {show('social') && <details open={owner || expanded} className="sec">

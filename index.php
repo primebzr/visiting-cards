@@ -57,6 +57,30 @@ $sample = !empty($d['sample']); // sample card: kept out of Google
 if(!$found) http_response_code(404); // unknown page or a card that is not live: the app shows "not found"
 
 $org = $seo['org'];
+// the schema.org type Google understands for each business type ("Dentist", "Restaurant"...), else its group's type
+function schemaType($key, $group){
+  static $byKey = ['dentist' => 'Dentist', 'doctor' => 'Physician', 'child-dr' => 'Physician', 'gyno' => 'Physician', 'ortho' => 'Physician', 'skin' => 'Physician',
+    'ent' => 'Physician', 'eye' => 'Physician', 'hospital' => 'Hospital', 'nursing' => 'MedicalClinic', 'lab' => 'DiagnosticLab', 'pharmacy' => 'Pharmacy',
+    'optical' => 'Optician', 'vet' => 'VeterinaryCare', 'spa' => 'DaySpa', 'tattoo' => 'TattooParlor', 'gym' => 'ExerciseGym', 'trainer' => 'ExerciseGym',
+    'school' => 'School', 'playschool' => 'Preschool', 'lawyer' => 'LegalService', 'ca' => 'AccountingService', 'tax' => 'AccountingService',
+    'insurance' => 'InsuranceAgency', 'loan' => 'FinancialService', 'electrician' => 'Electrician', 'plumber' => 'Plumber', 'painter' => 'HousePainter',
+    'ac-repair' => 'HVACBusiness', 'contractor' => 'GeneralContractor', 'laundry' => 'DryCleaningOrLaundry', 'travel' => 'TravelAgency', 'tours' => 'TravelAgency',
+    'property' => 'RealEstateAgent', 'builder' => 'RealEstateAgent', 'hotel' => 'Hotel', 'pg' => 'LodgingBusiness', 'car-service' => 'AutoRepair',
+    'bike-service' => 'AutoRepair', 'car-wash' => 'AutoWash', 'car-dealer' => 'AutoDealer', 'bike-showroom' => 'MotorcycleDealer', 'auto-parts' => 'AutoPartsStore',
+    'tyres' => 'AutoPartsStore', 'restaurant' => 'Restaurant', 'dhaba' => 'Restaurant', 'pizza' => 'Restaurant', 'fastfood' => 'FastFoodRestaurant',
+    'cafe' => 'CafeOrCoffeeShop', 'bakery' => 'Bakery', 'icecream' => 'IceCreamShop', 'grocery' => 'GroceryStore', 'clothing' => 'ClothingStore',
+    'saree' => 'ClothingStore', 'kidswear' => 'ClothingStore', 'footwear' => 'ShoeStore', 'jewellery' => 'JewelryStore', 'artificial' => 'JewelryStore',
+    'mobile-shop' => 'ElectronicsStore', 'electronics' => 'ElectronicsStore', 'computer-shop' => 'ComputerStore', 'furniture' => 'FurnitureStore',
+    'mattress' => 'FurnitureStore', 'hardware' => 'HardwareStore', 'electrical' => 'HardwareStore', 'paint-shop' => 'HardwareStore', 'sanitary' => 'HardwareStore',
+    'building-material' => 'HardwareStore', 'books' => 'BookStore', 'stationery' => 'OfficeEquipmentStore', 'toys' => 'ToyStore', 'pet-shop' => 'PetStore',
+    'nursery' => 'GardenStore', 'home-decor' => 'HomeGoodsStore', 'kitchenware' => 'HomeGoodsStore', 'cycle-shop' => 'BikeStore',
+    'sports-shop' => 'SportingGoodsStore', 'wholesale' => 'WholesaleStore', 'watch' => 'JewelryStore',
+    'mobile-repair' => 'LocalBusiness', 'laptop-repair' => 'LocalBusiness', 'tailor' => 'LocalBusiness', 'architect' => 'ProfessionalService',
+    'maid' => 'LocalBusiness', 'security' => 'LocalBusiness', 'photographer' => 'ProfessionalService'];
+  static $byGroup = ['health' => 'MedicalClinic', 'beauty' => 'BeautySalon', 'fitness' => 'SportsActivityLocation', 'education' => 'EducationalOrganization',
+    'professional' => 'ProfessionalService', 'home' => 'HomeAndConstructionBusiness', 'auto' => 'AutomotiveBusiness', 'food' => 'FoodEstablishment', 'shop' => 'Store'];
+  return $byKey[$key] ?? $byGroup[$group] ?? 'LocalBusiness';
+}
 // social profile links (a bare "instagram.com" is not a profile)
 $sameAs = fn($a) => array_values(array_filter([$a['instagram'] ?? '', $a['facebook'] ?? '', $a['youtube'] ?? '', $a['linkedin'] ?? '', $a['twitter'] ?? ''],
   fn($u) => preg_match('#^https?://[^/]+/[^/?\#]+#', $u)));
@@ -82,7 +106,12 @@ if($card){
   $img = ($d['photo'] || $d['logo']) ? $site.'uploads/'.($d['photo'] ?: $d['logo']) : '';
   $r = db()->prepare("SELECT COUNT(*) n, AVG(rating) a FROM testimonials WHERE card_id=? AND status='approved'"); $r->execute([$card['id']]); $r = $r->fetch();
   $products = ($d['offerType'] ?? '') === 'products';
-  if(!$sample) $ld[] = array_filter(['@context' => 'https://schema.org', '@type' => 'LocalBusiness', 'name' => $d['business'] ?: $d['name'], 'url' => $canon, 'image' => $img ?: null,
+  $type = bizTypes()[$d['businessType'] ?? ''] ?? null;
+  // photo and logo for Google (result thumbnail, Google Images, the business panel)
+  $pics = array_values(array_unique(array_filter([$d['photo'] ? $site.'uploads/'.$d['photo'] : '', $d['logo'] ? $site.'uploads/'.$d['logo'] : ''])));
+  if(!$sample) $ld[] = array_filter(['@context' => 'https://schema.org', '@type' => schemaType($d['businessType'] ?? '', $type['group'] ?? ''),
+    'name' => $d['business'] ?: $d['name'], 'url' => $canon, 'image' => $pics ? (count($pics) > 1 ? $pics : $pics[0]) : null,
+    'logo' => $d['logo'] ? $site.'uploads/'.$d['logo'] : null,
     'description' => $desc, 'telephone' => $d['phone'] ?: null, 'email' => $d['email'] ?: null,
     'address' => $d['address'] ? array_filter(['@type' => 'PostalAddress', 'streetAddress' => $d['address'], 'addressLocality' => $city ?: null, 'addressCountry' => 'IN']) : null,
     'hasMap' => $d['mapUrl'] ?: null, 'sameAs' => $sameAs($d) ?: null,
@@ -91,14 +120,16 @@ if($card){
     'makesOffer' => $items ? array_map(fn($t) => ['@type' => 'Offer', 'itemOffered' => ['@type' => $products ? 'Product' : 'Service', 'name' => $t]], array_slice($items, 0, 20)) : null,
   ]);
   // Home > Cards > profession (in city) > this card: links the card into our site
-  $type = bizTypes()[$d['businessType'] ?? ''] ?? null;
   $citySlug = slugify(cityOf($d['address']));
   $crumbs = array_filter([['Home', $site], ['Cards', dirUrl()], $type ? [$type['label'], dirUrl($d['businessType'])] : null,
     $type && $citySlug ? [$type['label'].' in '.cityOf($d['address']), dirUrl($d['businessType'], $citySlug)] : null, [$d['business'] ?: $d['name'], $canon]]);
   $ld[] = crumbsLd(array_values($crumbs));
   $list = '';
   foreach($d['services'] ?? [] as $s) $list .= '<li><b>'.$e($s['title']).'</b>'.(!empty($s['price']) ? ' - ₹'.$e($s['price']) : '').(!empty($s['desc']) ? ': '.$e($s['desc']) : '').'</li>';
-  $body = '<h1>'.$e($d['name']).'</h1><p>'.$e(implode(' · ', array_filter([$d['title'], $d['qualification'], $d['business']]))).'</p>'.($d['tagline'] ? '<p>'.$e($d['tagline']).'</p>' : '')
+  $alt = trim($d['name'].($d['business'] && $d['business'] !== $d['name'] ? ' - '.$d['business'] : '').($city ? ', '.$city : ''));
+  $body = ($d['photo'] ? '<img src="'.$e($site.'uploads/'.$d['photo']).'" alt="'.$e($alt).'" width="160" height="160">' : '')
+    .($d['logo'] ? '<img src="'.$e($site.'uploads/'.$d['logo']).'" alt="'.$e(($d['business'] ?: $d['name']).' logo').'" width="120" height="120">' : '')
+    .'<h1>'.$e($d['name']).'</h1><p>'.$e(implode(' · ', array_filter([$d['title'], $d['qualification'], $d['business']]))).'</p>'.($d['tagline'] ? '<p>'.$e($d['tagline']).'</p>' : '')
     .($d['about'] ? '<h2>About</h2><p>'.$e($d['about']).'</p>' : '')
     .($list ? '<h2>'.($products ? 'Products' : 'Services').'</h2><ul>'.$list.'</ul>' : '')
     .'<h2>Contact</h2><p>'.implode('<br>', array_map($e, array_filter([$d['phone'], $d['email'], $d['address']]))).'</p>'
@@ -172,7 +203,7 @@ $head = '<base href="'.$e($base).'dist/">'
   .'<script>window.__APP__='.json_encode($app, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG).'</script>'
   // the page text below is for search engines and browsers without JavaScript; while the app loads, visitors see a branded loader instead of plain text
   .'<script>document.documentElement.className+=" js"</script>'
-  .'<style>.ssr{max-width:760px;margin:0 auto;padding:28px 18px;font:16px/1.6 system-ui,sans-serif;color:#2a2418}.ssr a{color:#7d6116}'
+  .'<style>.ssr{max-width:760px;margin:0 auto;padding:28px 18px;font:16px/1.6 system-ui,sans-serif;color:#2a2418}.ssr a{color:#7d6116}.ssr img{max-width:100%;height:auto;border-radius:14px;margin:0 12px 8px 0;object-fit:cover}'
   .'.js .ssr{position:absolute!important;width:1px;height:1px;padding:0!important;margin:-1px;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
   .'.boot{display:none}.js .boot{position:fixed;inset:0;display:grid;place-items:center;background:'.($card ? '#fff' : '#fbf7ee').';z-index:1}'
   .'.boot i{width:42px;height:42px;border-radius:50%;border:3px solid rgba(165,125,24,.2);border-top-color:#a57d18;animation:bootspin .8s linear infinite}'
