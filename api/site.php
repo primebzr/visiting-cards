@@ -12,7 +12,7 @@ function siteHead(array $m){
     .(!empty($m['keywords']) ? '<meta name="keywords" content="'.$e($m['keywords']).'">' : '')
     .'<meta property="og:type" content="'.$e($m['type'] ?? 'website').'"><meta property="og:site_name" content="'.$e(SITE_NAME).'"><meta property="og:locale" content="en_IN">'
     .'<meta property="og:title" content="'.$e($m['ogTitle'] ?? $m['title']).'"><meta property="og:description" content="'.$e($m['desc']).'">'
-    .(!empty($m['image']) ? '<meta property="og:image" content="'.$e($m['image']).'"><meta name="twitter:image" content="'.$e($m['image']).'">' : '')
+    .ogImageTags($m['image'] ?? '')
     .'<meta name="twitter:card" content="summary_large_image">'
     .($seo['google'] ? '<meta name="google-site-verification" content="'.$e($seo['google']).'">' : '')
     .($seo['bing'] ? '<meta name="msvalidate.01" content="'.$e($seo['bing']).'">' : '')

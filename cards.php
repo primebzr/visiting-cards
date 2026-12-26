@@ -49,7 +49,7 @@ elseif($type && $city){
 }
 $canon = $found ? dirUrl($type, $citySlug) : '';
 siteHead(['title' => $title, 'desc' => mb_substr($intro, 0, 160), 'canonical' => $canon, 'noindex' => !$found || ($part && $n < 2),
-  'image' => $site.'dist/brand/app-icon.png',
+  'image' => $site.'dist/brand/share.jpg',
   'ld' => $found ? [crumbsLd($crumbs), ['@context' => 'https://schema.org', '@type' => 'ItemList', 'name' => $h1, 'numberOfItems' => $n,
     'itemListElement' => array_map(fn($c, $i) => ['@type' => 'ListItem', 'position' => $i + 1, 'url' => $c['url'], 'name' => $c['business'] ?: $c['name']], array_slice($cards, 0, 60), array_keys(array_slice($cards, 0, 60)))]] : [],
   'extra' => '<style>

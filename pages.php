@@ -278,7 +278,7 @@ case 'refund':
 
 $legal = in_array($key, ['privacy', 'terms', 'refund']);
 siteHead(['title' => $pg['title'], 'desc' => $pg['description'], 'keywords' => $pg['keywords'], 'canonical' => $canon,
-  'image' => $seo['ogImage'] ? $site.'uploads/'.$seo['ogImage'] : $site.'dist/brand/app-icon.png', 'ld' => $ld, 'extra' => '<style>'.PAGES_CSS.'</style>']);
+  'image' => $seo['ogImage'] ? $site.'uploads/'.$seo['ogImage'] : $site.'dist/brand/share.jpg', 'ld' => $ld, 'extra' => '<style>'.PAGES_CSS.'</style>']);
 siteHeader();
 echo '<main class="wrap page">';
 siteCrumbs([['Home', $site], [$h1, $canon]], true);

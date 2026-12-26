@@ -154,7 +154,7 @@ if($card){
   $desc = $pg['description'];
   $keys = $pg['keywords'];
   $canon = $found && !$private ? $site.SEO_PAGES[$pageKey ?: 'home'][0] : '';
-  $img = $seo['ogImage'] ? $site.'uploads/'.$seo['ogImage'] : $site.'dist/brand/app-icon.png';
+  $img = $seo['ogImage'] ? $site.'uploads/'.$seo['ogImage'] : $site.'dist/brand/share.jpg';
   if($pageKey === 'home'){
     $ld[] = array_filter(['@context' => 'https://schema.org', '@type' => 'Organization', '@id' => $site.'#org', 'name' => $org['name'], 'alternateName' => brandNames(), 'url' => $site, 'logo' => $site.'dist/brand/app-icon.png',
       'telephone' => $org['phone'] ?: null, 'email' => $org['email'] ?: null, 'sameAs' => $sameAs($org) ?: null,
@@ -205,7 +205,7 @@ $head = '<base href="'.$e($base).'dist/">'
   .'<meta property="og:type" content="'.($card ? 'profile' : 'website').'"><meta property="og:site_name" content="'.$e(SITE_NAME).'"><meta property="og:locale" content="en_IN">'
   .'<meta property="og:title" content="'.$e($title).'"><meta property="og:description" content="'.$e($desc).'">'
   .($canon ? '<meta property="og:url" content="'.$e($canon).'">' : '')
-  .($img ? '<meta property="og:image" content="'.$e($img).'"><meta name="twitter:image" content="'.$e($img).'">' : '')
+  .ogImageTags($img, $card ? ($d['business'] ?: $d['name']) : '')
   .'<meta name="twitter:card" content="'.($img && !$card ? 'summary_large_image' : 'summary').'"><meta name="twitter:title" content="'.$e($title).'"><meta name="twitter:description" content="'.$e($desc).'">'
   .($installable ? '<link rel="manifest" href="'.$e($base.'api/?r=manifest'.($card ? '&slug='.$card['slug'] : '&app='.$appKey)).'">' : '')
   .'<meta name="theme-color" content="'.$e($color).'">'

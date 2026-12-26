@@ -89,3 +89,18 @@ function seoClean($in){
     if(is_array($f) && ($q = $str($f[0] ?? '', 200)) !== '' && ($a = $str($f[1] ?? '', 1000)) !== '') $o['faq'][] = [$q, $a];
   return $o;
 }
+
+// the link-preview picture tags (WhatsApp, Facebook, X, LinkedIn). Width, height and type are given so the
+// picture shows on the very first share - without them WhatsApp / Facebook often leave it out.
+function ogImageTags($url, $alt = ""){
+  if(!$url) return '';
+  $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+  $t = '<meta property="og:image" content="'.$e($url).'">';
+  if(strpos($url, 'https://') === 0) $t .= '<meta property="og:image:secure_url" content="'.$e($url).'">';
+  $path = parse_url($url, PHP_URL_PATH) ?: '';
+  $rel = ltrim(substr($path, strlen(basePath())), '/'); // e.g. uploads/abc.png or dist/brand/share.jpg
+  $file = dirname(__DIR__).'/'.$rel;
+  if($rel !== '' && strpos($rel, '..') === false && is_file($file) && ($i = @getimagesize($file)))
+    $t .= '<meta property="og:image:type" content="'.$e($i['mime']).'"><meta property="og:image:width" content="'.$i[0].'"><meta property="og:image:height" content="'.$i[1].'">';
+  return $t.'<meta property="og:image:alt" content="'.$e($alt ?: SITE_NAME).'"><meta name="twitter:image" content="'.$e($url).'">';
+}

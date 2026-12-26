@@ -91,7 +91,7 @@ if($post){
   $title = $post['seoTitle'] ?: $post['title'].' | '.SITE_NAME;
   $desc = $post['seoDesc'] ?: ($post['excerpt'] ?: mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($post['body']))), 0, 158));
   $canon = postUrl($post['slug']);
-  $share = $img($post['cover']) ?: ($seo['ogImage'] ? $img($seo['ogImage']) : $site.'dist/brand/app-icon.png');
+  $share = $img($post['cover']) ?: ($seo['ogImage'] ? $img($seo['ogImage']) : $site.'dist/brand/share.jpg');
   if($post['category']) $crumbs[] = [$post['category'], $site.'blog?c='.rawurlencode($post['category'])];
   $crumbs[] = [$post['title'], $canon];
   $ld[] = array_filter(['@context' => 'https://schema.org', '@type' => 'BlogPosting', 'headline' => $post['title'], 'description' => $desc, 'image' => $share ?: null,
@@ -134,7 +134,7 @@ if($post){
   $title = $missing ? 'Post not found | '.SITE_NAME : ($cat !== '' ? "$cat - ".$pgSeo['title'] : $pgSeo['title']).($pg > 1 ? " - Page $pg" : '');
   $desc = $pgSeo['description'];
   $canon = $site.'blog'.($cat !== '' ? '?c='.rawurlencode($cat).($pg > 1 ? "&p=$pg" : '') : ($pg > 1 ? "?p=$pg" : ''));
-  $share = $seo['ogImage'] ? $img($seo['ogImage']) : $site.'dist/brand/app-icon.png';
+  $share = $seo['ogImage'] ? $img($seo['ogImage']) : $site.'dist/brand/share.jpg';
   if($cat !== '') $crumbs[] = [$cat, $canon];
   $ld[] = ['@context' => 'https://schema.org', '@type' => 'Blog', 'name' => SITE_NAME.' Blog', 'url' => $site.'blog', 'description' => $desc];
 }
