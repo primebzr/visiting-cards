@@ -135,13 +135,15 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
       for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m }
       el.style.zoom = lo
     }
-    resize()
-    document.fonts?.ready.then(resize) // web font arrives later and changes the height
-    const ro = new ResizeObserver(resize)
-    ro.observe(box)
+    let last = {} // size after our own fit: later changes (web font, reviews, pictures) fit again
+    const fitNow = () => { resize(); last = { w: box.clientWidth, bh: box.clientHeight, h: el.offsetHeight } }
+    fitNow()
+    document.fonts?.ready.then(fitNow) // web font arrives later and changes the height
+    const ro = new ResizeObserver(() => { if (box.clientWidth !== last.w || Math.abs(el.offsetHeight - last.h) > 1 || box.clientHeight !== last.bh) fitNow() })
+    ro.observe(box); ro.observe(el)
     const imgs = [...el.querySelectorAll('img')]
-    imgs.forEach(i => i.addEventListener('load', resize))
-    return () => { ro.disconnect(); imgs.forEach(i => i.removeEventListener('load', resize)) }
+    imgs.forEach(i => i.addEventListener('load', fitNow))
+    return () => { ro.disconnect(); imgs.forEach(i => i.removeEventListener('load', fitNow)) }
   }, [tab, card, stats.count])
 
   // short message at the bottom; `action` = 'cart' adds a "View Cart" button
