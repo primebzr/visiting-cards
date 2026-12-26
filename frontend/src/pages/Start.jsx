@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import * as F from 'react-icons/fa6'
-import { APP, api, cardFormData, shrink } from '../api'
+import { APP, api, cardFormData, loadConfig, shrink } from '../api'
 import { businessOf, cardForBusiness } from '../businesses'
 import { emptyCard } from '../themes'
 import NfcCard from '../components/NfcCard'
@@ -35,6 +35,9 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
   const [sent, setSent] = useState(null)
   // two tabs: the 5 needed details, and the optional ones
   const [part, setPart] = useState('basic')
+  // logged in to a customer account: the card uses the login email (one email for the account, the card and every mail)
+  const [me, setMe] = useState('')
+  useEffect(() => { loadConfig().then(c => { if (c.admin && c.role === 'admin' && c.me?.email) { setMe(c.me.email); setF(v => ({ ...v, email: c.me.email })) } }).catch(() => {}) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const form = useRef()
   const latest = useRef(f)
   latest.current = f
@@ -164,7 +167,7 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
               <label className="f"><span>Mobile number *</span><input required type="tel" autoComplete="tel" inputMode="tel" placeholder="98765 43210" value={f.phone} onChange={set('phone')} /></label>
               <label className="f"><span>City / area *</span><input required maxLength={200} placeholder="e.g. Karol Bagh, Delhi" value={f.address} onChange={set('address')} /></label>
             </div>
-            <label className="f"><span>Email *</span><input required type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder="you@gmail.com" value={f.email} onChange={set('email')} /><small className="hint">Your card link and payment receipt come here</small></label>
+            <label className="f"><span>Email *</span><input required type="email" inputMode="email" autoComplete="email" maxLength={120} placeholder="you@gmail.com" value={f.email} onChange={set('email')} readOnly={!!me} /><small className="hint">{me ? <>Your account email - the card goes into your account and every mail (orders, bookings, payment) comes here. <Link to="/account">Not you?</Link></> : 'Your card link and payment receipt come here. Use the same email later for your account login.'}</small></label>
 
             {!full && <button type="button" className="sf-next" onClick={() => setPart('more')}>Add photo, services, email and more <small>(optional)</small> <F.FaArrowRight /></button>}
           </div>

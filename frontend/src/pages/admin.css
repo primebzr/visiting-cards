@@ -618,3 +618,4 @@
 /* a customer's own list has no select boxes */
 .adm-row.no-sel{grid-template-columns:minmax(0,1.6fr) minmax(150px,1fr) auto}
 @media (max-width:700px){.adm-row.no-sel{grid-template-columns:minmax(0,1fr)}.adm-row.no-sel .adm-meta{grid-column:1/-1}}
+.owner-match{justify-self:start;margin-top:4px}

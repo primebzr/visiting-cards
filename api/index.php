@@ -511,6 +511,9 @@ case 'request': // "Create My Card": the owner's details become a card request -
   // saved at every step (even with only the name), so admin sees half-filled forms too. The first save creates the card
   // and returns a private token `t`; later saves update that card while it is still a request. `final` = the last step.
   $d = postedData();
+  // a logged-in customer: the card uses their login email, so it lands in their account and every mail goes to that one email
+  $me = (!empty($_SESSION['admin']) && ($_SESSION['role'] ?? '') === 'admin') ? strtolower((string)($_SESSION['email'] ?? '')) : '';
+  if($me !== '') $d['email'] = $me;
   $final = !empty($_POST['final']);
   if($d['name'] === '') fail('Please fill your name');
   if($final){

@@ -554,7 +554,10 @@ function Edit({ onSaved }) {
               <label className="f full"><span>Card owner (Admin login)</span>
                 <Pick value={String(meta.owner || 0)} title="Customer" onChange={v => setMeta({ ...meta, owner: +v })}
                   options={[['0', 'Not given yet - only Super Admin sees it'], ...owners.map(o => [String(o.id), o.name ? `${o.name} (${o.email})` : o.email])]} />
-                <small className="hint">The card belongs to this Admin (your customer): when they log in they see and edit only their own cards. Super Admin sees every card. A customer who makes an account and fills Create My Card gets their card here on their own. {!owners.length && 'No Admin logins yet - add one in Team.'}</small></label>
+                {/* the card's email already has an Admin login: one tap gives the card to that account (one email = one account) */}
+                {!meta.owner && (m => m && <button type="button" className="btn sm owner-match" onClick={() => setMeta({ ...meta, owner: m.id })}>
+                  <F.FaUserCheck /> Give to {m.name || m.email} - same email as the card</button>)(owners.find(o => o.email && (card.email || '').trim().toLowerCase() === o.email.toLowerCase()))}
+                <small className="hint">The card belongs to this Admin (your customer): when they log in they see and edit only their own cards. Super Admin sees every card. A customer who makes an account and fills Create My Card gets their card here on their own. Use one email for the customer: the same for their Admin login and their card - orders, bookings and payment mails all go to it. {!owners.length && 'No Admin logins yet - add one in Team.'}</small></label>
               <label className="f"><span>Status</span>
                 <Pick value={meta.status} title="Status" onChange={v => setMeta({ ...meta, status: v })} options={Object.entries(CARD_STATUS)} /></label>
               <label className="f"><span>Link name (slug)</span><input value={meta.slug} placeholder="auto from business name" onChange={e => setMeta({ ...meta, slug: e.target.value })} /></label>
