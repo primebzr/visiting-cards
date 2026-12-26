@@ -44,6 +44,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/admin/*" element={<Admin />} />
         <Route path="/account" element={<Login />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Login />} />
         <Route path="/fill/:token" element={<OwnerFill />} />
         <Route path="/dashboard/*" element={<Navigate to="/" replace />} />
         <Route path="/create-my-card" element={<Start />} />

@@ -1,16 +1,21 @@
 <?php
 // Sends an HTML email through the SMTP account set in config.php (e.g. Gmail with an App Password).
 // Returns true when sent; never throws, so a mail problem can't break a form submit (errors go to the PHP error log).
-function sendMail($to, $subject, $html){
+// $replyTo: where "Reply" goes (e.g. the visitor who wrote on the Contact form)
+function sendMail($to, $subject, $html, $replyTo = ''){
   if(!filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
   $subject = str_replace(["\r", "\n"], ' ', $subject);
   if(stripos($subject, SITE_NAME) === false) $subject = '['.SITE_NAME.'] '.$subject; // which site sent it
   if(SMTP_USER === '' || SMTP_PASS === ''){ error_log('Mail not sent: SMTP_USER / SMTP_PASS are empty in api/config.php'); return false; }
-  try { smtpSend($to, $subject, $html); return true; }
+  if(!filter_var($replyTo, FILTER_VALIDATE_EMAIL)) $replyTo = '';
+  try { smtpSend($to, $subject, $html, $replyTo); return true; }
   catch(Exception $e){ error_log('Mail to '.$to.' failed: '.$e->getMessage()); return false; }
 }
 
-function smtpSend($to, $subject, $html){
+// our own inbox (where new requests, new accounts and Contact form messages go)
+function teamEmail(){ return TEAM_EMAIL ?: (MAIL_FROM ?: SMTP_USER); }
+
+function smtpSend($to, $subject, $html, $replyTo = ''){
   $s = @stream_socket_client((SMTP_PORT == 465 ? 'ssl://' : 'tcp://').SMTP_HOST.':'.SMTP_PORT, $errNo, $errStr, 10);
   if(!$s) throw new Exception("connect: $errStr");
   stream_set_timeout($s, 10);
@@ -37,6 +42,7 @@ function smtpSend($to, $subject, $html){
   $msg = implode("\r\n", [
     'From: =?UTF-8?B?'.base64_encode(SITE_NAME.' Visiting Cards').'?= <'.$from.'>', // clearly not a PrimeBzr mail (same inbox)
     "To: <$to>",
+    ...($replyTo ? ["Reply-To: <$replyTo>"] : []),
     'Subject: =?UTF-8?B?'.base64_encode($subject).'?=',
     'Date: '.date('r'),
     'MIME-Version: 1.0',

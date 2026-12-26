@@ -384,6 +384,8 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .acc-login{display:flex;flex-direction:column;gap:14px}
 .acc-note{display:flex;gap:8px;align-items:flex-start;margin:2px 0 0;color:var(--muted);font-size:13px;line-height:1.5}
 .acc-note svg{flex:none;margin-top:3px;color:var(--gold-400)}
+.acc-swap{justify-content:center}
+.acc-link{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--gold-400);cursor:pointer;text-decoration:underline}
 
 /* Card designs page (/customers): all customer cards in a grid */
 .s-all{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-weight:700;color:var(--gold-300);text-decoration:none}
@@ -558,3 +560,21 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .pay-online{margin-top:10px}
 .pay-done{display:flex;flex-direction:column;gap:4px;margin-top:18px}
 @media (max-width:380px){.pay-bank-row span{min-width:70px}}
+
+/* ---------- Create My Card share page (no menu, footer or tabs) ---------- */
+.solo .solo-top{display:flex;align-items:center;justify-content:center;gap:10px;padding:16px 12px;border-bottom:1px solid var(--line);background:#fffdf8}
+.solo .solo-top .gold-text{font-family:Cinzel,'Playfair Display',Georgia,serif;font-weight:700;font-size:20px}
+.solo .start-in{gap:18px;padding-block:20px 28px}
+.solo .auth.sf,.solo .sf-done{max-width:560px;width:100%}
+.solo-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;max-width:560px;font-size:13.5px;font-weight:600;color:var(--head)}
+.solo-steps li{display:flex;align-items:center;gap:7px}
+.solo-steps span{width:22px;height:22px;border-radius:50%;background:var(--btn-grad);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+.sf-sec{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0 -2px;padding-top:12px;border-top:1px solid var(--line);font-size:16px;color:var(--head)}
+.sf-sec:first-of-type{border-top:0;padding-top:0}
+.sf-sec span{width:24px;height:24px;border-radius:50%;background:var(--ink-800);color:var(--gold-500);font-size:13px;font-weight:800;display:grid;place-items:center}
+.sf-sec small{flex-basis:100%;margin-left:32px;font-weight:500;font-size:12.5px;color:var(--muted)}
+.solo .sf-lead{font-size:14px;margin:0}
+.solo-foot{margin:0;padding:0 12px 26px;text-align:center;font-size:12.5px;color:var(--muted)}
+.solo-foot a{color:var(--muted)}
+/* the share page shows no festival bar, snow or offer pop-up (also when opened from another page of the site) */
+body:has(.solo) :is(.fx-fest,.fx-fall,.fx-pop,.fx-ride){display:none!important}

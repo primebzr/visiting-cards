@@ -23,6 +23,7 @@ foreach ([
   // Email for form notifications. Gmail: SMTP_USER = Gmail address, SMTP_PASS = a 16-letter "App Password".
   'SMTP_HOST' => 'smtp.gmail.com', 'SMTP_PORT' => 587, 'SMTP_USER' => '', 'SMTP_PASS' => '',
   'MAIL_FROM' => '',                 // sender address; empty = SMTP_USER
+  'TEAM_EMAIL' => '',                // our inbox for new card requests, new accounts and the Contact form; empty = MAIL_FROM / SMTP_USER
   'DB_HOST' => '127.0.0.1', 'DB_USER' => 'root', 'DB_PASS' => '', 'DB_NAME' => 'tiptop_cards',
   'SUPER_EMAIL' => 'primebzr@gmail.com', // the first Super Admin (more can be added in Admin -> Team)
 ] as $k => $v) { defined($k) || define($k, $v); }

@@ -7,9 +7,6 @@ import { emptyCard } from '../themes'
 import NfcCard from '../components/NfcCard'
 import BizSelect from '../components/BizSelect'
 import { dataToFile, fileToData, useDraft } from '../draft'
-import SiteHeader from '../components/SiteHeader'
-import SiteFooter from '../components/SiteFooter'
-import WhatsAppFab from '../components/WhatsAppFab'
 import './landing.css'
 import { MSG, waUrl } from '../messages'
 
@@ -28,8 +25,8 @@ const typed = ({ t, step, _photoUp, _logoUp, ...v }) => JSON.stringify(v) // esl
 
 // "Create My Card": the owner sends everything we need for the card, step by step; admin picks the design, adds item photos and approves.
 // Saved on our server as they go (admin sees even a half-filled form) and kept as a draft on the phone until it is sent.
-// the form itself: used on Create My Card and in the "Create account" tab of the Account page
-export function CardForm({ title = 'Create My Card', aside = null }) {
+// the form itself. `full` = the share page: every field on one page (no tabs), no jump to WhatsApp after sending
+export function CardForm({ title = 'Create My Card', aside = null, full = false }) {
   const [f, setF, clearDraft] = useDraft('create-card', EMPTY)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -89,7 +86,7 @@ export function CardForm({ title = 'Create My Card', aside = null }) {
       const who = { name: f.name, phone: f.phone, business: f.business }
       clearDraft(); setF(EMPTY); setSent(who); scrollTo(0, 0)
       // phones: open WhatsApp with the message ready (back in the browser they see the thank-you screen); computers stay on it
-      if (window.matchMedia('(pointer: coarse)').matches) location.href = waLink(who)
+      if (!full && window.matchMedia('(pointer: coarse)').matches) location.href = waLink(who)
     } catch (x) { setErr(x.message) }
     setBusy(false)
   }
@@ -111,9 +108,10 @@ export function CardForm({ title = 'Create My Card', aside = null }) {
         {sent ? <div className="auth auth-page sf-done anim-up">
           <span className="sf-ok"><F.FaCircleCheck /></span>
           <h2>Thank you, {sent.name.split(' ')[0]}!</h2>
-          <p>We got your details. Our team will set up your card and contact you on <b>{sent.phone}</b> soon.</p>
-          <a className="btn full big st-wa" href={waLink(sent)} target="_blank" rel="noopener"><F.FaWhatsapp /> Message us on WhatsApp</a>
-          <Link className="btn full light" to="/">Back to home</Link>
+          <p>{full ? <>We got your details. We will check them and make your digital card ready - you get your card link on <b>{sent.phone}</b>.</>
+            : <>We got your details. Our team will set up your card and contact you on <b>{sent.phone}</b> soon.</>}</p>
+          <a className={`btn full ${full ? 'light' : 'big st-wa'}`} href={waLink(sent)} target="_blank" rel="noopener"><F.FaWhatsapp /> Message us on WhatsApp</a>
+          {!full && <Link className="btn full light" to="/">Back to home</Link>}
         </div>
 
         : <div className={aside ? 'sf-split' : 'sf-solo'}>
@@ -129,17 +127,18 @@ export function CardForm({ title = 'Create My Card', aside = null }) {
         </header>}
         <form ref={form} className="auth auth-page sf anim-up" onSubmit={next} noValidate>
           {!aside && title && <h1 className="sf-title">{title}</h1>}
-          {!aside && <p className="sf-lead">Fill 5 quick details - we design your card and send it to you. Takes about 1 minute.</p>}
+          {!aside && <p className="sf-lead">{full ? 'Fill in your details. Once we approve them, your digital visiting card is ready on its own link.' : 'Fill 5 quick details - we design your card and send it to you. Takes about 1 minute.'}</p>}
           {aside && <h2 className="sf-ftitle">Your details</h2>}
 
           {/* live preview of the printed card, changes as they type (on wide screens it sits in the side panel) */}
           <div className="sf-preview sf-prev-in" aria-hidden="true"><NfcCard card={preview} url={APP.home || 'https://example.com'} /></div>
 
-          <div className="sf-tabs" role="tablist" aria-label="Your details">
+          {full ? <h2 className="sf-sec"><span>1</span> Basic details</h2>
+          : <div className="sf-tabs" role="tablist" aria-label="Your details">
             <button type="button" role="tab" id="sf-tab-basic" aria-selected={part === 'basic'} aria-controls="sf-basic" className={part === 'basic' ? 'on' : ''} onClick={() => setPart('basic')}><F.FaIdCard /> Basic details</button>
             <button type="button" role="tab" id="sf-tab-more" aria-selected={part === 'more'} aria-controls="sf-more" className={part === 'more' ? 'on' : ''} onClick={() => setPart('more')}><F.FaPlus /> More details <small>optional</small></button>
-          </div>
-          <div className="sf-body sf-pane" id="sf-basic" role="tabpanel" aria-labelledby="sf-tab-basic" hidden={part !== 'basic'}>
+          </div>}
+          <div className="sf-body sf-pane" id="sf-basic" {...(full ? {} : { role: 'tabpanel', 'aria-labelledby': 'sf-tab-basic' })} hidden={!full && part !== 'basic'}>
             <label className="f"><span>Your name *</span><input required autoComplete="name" maxLength={80} placeholder="e.g. Rakesh Soni" value={f.name} onChange={set('name')} /></label>
             <label className="f"><span>Business name *</span><input required maxLength={120} placeholder="Your shop, clinic or company" value={f.business} onChange={set('business')} /></label>
             <div className="f"><span>Type of business *</span>
@@ -150,9 +149,10 @@ export function CardForm({ title = 'Create My Card', aside = null }) {
               <label className="f"><span>City / area *</span><input required maxLength={200} placeholder="e.g. Karol Bagh, Delhi" value={f.address} onChange={set('address')} /></label>
             </div>
 
-            <button type="button" className="sf-next" onClick={() => setPart('more')}>Add photo, services, email and more <small>(optional)</small> <F.FaArrowRight /></button>
+            {!full && <button type="button" className="sf-next" onClick={() => setPart('more')}>Add photo, services, email and more <small>(optional)</small> <F.FaArrowRight /></button>}
           </div>
-          <div className="sf-body sf-pane" id="sf-more" role="tabpanel" aria-labelledby="sf-tab-more" hidden={part !== 'more'}>
+          {full && <h2 className="sf-sec"><span>2</span> Photo, services and more <small>optional - makes your card better</small></h2>}
+          <div className="sf-body sf-pane" id="sf-more" {...(full ? {} : { role: 'tabpanel', 'aria-labelledby': 'sf-tab-more' })} hidden={!full && part !== 'more'}>
               <label className="f"><span>Your designation</span><input maxLength={80} placeholder="e.g. Owner, Doctor, Manager" value={f.title} onChange={set('title')} /></label>
               <div className="sf-row">
                 <label className="f"><span>Email</span><input type="email" autoComplete="email" maxLength={120} placeholder="you@example.com" value={f.email} onChange={set('email')} /></label>
@@ -175,7 +175,7 @@ export function CardForm({ title = 'Create My Card', aside = null }) {
           </div>
 
           {err && <div className="alert err">{err}</div>}
-          <button className="btn big full st-wa" disabled={busy}>{busy ? 'Sending...' : <><F.FaWhatsapp /> Create my card</>}</button>
+          <button className={`btn big full ${full ? '' : 'st-wa'}`} disabled={busy}>{busy ? 'Sending...' : full ? <><F.FaPaperPlane /> Send my details</> : <><F.FaWhatsapp /> Create my card</>}</button>
           <p className="sf-saved"><F.FaLock /><span>Your details go only to our team, to make your card. See our <a href={`${APP.base}privacy-policy`}>privacy policy</a>.</span></p>
         </form>
         {aside && <aside className="sf-side">
@@ -191,31 +191,20 @@ export function CardForm({ title = 'Create My Card', aside = null }) {
   )
 }
 
+// /create-my-card: a page made to be shared - only our logo, the form and a short "how it works"
+// (no menu, footer, bottom tabs or chat button to pull the customer away). Admin approves it and the card goes live.
 export default function Start() {
   useEffect(() => { document.title = APP.titles?.create || `Create My Card - ${APP.siteName}` }, [])
   return (
-    <div className="site lp start">
-      <SiteHeader />
+    <div className="site lp start solo">
+      <header className="solo-top"><img src="brand/emblem-sm.png" width="34" height="34" alt="" /><span className="gold-text">{APP.siteName}</span></header>
       <main className="wrap start-in">
-        <CardForm aside={<section className="start-info side">
-          <h2 className="sf-how">How it works</h2>
-          <ol className="start-steps">
-            {STEPS.map(([I, t, d], i) => <li key={t}>
-              <span className="start-ic"><I /><i>{i + 1}</i></span><span><b>{t}</b><small>{d}</small></span>
-            </li>)}
-          </ol>
-        </section>} />
-        <section className="start-info bottom">
-          <h2 className="sf-how">How it works</h2>
-          <ol className="start-steps">
-            {STEPS.map(([I, t, d], i) => <li key={t}>
-              <span className="start-ic"><I /><i>{i + 1}</i></span><span><b>{t}</b><small>{d}</small></span>
-            </li>)}
-          </ol>
-        </section>
+        <ol className="solo-steps" aria-label="How it works">
+          {STEPS.slice(0, 3).map(([I, t], i) => <li key={t}><span>{i + 1}</span>{t}</li>)}
+        </ol>
+        <CardForm full />
       </main>
-      <SiteFooter />
-      <WhatsAppFab />
+      <p className="solo-foot">© {new Date().getFullYear()} {APP.siteName} · <a href={`${APP.base}privacy-policy`}>Privacy</a></p>
     </div>
   )
 }

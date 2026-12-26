@@ -348,6 +348,46 @@ case 'login':
   logAct('login', ($u['role'] === 'superadmin' ? 'Super Admin ' : 'Admin ').$u['email'].' logged in from '.($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
   out(['ok' => 1, 'role' => $u['role']]);
 
+// a customer makes their own account (role Admin = sees only their own cards); they are logged in at once
+case 'signup':
+  throttle('signup', 5);
+  $name = mb_substr(trim((string)($in['name'] ?? '')), 0, 80);
+  $email = strtolower(trim((string)($in['email'] ?? '')));
+  $pw = (string)($in['password'] ?? '');
+  if($name === '') fail('Please enter your name.');
+  if(!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 120) fail('Please enter a valid email.');
+  if(strlen($pw) < 8) fail('Password must be at least 8 characters.');
+  $q = db()->prepare('SELECT 1 FROM admins WHERE email=?'); $q->execute([$email]);
+  if($q->fetchColumn()) fail('This email already has an account. Please login.', 409);
+  db()->prepare("INSERT INTO admins(email, name, role, active, pass_hash) VALUES(?,?,'admin',1,?)")->execute([$email, $name, password_hash($pw, PASSWORD_DEFAULT)]);
+  $id = (int)db()->lastInsertId();
+  session_regenerate_id(true);
+  $_SESSION['admin'] = $id; $_SESSION['role'] = 'admin'; $_SESSION['name'] = $name; $_SESSION['email'] = $email;
+  db()->prepare('UPDATE admins SET last_login=NOW() WHERE id=?')->execute([$id]);
+  $_SESSION['rem'] = remIssue($id);
+  logAct('login', 'New account: '.$email.' from '.($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+  sendMail(teamEmail(), '👤 New account - '.$name, mailLayout(['sub' => SITE_NAME.' Admin', 'title' => '👤 New customer account',
+    'intro' => $name.' made an account on the website. Their cards will show under their name in Admin -> Team.',
+    'rows' => ['Name' => $name, 'Email' => $email], 'buttons' => [['Open Team', origin().basePath().'admin/team', '']]]), $email);
+  out(['ok' => 1, 'role' => 'admin']);
+
+// Contact page form: name, email, phone, message -> our inbox (Reply goes straight to the visitor)
+case 'contact':
+  throttle('contact', 5);
+  $f = []; foreach(['name' => 80, 'email' => 120, 'phone' => 30, 'message' => 2000] as $k => $max) $f[$k] = mb_substr(trim((string)($in[$k] ?? '')), 0, $max);
+  if($f['name'] === '') fail('Please enter your name.');
+  if(!filter_var($f['email'], FILTER_VALIDATE_EMAIL)) fail('Please enter a valid email.');
+  if(strlen(preg_replace('/\D/', '', $f['phone'])) < 10) fail('Please enter a valid phone number.');
+  if(mb_strlen($f['message']) < 2) fail('Please write your message.');
+  $wa = preg_replace('/\D/', '', $f['phone']); if(strlen($wa) === 10) $wa = '91'.$wa;
+  logAct('contact', 'Contact form: '.$f['name'].' ('.$f['email'].')');
+  $ok = sendMail(teamEmail(), '✉️ Contact form - '.$f['name'], mailLayout(['sub' => SITE_NAME.' website', 'title' => '✉️ New message from the Contact page',
+    'intro' => 'Press Reply to answer '.explode(' ', $f['name'])[0].' by email.',
+    'rows' => ['Name' => $f['name'], 'Email' => $f['email'], 'Phone' => $f['phone'], 'Message' => $f['message']],
+    'buttons' => [['WhatsApp '.explode(' ', $f['name'])[0], "https://wa.me/$wa", '#25d366'], ['Call', 'tel:+'.$wa, '']]]), $f['email']);
+  if(!$ok) fail('Could not send right now. Please message us on WhatsApp.', 503);
+  out(['ok' => 1]);
+
 // ---------- owner fills in their card from the private link ----------
 case 'request': // "Create My Card": the owner's details become a card request - admin picks the business type, checks it and approves
   // saved at every step (even with only the name), so admin sees half-filled forms too. The first save creates the card
@@ -376,12 +416,15 @@ case 'request': // "Create My Card": the owner's details become a card request -
   $slug = uniqueSlug($d['business'] ?: $d['name'], $row['id'] ?? 0, cityOf($d['address']));
   $json = json_encode($d, JSON_UNESCAPED_UNICODE);
   if($row) db()->prepare('UPDATE cards SET slug=?, data=? WHERE id=?')->execute([$slug, $json, $row['id']]);
-  else { $t = bin2hex(random_bytes(16)); db()->prepare("INSERT INTO cards(slug,status,data,invite) VALUES(?,'request',?,?)")->execute([$slug, $json, $t]);
+  else { $t = bin2hex(random_bytes(16));
+    // a customer logged in to their account: the card is theirs (shows in their "My cards" once made)
+    $owner = (!empty($_SESSION['admin']) && ($_SESSION['role'] ?? '') === 'admin') ? (int)$_SESSION['admin'] : 0;
+    db()->prepare("INSERT INTO cards(slug,status,data,invite,owner) VALUES(?,'request',?,?,?)")->execute([$slug, $json, $t, $owner]);
     logAct('request', 'Started the "Create My Card" form', (int)db()->lastInsertId()); }
   if($final) logAct('request', 'Sent the "Create My Card" form', $row['id'] ?? (int)db()->query("SELECT id FROM cards WHERE invite=".db()->quote($t))->fetchColumn());
   if(!$final) out(['ok' => 1, 't' => $t]);
   $wa = preg_replace('/\D/', '', $d['phone']); if(strlen($wa) === 10) $wa = '91'.$wa;
-  sendMail(ADMIN_USER, '🆕 New card request - '.$d['business'], mailLayout(['sub' => SITE_NAME.' Admin', 'title' => '🆕 New card request',
+  sendMail(teamEmail(), '🆕 New card request - '.$d['business'], mailLayout(['sub' => SITE_NAME.' Admin', 'title' => '🆕 New card request',
     'intro' => $d['name'].' from '.$d['business'].' filled in "Create My Card". Pick the design, add photos and make the card live.',
     'rows' => ['Name' => $d['name'], 'Business' => $d['business'], 'Type' => $d['askType'], 'Mobile' => $d['phone'], 'Address' => $d['address'], 'Note' => $d['askNote']],
     'buttons' => [['Open in admin', origin().basePath().'admin/cards?f=request', ''], ['WhatsApp '.explode(' ', $d['name'])[0], "https://wa.me/$wa", '#25d366']]]));

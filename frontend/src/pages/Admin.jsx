@@ -355,7 +355,8 @@ function Cards({ onChange }) {
           <Link className="btn xs light" to={`/admin/print/${c.id}`}><F.FaPrint /> Print</Link>
         </div>
       </div>)}
-      {!d.items.length && <div className="empty">{sup ? 'No cards found' : 'No cards yet. Your card will show here once we make it for you.'}</div>}
+      {!d.items.length && <div className="empty">{sup ? 'No cards found' : <>No cards yet. Fill your details and your card shows here once we approve it.
+        <p><Link className="btn" to="/create-my-card"><F.FaIdCard /> Create My Card</Link></p></>}</div>}
     </div>
     {d.pages > 1 && <Pager page={q.p} pages={d.pages} go={p => setQ({ p })} />}
 

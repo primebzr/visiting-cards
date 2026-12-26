@@ -33,7 +33,8 @@ const PAGES_CSS = <<<'CSS'
 a.cbox:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(60,40,10,.12)}
 .cb-ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#f4ead2;color:#8a6914}
 .cb-ic svg{width:22px;height:22px;fill:currentColor}
-.cb-wa .cb-ic,.cf-head .cb-ic{background:#25d366;color:#fff}
+.cb-wa .cb-ic{background:#25d366;color:#fff}
+.cf-head .cb-ic,.cf-ok .cb-ic{background:var(--grad);color:#fff}
 .cb-wa{border-color:#bfe9cd;background:linear-gradient(135deg,#f3fcf6,#fff)}
 .cb-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .cb-tx b{color:var(--ink);font-size:16px}
@@ -53,14 +54,13 @@ a.cbox:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(60,40,10,.12
 .cform label{display:grid;gap:6px;font-weight:600;font-size:14.5px;color:var(--ink)}
 .cform input:not([type=radio]),.cform textarea{font:inherit;font-weight:400;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#fffdf8;width:100%;transition:border-color .15s,box-shadow .15s}
 .cform input:focus,.cform textarea:focus{outline:0;border-color:#c9a54a;box-shadow:0 0 0 3px rgba(201,165,74,.2)}
-.cf-pills{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.cf-pills legend{font-weight:600;font-size:14.5px;color:var(--ink);margin-bottom:6px;padding:0}
-.cf-pills label{display:block;position:relative}
-.cf-pills input{position:absolute;opacity:0;pointer-events:none}
-.cf-pills span{display:block;padding:9px 14px;border-radius:99px;border:1px solid var(--line);background:#fffdf8;font-weight:600;font-size:14px;color:var(--txt);cursor:pointer}
-.cf-pills input:checked+span{background:#2a2318;border-color:#2a2318;color:#f1d68a}
-.cf-pills input:focus-visible+span{outline:2px solid #c9a54a;outline-offset:2px}
-.cf-send{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;background:#25d366!important;box-shadow:0 10px 22px rgba(37,211,102,.3)!important;font-size:16px}
+.cf-err{margin:0;padding:10px 14px;border-radius:12px;background:#fdecec;color:#a12a2a;font-size:14.5px}
+.cf-err a{font-weight:700;color:#128c4a}
+.cf-ok{justify-items:center;text-align:center}
+.cf-ok .cb-ic{font-size:22px;font-weight:800}
+.cf-ok b{color:var(--ink);font-size:18px}
+.cf-ok p{margin:0;color:var(--muted)}
+.cf-send{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;font-size:16px}
 .cf-send svg{width:20px;height:20px;fill:currentColor}
 .cf-note{color:var(--muted);text-align:center;font-size:13px}
 .cmore{margin-top:12px;color:var(--muted)}
@@ -148,6 +148,29 @@ case 'contact':
   $go = '<i class="cb-go" aria-hidden="true">›</i>';
   $box = fn($cls, $href, $icon, $t, $v, $sub, $ext = false) => ($href ? '<a class="cbox '.$cls.'" href="'.$e($href).'"'.($ext ? ' target="_blank" rel="noopener"' : '').'>' : '<div class="cbox '.$cls.'">')
     .'<span class="cb-ic">'.$icon.'</span><span class="cb-tx"><b>'.$e($t).'</b><span>'.$e($v).'</span><small>'.$e($sub).'</small></span>'.($href ? $go.'</a>' : '</div>');
+  // the form comes first: name, email, phone, message -> our inbox (api ?r=contact)
+  $sections[] = ['', '<form class="cform" id="cform" novalidate>'
+    .'<div class="cf-head"><span class="cb-ic">'.$icMail.'</span><span><b>Send us a message</b><small>We reply on email, WhatsApp or a call - usually the same day.</small></span></div>'
+    .'<div class="cf-row"><label>Your name *<input name="name" required maxlength="80" autocomplete="name" placeholder="e.g. Rakesh Soni"></label>'
+    .'<label>Email *<input name="email" type="email" required maxlength="120" autocomplete="email" placeholder="you@example.com"></label></div>'
+    .'<label>Phone number *<input name="phone" type="tel" required maxlength="30" autocomplete="tel" inputmode="tel" placeholder="98765 43210"></label>'
+    .'<label>Message *<textarea name="message" rows="4" maxlength="2000" required placeholder="Write your question or the change you need"></textarea></label>'
+    .'<p class="cf-err" id="cf-err" role="alert" hidden></p>'
+    .'<button class="btn cf-send" type="submit">'.$icMail.' Send message</button>'
+    .'<small class="cf-note">Your details are used only to reply to you.</small></form>'
+    .'<div class="cform cf-ok" id="cf-ok" hidden><span class="cb-ic">✓</span><b>Thank you! Your message is sent.</b><p>Our team will reply to you soon.</p></div>'
+    .'<script>(function(){var f=document.getElementById("cform"),er=document.getElementById("cf-err"),api='.json_encode($base.'api/').';'
+    .'function bad(m,w){er.hidden=false;er.innerHTML="";er.appendChild(document.createTextNode(m));if(w){var a=document.createElement("a");a.href='.json_encode($wa).';a.target="_blank";a.rel="noopener";a.textContent=" Message us on WhatsApp";er.appendChild(a)}}'
+    .'f.addEventListener("submit",function(e){e.preventDefault();er.hidden=true;'
+    .'var x=f.elements,d={name:x.name.value.trim(),email:x.email.value.trim(),phone:x.phone.value.trim(),message:x.message.value.trim()};'
+    .'if(!d.name)return bad("Please enter your name.");if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email))return bad("Please enter a valid email.");'
+    .'if(d.phone.replace(/\D/g,"").length<10)return bad("Please enter a valid phone number.");if(d.message.length<2)return bad("Please write your message.");'
+    .'var b=f.querySelector("button");b.disabled=true;b.lastChild.textContent=" Sending...";'
+    .'fetch(api+"?r=config",{credentials:"same-origin"}).then(function(r){return r.json()}).then(function(c){'
+    .'return fetch(api+"?r=contact",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF":c.csrf},body:JSON.stringify(d)})})'
+    .'.then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||"Could not send");return j})})'
+    .'.then(function(){f.hidden=true;document.getElementById("cf-ok").hidden=false})'
+    .'.catch(function(x){bad(x.message||"Could not send. Please try again.",true);b.disabled=false;b.lastChild.textContent=" Send message"})})})()</script>'];
   $sections[] = ['Talk to us', '<div class="cgrid">'
     .$box('cb-wa', $wa, $icWa, 'WhatsApp', $phone, 'Fastest reply - chat with our team', true)
     .$box('cb-call', 'tel:+'.SITE_WHATSAPP, $icPhone, 'Call us', $phone, 'Talk to a real person')
@@ -159,19 +182,6 @@ case 'contact':
     .'<div><b>A change on your card</b><p>New number, new services, new photos or prices - send the change and your card link.</p></div>'
     .'<div><b>Orders and delivery</b><p>Ask about your order, printing, delivery or a damaged card. See our <a href="'.$e($site).'refund-policy">Refund Policy</a>.</p></div>'
     .'</div>'];
-  $sections[] = ['Send a message', '<form class="cform" id="cform">'
-    .'<div class="cf-head"><span class="cb-ic">'.$icWa.'</span><span><b>Write to us on WhatsApp</b><small>Fill this in and it opens WhatsApp with your message ready to send.</small></span></div>'
-    .'<div class="cf-row"><label>Your name *<input name="n" required maxlength="80" autocomplete="name" placeholder="e.g. Rakesh Soni"></label>'
-    .'<label>Business name<input name="b" maxlength="120" placeholder="Your shop, clinic or company"></label></div>'
-    .'<fieldset class="cf-pills"><legend>What do you need?</legend>'
-    .implode('', array_map(fn($o, $i) => '<label><input type="radio" name="t" value="'.$e($o).'"'.($i ? '' : ' checked').'><span>'.$e($o).'</span></label>', $topics = ['A new NFC card', 'A change on my card', 'A question', 'Something else'], array_keys($topics)))
-    .'</fieldset>'
-    .'<label>Message *<textarea name="m" rows="4" maxlength="800" required placeholder="Write your question or the change you need"></textarea></label>'
-    .'<button class="btn cf-send" type="submit">'.$icWa.' Send on WhatsApp</button>'
-    .'<small class="cf-note">Your message is not stored on this website - it goes straight to WhatsApp.</small></form>'
-    .'<script>document.getElementById("cform").addEventListener("submit",function(e){e.preventDefault();var f=e.target;'
-    .'var t="Hi '.$e($name).' 👋\n\nName: "+f.n.value+(f.b.value?"\nBusiness: "+f.b.value:"")+"\nAbout: "+f.t.value+"\n\n"+f.m.value;'
-    .'location.href="https://api.whatsapp.com/send?phone='.$e(SITE_WHATSAPP).'&text="+encodeURIComponent(t)})</script>'];
   $sections[] = ['Before you message', '<ul class="ticks"><li>Your name and business name</li><li>Your card link, if you already have a card</li>'
     .'<li>For a change: the new text, or a screenshot of what to change</li><li>For a damaged card: photos of the card (within 7 days of delivery)</li></ul>'];
   $cq = [

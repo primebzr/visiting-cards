@@ -12,7 +12,7 @@ $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
 
 if($path === '/robots.txt'){
   header('Content-Type: text/plain; charset=utf-8');
-  echo "User-agent: *\n".($seo['noindex'] ? "Disallow: /\n" : "Disallow: {$base}admin\nDisallow: {$base}login\nDisallow: {$base}account\nDisallow: {$base}fill/\nDisallow: {$base}dashboard\n")."\nSitemap: {$site}sitemap.xml\n";
+  echo "User-agent: *\n".($seo['noindex'] ? "Disallow: /\n" : "Disallow: {$base}admin\nDisallow: {$base}login\nDisallow: {$base}account\nDisallow: {$base}signup\nDisallow: {$base}fill/\nDisallow: {$base}dashboard\n")."\nSitemap: {$site}sitemap.xml\n";
   exit;
 }
 if($path === '/sitemap.xml'){
@@ -48,9 +48,9 @@ if($slug && !$card){
 // card fields with empty defaults (older cards don't have every field)
 $d = $card ? (json_decode($card['data'], true) ?: []) + array_fill_keys(['name', 'title', 'qualification', 'business', 'tagline', 'about', 'phone', 'email', 'address',
   'mapUrl', 'photo', 'logo', 'icon', 'primary', 'offerType', 'seoTitle', 'seoDesc', 'seoKeywords'], '') : null;
-$appKey = !$card && preg_match('#^/(admin|login|account)(/|$)#', $path) ? 'admin' : ''; // the admin panel installs as its own app
+$appKey = !$card && preg_match('#^/(admin|login|account|signup)(/|$)#', $path) ? 'admin' : ''; // the admin panel installs as its own app
 $installable = $card || $appKey; // only digital cards and the admin panel are apps - the public website is not
-$private = (bool)preg_match('#^/(admin|login|account|fill|dashboard)(/|$)#', $path);
+$private = (bool)preg_match('#^/(admin|login|account|signup|fill|dashboard)(/|$)#', $path);
 $pageKey = array_search(trim($path, '/'), array_map(fn($p) => $p[0], SEO_PAGES), true);
 $found = $card || $private || $pageKey !== false;
 $sample = !empty($d['sample']); // sample card: kept out of Google
@@ -181,6 +181,6 @@ $head = '<base href="'.$e($base).'dist/">'
 
 $html = preg_replace_callback('#<title>.*?</title>#s', fn() => '<title>'.$e($title).'</title>', $html); // a callback: $1 or \\1 in a title stays as typed
 $html = str_replace('<html lang="en">', '<html lang="en-IN">', $html);
-$html = str_replace('<div id="root"></div>', (!$card && !$appKey ? festivalHtml() : '').'<div id="root"><div class="boot" aria-hidden="true"><i></i></div>'.($body ? '<main class="ssr">'.$body.'</main>' : '').'</div>', $html);
+$html = str_replace('<div id="root"></div>', (!$card && !$appKey && !preg_match('#^/create-my-card/?$#', $path) ? festivalHtml() : '').'<div id="root"><div class="boot" aria-hidden="true"><i></i></div>'.($body ? '<main class="ssr">'.$body.'</main>' : '').'</div>', $html);
 $at = stripos($html, '<meta charset="UTF-8">');
 echo $at === false ? $head.$html : substr_replace($html, $head, $at + strlen('<meta charset="UTF-8">'), 0);
