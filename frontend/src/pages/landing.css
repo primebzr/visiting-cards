@@ -602,7 +602,7 @@ body:has(.solo) :is(.fx-fest,.fx-fall,.fx-pop,.fx-ride){display:none!important}
 .pay2-sum{text-align:center;gap:4px;background:linear-gradient(160deg,#241b0c,#17110a);color:#efe6d2}
 .pay2-ok{margin:0 0 10px;padding:8px 10px;border-radius:12px;background:rgba(74,222,128,.12);color:#bbf7d0;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px}
 .pay2-ok b{color:#fff}
-.pay2-k{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#e9cf7a}
+.pay2-k{margin:0;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#e9cf7a}
 .pay2-amt{display:flex;align-items:baseline;justify-content:center;gap:10px}
 .pay2-amt b{font-size:44px;line-height:1.1;font-weight:800;color:#fff}
 .pay2-amt s{font-size:18px;color:#a99a7c}

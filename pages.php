@@ -4,6 +4,7 @@
 // Titles and descriptions can be changed in Admin -> SEO; the page text lives here.
 require __DIR__.'/api/config.php';
 const PAGES_CSS = <<<'CSS'
+[hidden]{display:none!important}
 .page{max-width:820px;padding-bottom:30px}
 .page-head{margin:6px 0 10px}
 .kicker{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
@@ -20,7 +21,8 @@ const PAGES_CSS = <<<'CSS'
 .ticks li::before{content:'✓';position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:#efe3c4;color:#7d6116;font-weight:800;font-size:13px;display:grid;place-items:center}
 .steps{list-style:none;padding:0!important;display:flex;flex-direction:column;gap:14px}
 .steps li{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
-.steps p{margin:0;color:var(--muted)}
+.steps p{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.steps li>div{min-width:0}
 .num{flex:none;width:36px;height:36px;border-radius:50%;background:var(--grad);color:#fff;font-weight:800;display:grid;place-items:center}
 .faqs details{background:#fff;border:1px solid var(--line);border-radius:14px;margin:10px 0;padding:0 16px}
 .faqs summary{cursor:pointer;padding:15px 0;font-weight:700;color:var(--ink);list-style:none}
@@ -104,7 +106,7 @@ switch($key){
 case 'how':
   $intro = 'A '.$e($name).' card is a printed PVC visiting card with an NFC chip and a QR code. One tap or scan opens your digital card on the customer\'s phone - no app needed.';
   $steps = [
-    ['Send your details', 'Tap Create My Card and fill in your name, business, contact details and services. It takes about 2 minutes, and you can send it on WhatsApp in one tap.'],
+    ['Send your details', 'Tap Create My Card and fill in your name, business, contact details and services. It takes about 2 minutes.'],
     ['We design your card', 'Our team picks a design for your type of business, adds your logo, photos and services, and sends you a private link to check everything.'],
     ['Your digital card goes live', 'Once you approve it, your card gets its own link (for example '.$e($site).'c/your-name). You can share it on WhatsApp, Instagram or anywhere.'],
     ['Get your NFC card', 'We print a premium PVC card with your details, a QR code and an NFC chip that opens your digital card.'],

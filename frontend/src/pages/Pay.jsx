@@ -95,7 +95,7 @@ export default function Pay() {
           : <>
             <section className="pay2-card pay2-sum">
               {who && <p className="pay2-ok"><F.FaCircleCheck /> Details received{who.business ? <> for <b>{who.business}</b></> : ''}</p>}
-              <span className="pay2-k">Amount to pay</span>
+              <h1 className="pay2-k">Amount to pay</h1>
               <div className="pay2-amt">{cfg.offer && <s>{rupee(cfg.mrp)}</s>}<b>{rupee(cfg.price)}</b></div>
               {cfg.offer && <small className="pay2-offer">{cfg.offer.emoji} {cfg.offer.name} offer: {cfg.offer.pct}% off, till {cfg.offer.till}</small>}
               <small className="pay2-for">Digital visiting card + NFC card</small>

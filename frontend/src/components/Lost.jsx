@@ -3,10 +3,11 @@ import * as F from 'react-icons/fa6'
 import { APP } from '../api'
 import Brand from './Brand'
 import WhatsAppFab from './WhatsAppFab'
+import '../pages/landing.css'
 
 // "not found" screen for a missing page or a card that is not live: logo + a way back, never a dead end
 export default function Lost({ title = 'Page not found', text = 'This page does not exist or was moved.' }) {
-  return <div className="center-screen lost">
+  return <div className="site lp center-screen lost">
     <div className="box narrow lost-box">
       <Brand />
       <h1>{title}</h1>

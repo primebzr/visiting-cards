@@ -16,7 +16,7 @@ const FAQ = APP.faq || [
   ['Do my customers need an app?', 'No. Your card opens in the phone’s browser. They can also save it on their home screen like an app.'],
   ['Can I change my details later?', 'Yes - message us on WhatsApp and we update your photo, services, offers or contact details. The physical card never needs to change.'],
   ['What does the physical card look like?', 'A premium PVC card in visiting card size with your logo, details, QR code and an NFC chip - the same design as your digital card.'],
-  ['How do I get started?', 'Tap "Create My Card" and send us your basic details on WhatsApp. We set up your card and send you a link to add your photo, services and contact details. Once approved, your card goes live and we deliver your NFC card.'],
+  ['How do I get started?', 'Tap "Create My Card" and fill in your details - it takes about 2 minutes. We design your card and send you a private link to check it. Once approved, your card goes live and we deliver your NFC card.'],
 ]
 
 export default function Home() {
@@ -51,7 +51,7 @@ export default function Home() {
         <span className="kicker center-k">Simple process</span>
         <h2 className="s-title">How it works</h2>
         <div className="s-steps">
-          {[[F.FaWhatsapp, 'Send your details', 'Tap "Create My Card" and send us your basic details on WhatsApp.'],
+          {[[F.FaPenToSquare, 'Send your details', 'Tap "Create My Card" and fill in your details - about 2 minutes.'],
             [F.FaIdCard, 'Get your card', 'We set up your card, you add your photo and services, and it goes live with an NFC card.'],
             [F.FaMobileScreen, 'Customers tap & save', 'One tap opens your card. They can call, WhatsApp or save it.']]
             .map(([I, t, d], i) => <div key={t}><span className="s-step-ic"><I /><i>{i + 1}</i></span><b>{t}</b><p>{d}</p></div>)}
