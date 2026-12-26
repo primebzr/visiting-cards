@@ -109,7 +109,10 @@ if($card){
   $items = array_column($d['services'] ?? [], 'title');
   $keys = $d['seoKeywords'] ?: implode(', ', array_filter(array_merge([$d['business'], $d['title'], $city], array_slice($items, 0, 6))));
   $canon = cardUrl($card['slug']);
-  $img = ($d['photo'] || $d['logo']) ? $site.'uploads/'.($d['photo'] ?: $d['logo']) : '';
+  // the picture WhatsApp, Facebook etc. show when the card link is shared: the customer's logo first, then their app icon,
+  // then their photo; a card with none of them shows the Tip-Top logo
+  $pic = ($d['logo'] ?? '') ?: (($d['icon'] ?? '') ?: ($d['photo'] ?? ''));
+  $img = $pic ? $site.'uploads/'.$pic : $site.'dist/brand/app-icon.png';
   $r = db()->prepare("SELECT COUNT(*) n, AVG(rating) a FROM testimonials WHERE card_id=? AND status='approved'"); $r->execute([$card['id']]); $r = $r->fetch();
   $products = false; // service based cards (Tip-Top-NFC has no shop mode)
   $type = bizTypes()[$d['businessType'] ?? ''] ?? null;
