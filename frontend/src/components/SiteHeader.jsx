@@ -33,7 +33,8 @@ export default function SiteHeader() {
           {MENU.map(([p, l, app, I]) => app
             ? <Link key={p} to={`/${p}`} className={here(p) ? 'on' : ''} aria-current={here(p) ? 'page' : undefined}><I className="s-mi" />{l}</Link>
             : <a key={p} href={`${APP.base}${p}`}><I className="s-mi" />{l}</a>)}
-          <Link to="/account" className={`s-acc ${here('account') || here('login') ? 'on' : ''}`}><F.FaCircleUser className="s-mi" />Account</Link>
+          <Link to="/create-my-card" className={`s-acc ${here('create-my-card') ? 'on' : ''}`}><F.FaPlus className="s-mi" />Create My Card</Link>
+          <Link to="/account" className={`s-acc2 ${here('account') || here('login') ? 'on' : ''}`}><F.FaCircleUser className="s-mi" />Account</Link>
         </nav>
         <button type="button" className="s-burger" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(!open)}>
           {open ? <F.FaXmark /> : <F.FaBars />}

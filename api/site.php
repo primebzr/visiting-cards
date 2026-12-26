@@ -33,6 +33,7 @@ const SITE_MENU = [
   ['blog', 'Blog', 'M4 4h13v3h3v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2 2v12h10V6zm2 2h6v2H8zm0 4h6v2H8z'],
   ['about-us', 'About', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v2h-2zm0 4h2v6h-2z'],
   ['contact-us', 'Contact', 'M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z'],
+  ['create-my-card', 'Create My Card', 'M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z'],
   ['account', 'Account', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm0 14a8 8 0 0 1-6.2-2.9C7 15.4 9.4 14.5 12 14.5s5 .9 6.2 2.6A8 8 0 0 1 12 20z'],
 ];
 function siteHeader(){
@@ -40,7 +41,7 @@ function siteHeader(){
   $here = explode('/', trim(substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen(basePath()) - 1), '/'))[0];
   echo festivalHtml();
   echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'" aria-label="'.$e(SITE_NAME).' home"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
-    .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.(($c = trim(($m[0] === 'account' ? 'acc ' : '').($here === $m[0] ? 'on' : ''))) ? ' class="'.$c.'"' : '').($here === $m[0] ? ' aria-current="page"' : '').'>'.'<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'.$m[2].'"/></svg>'.$m[1].'</a>', SITE_MENU))
+    .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.(($c = trim(($m[0] === 'create-my-card' ? 'acc ' : ($m[0] === 'account' ? 'acc2 ' : '')).($here === $m[0] ? 'on' : ''))) ? ' class="'.$c.'"' : '').($here === $m[0] ? ' aria-current="page"' : '').'>'.'<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'.$m[2].'"/></svg>'.$m[1].'</a>', SITE_MENU))
     .'</nav>'
     .'<button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu" onclick="var o=document.body.classList.toggle(\'menu-open\');this.setAttribute(\'aria-expanded\',o)">'
     .'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></header>';
@@ -226,6 +227,8 @@ const NAV_CSS = <<<'CSS'
 .menu a:not(.btn){padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14.5px;color:#1f1708}
 .menu a:not(.btn):hover,.menu a.on{background:rgba(201,160,44,.16);color:#7d6116}
 .menu a.acc{margin-left:6px;border:1.5px solid #c9a02c;border-radius:99px!important;padding:7px 16px!important;background:linear-gradient(135deg,#c9a02c 0%,#a57d18 55%,#7d6116 100%);color:#fff!important;box-shadow:0 6px 16px rgba(125,97,22,.28)}
+.menu a.acc2{margin-left:4px;border-radius:99px!important;padding:7px 14px!important;box-shadow:inset 0 0 0 1.5px rgba(184,147,42,.55);color:#7d6116!important}
+.menu a.acc2:hover,.menu a.acc2.on{background:#f7f2e8}
 .menu a.acc:hover,.menu a.acc.on{filter:brightness(1.07);color:#fff!important}
 .menu-cta{display:none!important}
 .menu .mi{display:none}
@@ -240,6 +243,7 @@ const NAV_CSS = <<<'CSS'
   .menu a.on .mi{background:linear-gradient(135deg,#c9a02c 0%,#a57d18 55%,#7d6116 100%);fill:#fff}
   .menu a.acc{margin:6px 0 0;border-radius:12px!important;padding:11px 12px!important;justify-content:flex-start}
   .menu a.acc .mi{background:rgba(255,255,255,.2);fill:#fff}
+  .menu a.acc2{margin:8px 0 0;border-radius:12px!important;padding:11px 12px!important}
   .menu-cta{width:100%;justify-content:center}
   .menu{border-radius:0 0 20px 20px;max-height:calc(100dvh - 64px);overflow-y:auto;z-index:2}
   .menu-open::after{content:"";position:fixed;inset:64px 0 0;background:rgba(31,23,8,.45);z-index:19}

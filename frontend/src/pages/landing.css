@@ -442,13 +442,16 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .sf-next svg{color:var(--gold-500)}
 @media (max-width:400px){.sf-tabs button small{display:none}}
 
-/* "Account" stands out in the header: a gold pill on computers, a gold row in the phone menu */
+/* "Create My Card" stands out in the header: a gold pill on computers, a gold row in the phone menu; "Account" is a gold outline next to it */
 .s-menu a.s-acc{margin-left:6px;border-radius:99px;padding:8px 16px;background:var(--btn-grad);color:#fff;box-shadow:0 6px 16px rgba(125,97,22,.28)}
 .s-menu a.s-acc:hover,.s-menu a.s-acc.on{background:var(--btn-grad);color:#fff;filter:brightness(1.07)}
 .s-menu a.s-acc .s-mi{color:inherit}
+.s-menu a.s-acc2{margin-left:4px;border-radius:99px;padding:7px 14px;box-shadow:inset 0 0 0 1.5px rgba(184,147,42,.55);color:var(--gold-300)}
+.s-menu a.s-acc2:hover,.s-menu a.s-acc2.on{background:var(--ink-800);color:var(--gold-300)}
 @media (max-width:960px){
   .s-menu a.s-acc{margin:6px 0 0;border-radius:12px}
   .s-menu a.s-acc .s-mi{background:rgba(255,255,255,.2);color:#fff}
+  .s-menu a.s-acc2{margin:8px 0 0;border-radius:12px;padding:11px 12px}
 }
 
 /* Create My Card, wide screens: heading on top, form on the left, sticky live preview + steps on the right */
