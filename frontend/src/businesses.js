@@ -229,7 +229,7 @@ export function cardForBusiness(key) {
   const g = GROUPS[b.group]
   const products = b.kind === 'products'
   return {
-    businessType: key, offerType: b.kind, theme: b.theme, primary: colourOf(key), brandIcon: b.icon, title: b.title, tagline: g.tagline,
+    businessType: key, offerType: 'services', theme: b.theme, primary: colourOf(key), brandIcon: b.icon, title: b.title, tagline: g.tagline,
     ctaLabel: products ? 'Order Now' : g.cta, ctaType: 'contact',
     actions: products ? ['call', 'whatsapp', 'location', 'share'] : ['call', 'whatsapp', 'booking', 'location'],
     services: b.items.map(i => ({ ...i, desc: '', points: [], helps: [] })),

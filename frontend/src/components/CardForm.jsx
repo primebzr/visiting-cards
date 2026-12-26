@@ -49,7 +49,7 @@ export default function CardForm({ card, onChange, admin = false, owner = false,
 
   const services = card.services || []
   const setSvc = (i, patch) => set({ services: services.map((s, j) => j === i ? { ...s, ...patch } : s) })
-  const isProducts = card.offerType === 'products'
+  const isProducts = false // service based only (no shop mode)
   const noun = isProducts ? 'product' : 'service'
   async function pickItemImg(i, file) {
     if (!file) return
@@ -136,12 +136,6 @@ export default function CardForm({ card, onChange, admin = false, owner = false,
       {show('offer') && <details open className="sec">
         <summary><F.FaBriefcase /> About & {isProducts ? 'Products' : 'Services'}</summary>
         {area('about', 'About you / your business', { maxLength: 2000 })}
-        {!owner && <div className="f full"><span>What does your business offer?</span>
-          <div className="seg">
-            <button type="button" className={!isProducts ? 'on' : ''} onClick={() => set({ offerType: 'services' })}><F.FaHandshake /> Services<small>Clinic, lawyer, repair, salon...</small></button>
-            <button type="button" className={isProducts ? 'on' : ''} onClick={() => set({ offerType: 'products' })}><F.FaBagShopping /> Products<small>Shop, store, seller...</small></button>
-          </div>
-        </div>}
         <p className="hint">Only the name is needed - fill what you know. Each {noun} gets its own page{owner ? '' : <> with a {isProducts ? '"Order on WhatsApp"' : '"Book Appointment"'} button</>}. Empty fields are hidden.</p>
         <div className="svcs">
           {services.map((s, i) => (

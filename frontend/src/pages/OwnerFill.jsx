@@ -66,7 +66,7 @@ export default function OwnerFill() {
         <div>
           <span className="kicker">Your digital visiting card</span>
           <h1 className="s-title left">Fill in your details</h1>
-          <p className="hint">{biz ? <><b>{biz.label}</b> · </> : null}The design is ready - just add your photo, contact details and {card.offerType === 'products' ? 'products' : 'services'}. The preview updates as you type. Anything you leave empty is not shown.</p>
+          <p className="hint">{biz ? <><b>{biz.label}</b> · </> : null}The design is ready - just add your photo, contact details and services. The preview updates as you type. Anything you leave empty is not shown.</p>
           {s.restored && <div className="alert ok">We kept the details you filled in earlier - check them and tap Submit.</div>}
           {s.status === 'pending' && <div className="alert ok">You already sent your details - you can still change them until your card is approved.</div>}
           <ol className="sf-steps">

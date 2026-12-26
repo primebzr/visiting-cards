@@ -94,7 +94,7 @@ export default function CardView({ card, stats = {}, url, preview = false }) {
   const name = card.name || 'Your Name'
   const photo = img(card, 'photo'), logo = img(card, 'logo')
   const services = (card.services || []).filter(s => s.title)
-  const isProducts = card.offerType === 'products'
+  const isProducts = false // Tip-Top-NFC cards are service based: every card shows the service list (no shop, cart or wishlist)
   const offerLabel = isProducts ? 'Our Products' : 'Our Services'
   const noun = isProducts ? 'product' : 'service'
   const city = card.address ? card.address.split(',').pop().trim() : ''

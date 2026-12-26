@@ -111,7 +111,7 @@ if($card){
   $canon = cardUrl($card['slug']);
   $img = ($d['photo'] || $d['logo']) ? $site.'uploads/'.($d['photo'] ?: $d['logo']) : '';
   $r = db()->prepare("SELECT COUNT(*) n, AVG(rating) a FROM testimonials WHERE card_id=? AND status='approved'"); $r->execute([$card['id']]); $r = $r->fetch();
-  $products = ($d['offerType'] ?? '') === 'products';
+  $products = false; // service based cards (Tip-Top-NFC has no shop mode)
   $type = bizTypes()[$d['businessType'] ?? ''] ?? null;
   // photo and logo for Google (result thumbnail, Google Images, the business panel)
   $pics = array_values(array_unique(array_filter([$d['photo'] ? $site.'uploads/'.$d['photo'] : '', $d['logo'] ? $site.'uploads/'.$d['logo'] : ''])));

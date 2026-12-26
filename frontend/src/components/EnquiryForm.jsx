@@ -48,8 +48,8 @@ export default function EnquiryForm({ type, card, preview, preset = {}, onClose,
       <label><span>Mobile number *</span><input required type="tel" autoComplete="tel" placeholder="+91 98765 43210" value={f.phone} onChange={set('phone')} /></label>
       {<label><span>{type === 'message' ? 'Email (optional)' : 'Email (optional - get a copy)'}</span><input type="email" autoComplete="email" value={f.email} onChange={set('email')} /></label>}
       {type === 'booking' && <>
-        {services.length > 0 && <label><span>{card.offerType === 'products' ? 'Product' : 'Service'}</span>
-          <Pick value={f.service} title={`Choose a ${card.offerType === 'products' ? 'product' : 'service'}`} onChange={v => setF({ ...f, service: v })} options={[['', `Select a ${card.offerType === 'products' ? 'product' : 'service'}`], ...services.map(s => [s, s])]} /></label>}
+        {services.length > 0 && <label><span>Service</span>
+          <Pick value={f.service} title="Choose a service" onChange={v => setF({ ...f, service: v })} options={[['', 'Select a service'], ...services.map(s => [s, s])]} /></label>}
         <div className="cf-row">
           <label><span>Date *</span><DatePick required min={today()} value={f.date} onChange={v => setF({ ...f, date: v })} /></label>
           <label><span>Time</span><Pick value={f.time} title="Time" onChange={v => setF({ ...f, time: v })} options={[['', 'Any time'], ...TIMES.map(t => [t, t])]} /></label>
