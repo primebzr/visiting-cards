@@ -51,7 +51,9 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
         return { title, price }
       })
       const { step: s, t, items: _i, _photo, _logo, _photoUp, _logoUp, ...rest } = v // eslint-disable-line no-unused-vars
-      const card = { ...rest, services, _files: {}, _blobs: {} }
+      // the chosen business's design (theme, colour, icon, tagline, buttons) - the same as the preview, so the card admin opens matches it
+      const { services: _s, title: _ti, businessType: _b, ...design } = cardForBusiness(v.businessType) // eslint-disable-line no-unused-vars
+      const card = { ...design, ...rest, services, _files: {}, _blobs: {} }
       for (const [k, u, up] of [['photo', _photo, _photoUp], ['logo', _logo, _logoUp]]) if (u && u !== up) { card._files[k] = await dataToFile(u); card._blobs[k] = u }
       const r = await api.post('request', await cardFormData(card, { t, step: s + 1, ...(final ? { final: 1 } : {}) }))
       if (!final) setF(x => ({ ...x, t: r.t, _photoUp: _photo, _logoUp: _logo }))
