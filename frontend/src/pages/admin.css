@@ -623,3 +623,4 @@
 /* My cards (Admin): the intro and a "New card" button side by side */
 .my-new{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .my-new .hint{flex:1 1 260px;margin:0}
+.acts .btn.bad{color:#b91c1c;border-color:#f3c4c4}.acts .btn.bad:hover{background:#fde8e8;color:#991b1b}

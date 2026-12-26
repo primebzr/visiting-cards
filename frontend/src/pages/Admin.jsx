@@ -358,6 +358,8 @@ function Cards({ onChange }) {
             : <a className="btn xs light" href={waUrl('', c.url)} target="_blank" rel="noopener" aria-label="Share card on WhatsApp"><F.FaWhatsapp /><span className="lbl">Share</span></a>}
           <a className="btn xs light" href={c.url} aria-label="Open card"><F.FaEye /><span className="lbl">Open</span></a>
           <Link className="btn xs light" to={`/admin/print/${c.id}`}><F.FaPrint /> Print</Link>
+          {sup && c.status !== 'rejected' && <button className="btn xs light bad" onClick={() => window.confirm(`Reject "${c.business || c.name || c.slug}"? The card goes offline. You can make it live again later.`) && act([c.id], 'rejected')} title="Reject - hide this card"><F.FaBan /><span className="lbl">Reject</span></button>}
+          {isSuper() && <button className="btn xs light bad" onClick={() => act([c.id], 'delete')} title="Delete this card for ever"><F.FaTrash /><span className="lbl">Delete</span></button>}
         </div>
       </div>)}
       {!d.items.length && <div className="empty">{sup ? 'No cards found' : <>No cards yet. Fill your details and your card shows here once we approve it.
