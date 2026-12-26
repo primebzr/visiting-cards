@@ -445,6 +445,52 @@ function payBrief($p){
     'ref' => $p['method'] === 'razorpay' ? (string)$p['payment_id'] : (string)$p['utr'], 'created' => $p['created'], 'email' => (string)$p['email']];
 }
 
+// the invoice of a received payment as a full HTML page ($mail: for an email - no Print button)
+function invoiceHtml($p, $c, $mail = false){
+  $d = $c ? (json_decode($c['data'], true) ?: []) : [];
+  $I = invCfg();
+  $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+  $amt = (float)$p['amount']; $tax = $I['gstin'] !== '' && $I['gstPct'] > 0;
+  $base = $tax ? round($amt * 100 / (100 + $I['gstPct']), 2) : $amt; $gst = round($amt - $base, 2);
+  $m = fn($v) => '₹'.number_format($v, 2);
+  $how = ['upi' => 'UPI', 'bank' => 'Bank transfer', 'cash' => 'Cash', 'razorpay' => 'Online (Razorpay)'][$p['method']] ?? $p['method'];
+  $ref = $p['method'] === 'razorpay' ? $p['payment_id'] : $p['utr'];
+  $billName = $p['name'] ?: ($d['name'] ?? ''); $billBiz = $p['business'] ?: ($d['business'] ?? '');
+  $item = 'NFC + QR Digital Visiting Card'.($c ? ' - '.($d['business'] ?: $d['name'] ?? '') : '');
+  $from = array_filter([$I['address'] !== '' ? nl2br($e($I['address'])) : '', $I['phone'] !== '' ? 'Phone: '.$e($I['phone']) : '', $I['email'] !== '' ? $e($I['email']) : '', $tax ? 'GSTIN: '.$e($I['gstin']) : '']);
+  $to = array_filter([$billBiz && $billBiz !== $billName ? $e($billBiz) : '', $e($p['phone']), $e($p['email'])]);
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invoice '.$e(invNo($p)).'</title><style>'
+    .'body{margin:0;background:#f5efe2;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1f1a10}'
+    .'.pg{max-width:780px;margin:24px auto;background:#fff;border-radius:14px;padding:36px 40px;box-shadow:0 10px 30px rgba(60,40,10,.08)}'
+    .'.top{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-bottom:2px solid #a57d18;padding-bottom:18px}'
+    .'h1{margin:0;font-size:26px;color:#a57d18;letter-spacing:.5px}.mut{color:#6b6150;font-size:13.5px}.r{text-align:right}'
+    .'.two{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:22px 0}'
+    .'table{width:100%;border-collapse:collapse;margin-top:8px}th,td{padding:10px 8px;border-bottom:1px solid #eee3cc;text-align:left}th{background:#faf5ea;font-size:13px;color:#6b6150}'
+    .'.tot td{border:0;padding:6px 8px}.grand td{font-size:17px;font-weight:700;border-top:2px solid #1f1a10}'
+    .'.paid{display:inline-block;margin-top:6px;padding:3px 12px;border-radius:99px;background:#e6f4ea;color:#1e7a3c;font-weight:700;font-size:13px}'
+    .'.foot{margin-top:28px;font-size:13px;color:#6b6150;border-top:1px solid #eee3cc;padding-top:14px}'
+    .'.bar{max-width:780px;margin:16px auto 0;display:flex;gap:10px;justify-content:flex-end;padding:0 12px}.bar button{font:inherit;font-weight:600;padding:9px 18px;border-radius:10px;border:0;background:#a57d18;color:#fff;cursor:pointer}'
+    .'@media (max-width:600px){.pg{margin:12px;padding:22px 18px}.r{text-align:left}}'
+    .'@media print{body{background:#fff}.pg{box-shadow:none;margin:0;max-width:none;padding:0}.bar{display:none}}'
+    .'</style></head><body>'.($mail ? '' : '<div class="bar"><button onclick="print()">Print / Save as PDF</button></div>').'<div class="pg">'
+    .'<div class="top"><div><h1>'.($tax ? 'TAX INVOICE' : 'INVOICE').'</h1><div class="mut">Invoice No: <b>'.$e(invNo($p)).'</b><br>Date: '.$e(date('d M Y', strtotime($p['created']))).'</div><span class="paid">PAID</span></div>'
+    .'<div class="r"><b style="font-size:17px">'.$e($I['name']).'</b><br><span class="mut">'.implode('<br>', $from).'</span></div></div>'
+    .'<div class="two"><div><span class="mut">Bill to</span><br><b>'.$e($billName ?: '-').'</b><br><span class="mut">'.implode('<br>', $to).'</span></div>'
+    .'<div class="r"><span class="mut">Payment</span><br><b>'.$e($how).'</b>'.($ref ? '<br><span class="mut">Ref: '.$e($ref).'</span>' : '').'</div></div>'
+    .'<table><tr><th>#</th><th>Description</th><th class="r">Amount</th></tr><tr><td>1</td><td>'.$e($item).'<br><span class="mut">Digital card with own link, QR code and NFC card</span></td><td class="r">'.$m($tax ? $base : $amt).'</td></tr></table>'
+    .'<table class="tot">'.($tax ? '<tr><td class="r mut">Taxable value</td><td class="r" style="width:150px">'.$m($base).'</td></tr><tr><td class="r mut">GST '.$e(rtrim(rtrim(number_format($I['gstPct'], 2), '0'), '.')).'%</td><td class="r">'.$m($gst).'</td></tr>' : '')
+    .'<tr class="grand"><td class="r">Total paid</td><td class="r" style="width:150px">'.$m($amt).'</td></tr></table>'
+    .'<div class="foot">'.($I['note'] !== '' ? nl2br($e($I['note'])).'<br>' : '').'Thank you for choosing '.$e($I['name']).'. This is a computer-generated invoice.</div>'
+    .'</div></body></html>';
+}
+// a received payment + its card, if this login may see it (Super Admin: any; a customer: only for their own card)
+function invoiceFor($id){
+  $q = db()->prepare("SELECT * FROM payments WHERE id=? AND status IN ('verified','paid')"); $q->execute([(int)$id]);
+  $p = $q->fetch(); $c = null;
+  if($p && $p['card_id']){ $g = db()->prepare('SELECT * FROM cards WHERE id=?'); $g->execute([(int)$p['card_id']]); $c = $g->fetch() ?: null; }
+  if(!$p || (!isSuper() && (!$c || (int)$c['owner'] !== (int)$_SESSION['admin']))) return [null, null];
+  return [$p, $c];
+}
 function dashChart($O, $sup){
   $days = []; for($i = 13; $i >= 0; $i--) $days[] = date('Y-m-d', strtotime("-$i day"));
   $series = function($sql) use ($days){ $m = db()->query($sql)->fetchAll(PDO::FETCH_KEY_PAIR); return array_map(fn($d) => (int)($m[$d] ?? 0), $days); };
@@ -1166,47 +1212,36 @@ case 'invCfgSave':
 
 case 'invoice': // a printable invoice of a received payment: Super Admin any, a customer only for their own card
   needAdmin();
-  $q = db()->prepare("SELECT * FROM payments WHERE id=? AND status IN ('verified','paid')"); $q->execute([(int)($_GET['id'] ?? 0)]);
-  $p = $q->fetch();
-  $c = null;
-  if($p && $p['card_id']){ $g = db()->prepare('SELECT * FROM cards WHERE id=?'); $g->execute([(int)$p['card_id']]); $c = $g->fetch() ?: null; }
-  if(!$p || (!isSuper() && (!$c || (int)$c['owner'] !== (int)$_SESSION['admin']))){ http_response_code(404); header('Content-Type: text/html; charset=utf-8'); exit('Invoice not found'); }
-  $I = invCfg(); $d = $c ? (json_decode($c['data'], true) ?: []) : [];
-  $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
-  $amt = (float)$p['amount']; $tax = $I['gstin'] !== '' && $I['gstPct'] > 0;
-  $base = $tax ? round($amt * 100 / (100 + $I['gstPct']), 2) : $amt; $gst = round($amt - $base, 2);
-  $m = fn($v) => '₹'.number_format($v, 2);
-  $how = ['upi' => 'UPI', 'bank' => 'Bank transfer', 'cash' => 'Cash', 'razorpay' => 'Online (Razorpay)'][$p['method']] ?? $p['method'];
-  $ref = $p['method'] === 'razorpay' ? $p['payment_id'] : $p['utr'];
-  $billName = $p['name'] ?: ($d['name'] ?? ''); $billBiz = $p['business'] ?: ($d['business'] ?? '');
-  $item = 'NFC + QR Digital Visiting Card'.($c ? ' - '.($d['business'] ?: $d['name'] ?? '') : '');
-  $from = array_filter([$I['address'] !== '' ? nl2br($e($I['address'])) : '', $I['phone'] !== '' ? 'Phone: '.$e($I['phone']) : '', $I['email'] !== '' ? $e($I['email']) : '', $tax ? 'GSTIN: '.$e($I['gstin']) : '']);
-  $to = array_filter([$billBiz && $billBiz !== $billName ? $e($billBiz) : '', $e($p['phone']), $e($p['email'])]);
+  [$p, $c] = invoiceFor($_GET['id'] ?? 0);
   header('Content-Type: text/html; charset=utf-8'); header('X-Robots-Tag: noindex');
-  echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invoice '.$e(invNo($p)).'</title><style>'
-    .'body{margin:0;background:#f5efe2;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1f1a10}'
-    .'.pg{max-width:780px;margin:24px auto;background:#fff;border-radius:14px;padding:36px 40px;box-shadow:0 10px 30px rgba(60,40,10,.08)}'
-    .'.top{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;border-bottom:2px solid #a57d18;padding-bottom:18px}'
-    .'h1{margin:0;font-size:26px;color:#a57d18;letter-spacing:.5px}.mut{color:#6b6150;font-size:13.5px}.r{text-align:right}'
-    .'.two{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:22px 0}'
-    .'table{width:100%;border-collapse:collapse;margin-top:8px}th,td{padding:10px 8px;border-bottom:1px solid #eee3cc;text-align:left}th{background:#faf5ea;font-size:13px;color:#6b6150}'
-    .'.tot td{border:0;padding:6px 8px}.grand td{font-size:17px;font-weight:700;border-top:2px solid #1f1a10}'
-    .'.paid{display:inline-block;margin-top:6px;padding:3px 12px;border-radius:99px;background:#e6f4ea;color:#1e7a3c;font-weight:700;font-size:13px}'
-    .'.foot{margin-top:28px;font-size:13px;color:#6b6150;border-top:1px solid #eee3cc;padding-top:14px}'
-    .'.bar{max-width:780px;margin:16px auto 0;display:flex;gap:10px;justify-content:flex-end;padding:0 12px}.bar button{font:inherit;font-weight:600;padding:9px 18px;border-radius:10px;border:0;background:#a57d18;color:#fff;cursor:pointer}'
-    .'@media (max-width:600px){.pg{margin:12px;padding:22px 18px}.r{text-align:left}}'
-    .'@media print{body{background:#fff}.pg{box-shadow:none;margin:0;max-width:none;padding:0}.bar{display:none}}'
-    .'</style></head><body><div class="bar"><button onclick="print()">Print / Save as PDF</button></div><div class="pg">'
-    .'<div class="top"><div><h1>'.($tax ? 'TAX INVOICE' : 'INVOICE').'</h1><div class="mut">Invoice No: <b>'.$e(invNo($p)).'</b><br>Date: '.$e(date('d M Y', strtotime($p['created']))).'</div><span class="paid">PAID</span></div>'
-    .'<div class="r"><b style="font-size:17px">'.$e($I['name']).'</b><br><span class="mut">'.implode('<br>', $from).'</span></div></div>'
-    .'<div class="two"><div><span class="mut">Bill to</span><br><b>'.$e($billName ?: '-').'</b><br><span class="mut">'.implode('<br>', $to).'</span></div>'
-    .'<div class="r"><span class="mut">Payment</span><br><b>'.$e($how).'</b>'.($ref ? '<br><span class="mut">Ref: '.$e($ref).'</span>' : '').'</div></div>'
-    .'<table><tr><th>#</th><th>Description</th><th class="r">Amount</th></tr><tr><td>1</td><td>'.$e($item).'<br><span class="mut">Digital card with own link, QR code and NFC card</span></td><td class="r">'.$m($tax ? $base : $amt).'</td></tr></table>'
-    .'<table class="tot">'.($tax ? '<tr><td class="r mut">Taxable value</td><td class="r" style="width:150px">'.$m($base).'</td></tr><tr><td class="r mut">GST '.$e(rtrim(rtrim(number_format($I['gstPct'], 2), '0'), '.')).'%</td><td class="r">'.$m($gst).'</td></tr>' : '')
-    .'<tr class="grand"><td class="r">Total paid</td><td class="r" style="width:150px">'.$m($amt).'</td></tr></table>'
-    .'<div class="foot">'.($I['note'] !== '' ? nl2br($e($I['note'])).'<br>' : '').'Thank you for choosing '.$e($I['name']).'. This is a computer-generated invoice.</div>'
-    .'</div></body></html>';
+  if(!$p){ http_response_code(404); exit('Invoice not found'); }
+  echo invoiceHtml($p, $c);
   exit;
+
+case 'invList': // the Invoices page: every received payment (Super Admin) or those of the customer's own cards, 30 a page
+  needAdmin();
+  $pg = max(1, (int)($_GET['p'] ?? 1));
+  $W = "p.status IN ('verified','paid')".(isSuper() ? '' : ' AND c.owner='.(int)$_SESSION['admin']);
+  $q = db()->query("SELECT p.*, c.slug, c.data cdata FROM payments p LEFT JOIN cards c ON c.id=p.card_id WHERE $W ORDER BY p.id DESC LIMIT 31 OFFSET ".(($pg - 1) * 30));
+  $rows = $q->fetchAll();
+  $items = array_map(function($p){ $d = json_decode($p['cdata'] ?? '', true) ?: [];
+    return ['id' => (int)$p['id'], 'no' => invNo($p), 'date' => $p['created'], 'name' => $p['name'] ?: ($d['name'] ?? ''), 'business' => $p['business'] ?: ($d['business'] ?? ''),
+      'email' => $p['email'] ?: ($d['email'] ?? ''), 'amount' => (int)$p['amount'], 'method' => $p['method'], 'slug' => (string)($p['slug'] ?? '')]; }, array_slice($rows, 0, 30));
+  out(['items' => $items, 'more' => count($rows) > 30, 'me' => (string)($_SESSION['email'] ?? '')]);
+
+case 'invMail': // email an invoice: Super Admin to any address (default the customer's), a customer only to their own login email
+  needAdmin();
+  throttle('invMail', 30);
+  [$p, $c] = invoiceFor($in['id'] ?? 0);
+  if(!$p) fail('Invoice not found', 404);
+  $d = $c ? (json_decode($c['data'], true) ?: []) : [];
+  $to = strtolower(trim((string)($in['to'] ?? '')));
+  if(!isSuper()) $to = strtolower((string)($_SESSION['email'] ?? ''));
+  elseif($to === '') $to = strtolower($p['email'] ?: ($d['email'] ?? ''));
+  if(!filter_var($to, FILTER_VALIDATE_EMAIL)) fail('Please enter a valid email address');
+  if(!sendMail($to, 'Invoice '.invNo($p).' - '.invCfg()['name'], invoiceHtml($p, $c, true))) fail('Could not send the email right now. Please try again later.', 503);
+  logAct('payment', 'Invoice '.invNo($p).' emailed to '.$to.' by '.($_SESSION['email'] ?? 'admin'), $p['card_id'] ? (int)$p['card_id'] : null, (int)$p['id']);
+  out(['ok' => 1, 'to' => $to]);
 
 case 'payCfgGet': // Super Admin: settings, the secret only as "saved"
   needSuper();

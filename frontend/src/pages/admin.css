@@ -704,3 +704,10 @@
 .pay-info b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
 .pay-edit{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .pay-box .hint{margin:0}
+
+/* Invoices page: email box under a row */
+.inv-row .inv-mail,.inv-row .inv-msg{grid-column:1/-1}
+.inv-mail{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;padding-top:10px;border-top:1px solid #f3ecdd}
+.inv-mail .f{flex:1 1 220px;margin:0}
+.inv-mail .acts{margin:0}
+.inv-mail .hint{margin:0;flex:1 1 100%}

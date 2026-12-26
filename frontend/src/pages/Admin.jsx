@@ -16,6 +16,7 @@ import Qr from '../components/Qr'
 import InstallButton, { useAppManifest } from '../components/AppInstall'
 import AdminSeo from './AdminSeo'
 import AdminPay, { PaySettings, InvoiceSettings } from './AdminPay'
+import AdminInvoices from './AdminInvoices'
 import { BlogEdit, BlogList } from './AdminBlog'
 import { ClaudeHelp, Team, isSuper, me } from './AdminTeam'
 import './admin.css'
@@ -31,7 +32,7 @@ const ENQ_TYPE = { booking: ['Booking', F.FaCalendarCheck], message: ['Message',
 // activity log groups
 const ACT = { request: ['Owner requests', F.FaUserPlus], owner: ['Owner updates', F.FaPenToSquare], card: ['Card changes', F.FaIdCard],
   enquiry: ['Customer enquiries', F.FaInbox], review: ['Reviews', F.FaStar], blog: ['Blog', F.FaNewspaper], payment: ['Payments', F.FaIndianRupeeSign], login: ['Logins & team', F.FaRightToBracket], claude: ['Claude Help', F.FaRobot] }
-const TITLES = { '': 'Dashboard', cards: 'Cards', new: 'New card', edit: 'Edit card', print: 'Print card', activity: 'Activity log', reviews: 'Reviews', blog: 'Blog', seo: 'SEO', payments: 'Payments', settings: 'Settings', team: 'Team', claude: 'Claude Help' }
+const TITLES = { '': 'Dashboard', cards: 'Cards', new: 'New card', edit: 'Edit card', print: 'Print card', activity: 'Activity log', reviews: 'Reviews', blog: 'Blog', seo: 'SEO', payments: 'Payments', invoices: 'Invoices', settings: 'Settings', team: 'Team', claude: 'Claude Help' }
 const waNum = p => { const d = digits(p); return d.length === 10 ? '91' + d : d }
 const when = s => new Date(String(s).replace(' ', 'T')).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 const day = s => new Date(String(s).replace(' ', 'T')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
@@ -78,7 +79,7 @@ export default function Admin() {
   // a new card: Super Admin makes it in the editor, an Admin (customer) fills Create My Card - same price for every card, it lands in their account
   const newCard = sup ? '/admin/new' : '/create-my-card'
   const links = [['/admin', 'Dashboard', F.FaGaugeHigh, 0], ['/admin/cards', sup ? 'Cards' : 'My cards', F.FaIdCard, todo], [newCard, 'New card', F.FaPlus, 0],
-    sup && ['/admin/activity', 'Activity log', F.FaClockRotateLeft, 0], ['/admin/reviews', 'Reviews', F.FaStar, 0], sup && ['/admin/blog', 'Blog', F.FaNewspaper, 0], sup && ['/admin/payments', 'Payments', F.FaIndianRupeeSign, 0],
+    sup && ['/admin/activity', 'Activity log', F.FaClockRotateLeft, 0], ['/admin/reviews', 'Reviews', F.FaStar, 0], sup && ['/admin/blog', 'Blog', F.FaNewspaper, 0], sup && ['/admin/payments', 'Payments', F.FaIndianRupeeSign, 0], ['/admin/invoices', 'Invoices', F.FaFileInvoice, 0],
     sup && ['/admin/seo', 'SEO', F.FaMagnifyingGlassChart, 0], sup && ['/admin/team', 'Team', F.FaUsersGear, 0],
     sup && ['/admin/claude', 'Claude Help', F.FaRobot, dash?.super?.claudeOpen || 0], ['/admin/settings', 'Settings', F.FaGear, 0]].filter(Boolean)
 
@@ -122,6 +123,7 @@ export default function Admin() {
             <Route path="blog/new" element={sup ? <BlogEdit /> : <Navigate to="/admin" replace />} />
             <Route path="blog/:id" element={sup ? <BlogEdit /> : <Navigate to="/admin" replace />} />
             <Route path="payments" element={sup ? <AdminPay /> : <Navigate to="/admin" replace />} />
+            <Route path="invoices" element={<AdminInvoices />} />
             <Route path="seo" element={sup ? <AdminSeo /> : <Navigate to="/admin" replace />} />
             <Route path="team" element={sup ? <Team /> : <Navigate to="/admin" replace />} />
             <Route path="claude" element={sup ? <ClaudeHelp /> : <Navigate to="/admin" replace />} />
@@ -778,6 +780,7 @@ function Settings({ logout }) {
     sup && ['/admin/team', F.FaUsersGear, 'Team', 'Add or block Admin logins'],
     sup && ['/admin/seo', F.FaMagnifyingGlassChart, 'SEO (Google)', 'Titles, Search Console, Analytics, FAQ'],
     sup && ['/admin/payments', F.FaIndianRupeeSign, 'Payments', 'UPI / Razorpay and who paid'],
+    ['/admin/invoices', F.FaFileInvoice, 'Invoices', sup ? 'Open, print or email invoices' : 'Invoices of your payments'],
     sup && ['/admin/activity', F.FaClockRotateLeft, 'Activity log', 'Every request, change and login'],
     sup && ['/admin/claude', F.FaRobot, 'Claude Help', 'Ask Claude to fix or build something'],
   ].filter(Boolean)
