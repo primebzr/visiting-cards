@@ -66,7 +66,9 @@ export default function Admin() {
   const badge = n => n > 0 && <span className="adm-badge">{n > 99 ? '99+' : n}</span>
   const sup = isSuper()
   // Admin = a customer: only their own cards and those cards' reviews. Super Admin: everything
-  const links = [['/admin', 'Dashboard', F.FaGaugeHigh, 0], ['/admin/cards', sup ? 'Cards' : 'My cards', F.FaIdCard, todo], sup && ['/admin/new', 'New card', F.FaPlus, 0],
+  // a new card: Super Admin makes it in the editor, an Admin (customer) fills Create My Card - same price for every card, it lands in their account
+  const newCard = sup ? '/admin/new' : '/create-my-card'
+  const links = [['/admin', 'Dashboard', F.FaGaugeHigh, 0], ['/admin/cards', sup ? 'Cards' : 'My cards', F.FaIdCard, todo], [newCard, 'New card', F.FaPlus, 0],
     sup && ['/admin/activity', 'Activity log', F.FaClockRotateLeft, 0], ['/admin/reviews', 'Reviews', F.FaStar, 0], sup && ['/admin/blog', 'Blog', F.FaNewspaper, 0], sup && ['/admin/payments', 'Payments', F.FaIndianRupeeSign, 0],
     sup && ['/admin/seo', 'SEO', F.FaMagnifyingGlassChart, 0], sup && ['/admin/team', 'Team', F.FaUsersGear, 0],
     sup && ['/admin/claude', 'Claude Help', F.FaRobot, dash?.super?.claudeOpen || 0], ['/admin/settings', 'Settings', F.FaGear, 0]].filter(Boolean)
@@ -92,8 +94,9 @@ export default function Admin() {
           <form className="adm-search" onSubmit={e => { e.preventDefault(); nav(`/admin/cards?q=${encodeURIComponent(e.target.q.value)}`) }}>
             <F.FaMagnifyingGlass /><input name="q" placeholder={sup ? 'Search cards - name, phone, link' : 'Search my cards'} aria-label="Search cards" />
           </form>
-          {sup && <Link className="btn sm adm-new" to="/admin/new"><F.FaPlus /> New card</Link>}
-          <a className="adm-top-ic" href={APP.base} aria-label="View website"><F.FaGlobe /></a>
+          <Link className="btn sm adm-new" to={newCard}><F.FaPlus /> New card</Link>
+          {/* phones: the "More" menu (settings, pages, website, logout) sits here, top right */}
+          <NavLink className="adm-top-ic" to="/admin/settings" aria-label="More"><F.FaBars /></NavLink>
         </header>
         <main className="adm-body">
           <Routes>
@@ -122,11 +125,9 @@ export default function Admin() {
       <nav className="adm-tabs">
         <NavLink to="/admin" end><F.FaGaugeHigh /><span>Home</span></NavLink>
         <Link to="/admin/cards" className={page === 'cards' && !reqTab ? 'active' : ''}><F.FaIdCard /><span>Cards</span></Link>
-        {sup ? <>
-          <NavLink to="/admin/new" className="adm-plus"><F.FaPlus /><span>New</span></NavLink>
-          <Link to="/admin/cards?f=request" className={reqTab ? 'active' : ''}><F.FaUserPlus /><span>Requests</span>{badge(dash?.cards?.request || 0)}</Link>
-        </> : <NavLink to="/admin/reviews"><F.FaStar /><span>Reviews</span></NavLink>}
-        <NavLink to="/admin/settings"><F.FaBars /><span>More</span></NavLink>
+        <NavLink to={newCard} className="adm-plus"><F.FaPlus /><span>New</span></NavLink>
+        {sup ? <Link to="/admin/cards?f=request" className={reqTab ? 'active' : ''}><F.FaUserPlus /><span>Requests</span>{badge(dash?.cards?.request || 0)}</Link>
+          : <NavLink to="/admin/reviews"><F.FaStar /><span>Reviews</span></NavLink>}
       </nav>
     </div>
   )
@@ -202,7 +203,8 @@ function Dashboard({ d }) {
           <a className="dh-btn" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}><F.FaWhatsapp /> Send form link</a>
           <button type="button" className="dh-btn" onClick={copy}>{copied ? <><F.FaCheck /> Copied</> : <><F.FaCopy /> Copy form link</>}</button>
         </> : <>
-          <Link className="dh-btn main" to="/admin/cards"><F.FaIdCard /> My cards</Link>
+          <Link className="dh-btn main" to="/create-my-card"><F.FaPlus /> New card</Link>
+          <Link className="dh-btn" to="/admin/cards"><F.FaIdCard /> My cards</Link>
           <Link className="dh-btn" to="/admin/reviews"><F.FaStar /> Reviews</Link>
         </>}
         <a className="dh-btn" href={APP.base}><F.FaGlobe /> Website</a>
@@ -312,7 +314,10 @@ function Cards({ onChange }) {
   const ownerName = id => { const o = (d.owners || []).find(x => x.id === id); return o ? o.name || o.email : '' }
 
   return <>
-    {!sup && <p className="hint">Your cards. Edit the details any time - changes show on the card straight away. To make a new card or change the card link, message us.</p>}
+    {!sup && <div className="my-new">
+      <p className="hint">Your cards. Edit the details any time - changes show on the card straight away. Need another card? Every card has the same price - fill the form and it comes into your account. To change a card link, message us.</p>
+      <Link className="btn sm" to="/create-my-card"><F.FaPlus /> New card</Link>
+    </div>}
     {sup && q.o !== '' && <div className="alert ok">Cards of <b>{+q.o ? ownerName(+q.o) || 'this customer' : 'nobody (yours)'}</b> <button className="btn xs light" onClick={() => setQ({ o: '', p: 1 })}><F.FaXmark /> Show all</button></div>}
     {sup && <><div className="adm-chips">
       {[['', 'All'], ...Object.entries(CARD_STATUS)].map(([k, l]) => <button key={k} className={q.f === k ? 'on' : ''} onClick={() => setQ({ f: k, p: 1 })}>{l}<em>{count(k)}</em></button>)}
@@ -356,7 +361,7 @@ function Cards({ onChange }) {
         </div>
       </div>)}
       {!d.items.length && <div className="empty">{sup ? 'No cards found' : <>No cards yet. Fill your details and your card shows here once we approve it.
-        <p><Link className="btn" to="/create-my-card"><F.FaIdCard /> Create My Card</Link></p></>}</div>}
+        <p><Link className="btn" to="/create-my-card"><F.FaPlus /> Create My Card</Link></p></>}</div>}
     </div>
     {d.pages > 1 && <Pager page={q.p} pages={d.pages} go={p => setQ({ p })} />}
 

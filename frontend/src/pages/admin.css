@@ -136,8 +136,9 @@
   .adm-top h1{font-size:18px}
   .adm-search,.adm-new{display:none!important}
   .adm-top-ic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#fff;border:1px solid var(--a-line);color:var(--a-gold-dk)!important;font-size:17px}
+  .adm-top-ic.active{background:var(--a-grad);color:#fff!important;border-color:transparent}
   .adm-body{padding:14px 12px calc(96px + env(safe-area-inset-bottom,0px))}
-  .adm-tabs{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--a-line);box-shadow:0 -8px 24px rgba(60,40,10,.08)}
+  .adm-tabs{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--a-line);box-shadow:0 -8px 24px rgba(60,40,10,.08)}
   .adm-tabs a{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;padding:4px 0;font-size:11px;font-weight:600;color:var(--a-muted)!important;text-decoration:none}
   .adm-tabs a>svg{font-size:20px}
   .adm-tabs a.active{color:var(--a-gold-dk)!important}
@@ -619,3 +620,6 @@
 .adm-row.no-sel{grid-template-columns:minmax(0,1.6fr) minmax(150px,1fr) auto}
 @media (max-width:700px){.adm-row.no-sel{grid-template-columns:minmax(0,1fr)}.adm-row.no-sel .adm-meta{grid-column:1/-1}}
 .owner-match{justify-self:start;margin-top:4px}
+/* My cards (Admin): the intro and a "New card" button side by side */
+.my-new{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.my-new .hint{flex:1 1 260px;margin:0}
