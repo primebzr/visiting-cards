@@ -268,12 +268,13 @@ function enqRows($det, $type){
 const ENQ_MAIL = ['booking' => ['New booking request', '📅'], 'message' => ['New message', '💬'], 'callback' => ['Call back request', '📞'], 'order' => ['New order', '🛒']];
 
 // emails a new form request to the card owner (the email on their card), with buttons to reply and to set the status
-// who gets a card's bookings / messages: the email on the card, the card's Admin login (the customer who owns it),
-// and when the card has no Admin login, our team (Super Admin) - so a form is never lost
+// who gets a card's bookings / messages: the business email on the card. The owner's login email gets them only when the
+// card has no email (a login keeps its own mails - password etc. - and one login can own many businesses with their own emails).
+// A card with no Admin login also sends them to our team (Super Admin) - so a form is never lost
 function enquiryRecipients($c, $d){
   $to = [];
   if(filter_var($d['email'] ?? '', FILTER_VALIDATE_EMAIL)) $to[] = $d['email'];
-  if(!empty($c['owner'])){
+  if(!empty($c['owner'])){ if($to) return array_map('strtolower', $to);
     $q = db()->prepare('SELECT email FROM admins WHERE id=? AND active=1'); $q->execute([(int)$c['owner']]);
     if(($e = $q->fetchColumn()) && filter_var($e, FILTER_VALIDATE_EMAIL)) $to[] = $e;
   } elseif(filter_var(teamEmail(), FILTER_VALIDATE_EMAIL)) $to[] = teamEmail();
@@ -511,9 +512,10 @@ case 'request': // "Create My Card": the owner's details become a card request -
   // saved at every step (even with only the name), so admin sees half-filled forms too. The first save creates the card
   // and returns a private token `t`; later saves update that card while it is still a request. `final` = the last step.
   $d = postedData();
-  // a logged-in customer: the card uses their login email, so it lands in their account and every mail goes to that one email
+  // a logged-in customer: the card goes into their account (owner = their login, below) whatever business email they type,
+  // so one login can have many businesses; with no email typed, their login email is used
   $me = (!empty($_SESSION['admin']) && ($_SESSION['role'] ?? '') === 'admin') ? strtolower((string)($_SESSION['email'] ?? '')) : '';
-  if($me !== '') $d['email'] = $me;
+  if($me !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) $d['email'] = $me;
   $final = !empty($_POST['final']);
   if($d['name'] === '') fail('Please fill your name');
   if($final){
