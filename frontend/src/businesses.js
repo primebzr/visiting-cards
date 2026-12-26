@@ -218,6 +218,7 @@ const PALETTE = {
 export const colourOf = key => {
   const b = businessOf(key)
   if (!b || THEMES[b.theme]?.mode === 'dark') return b ? THEMES[b.theme].primary : '' // dark designs keep their gold / red accent
+  if (b.theme !== GROUPS[b.group].theme) return THEMES[b.theme].primary // a business with its own design (e.g. Pathology Lab = red) keeps that colour
   const list = PALETTE[b.group] || [THEMES[b.theme].primary]
   return list[BUSINESSES.filter(x => x.group === b.group).indexOf(b) % list.length]
 }

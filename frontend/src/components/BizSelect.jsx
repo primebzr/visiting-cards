@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as F from 'react-icons/fa6'
-import { BUSINESSES, GROUPS, businessOf } from '../businesses'
+import { BUSINESSES, GROUPS, businessOf, colourOf } from '../businesses'
 import { Icon } from '../icons'
-import { THEMES } from '../themes'
 import './bizselect.css'
 
 // "Type of business" picker: a button showing the chosen type; opens a searchable grid (4 in a row) grouped by category
@@ -66,7 +65,7 @@ export default function BizSelect({ value, onChange, autoOpen = false }) {
             <div className="bs-tiles">{items.map(b => { n++; const i = n
               return <button type="button" key={b.key} id={`bs-o-${i}`} role="option" aria-selected={b.key === value}
                 className={`bs-opt ${b.key === value ? 'sel' : ''} ${i === hi ? 'hi' : ''}`} onMouseEnter={() => setHi(i)} onClick={() => pick(b)}>
-                <span className="bs-ic" style={{ background: THEMES[b.theme]?.primary }}><Icon name={b.icon} /></span><b>{b.label}</b>
+                <span className="bs-ic" style={{ background: colourOf(b.key) }}><Icon name={b.icon} /></span><b>{b.label}</b>
                 {b.key === value && <F.FaCircleCheck className="bs-tick" />}
               </button> })}</div>
           </div>)}
