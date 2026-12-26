@@ -446,7 +446,8 @@ function payBrief($p){
 }
 
 // the invoice of a received payment as a full HTML page ($mail: for an email - no Print button)
-function invoiceHtml($p, $c, $mail = false){
+// $mail: the copy sent by email (no buttons). $send: [csrf, default address, fixed?] adds an "Email invoice" button on the page
+function invoiceHtml($p, $c, $mail = false, $send = null){
   $d = $c ? (json_decode($c['data'], true) ?: []) : [];
   $I = invCfg();
   $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
@@ -470,9 +471,14 @@ function invoiceHtml($p, $c, $mail = false){
     .'.paid{display:inline-block;margin-top:6px;padding:3px 12px;border-radius:99px;background:#e6f4ea;color:#1e7a3c;font-weight:700;font-size:13px}'
     .'.foot{margin-top:28px;font-size:13px;color:#6b6150;border-top:1px solid #eee3cc;padding-top:14px}'
     .'.bar{max-width:780px;margin:16px auto 0;display:flex;gap:10px;justify-content:flex-end;padding:0 12px}.bar button{font:inherit;font-weight:600;padding:9px 18px;border-radius:10px;border:0;background:#a57d18;color:#fff;cursor:pointer}'
-    .'@media (max-width:600px){.pg{margin:12px;padding:22px 18px}.r{text-align:left}}'
-    .'@media print{body{background:#fff}.pg{box-shadow:none;margin:0;max-width:none;padding:0}.bar{display:none}}'
-    .'</style></head><body>'.($mail ? '' : '<div class="bar"><button onclick="print()">Print / Save as PDF</button></div>').'<div class="pg">'
+    .'.bar .alt{background:#fff;color:#a57d18;box-shadow:inset 0 0 0 1.5px #a57d18}'
+    .'.mail{max-width:780px;margin:10px auto 0;padding:0 12px;box-sizing:border-box}.mail form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 6px 18px rgba(60,40,10,.08)}'
+    .'.mail label{width:100%;font-size:13px;color:#6b6150}.mail input{flex:1;min-width:0;font:inherit;padding:9px 12px;border:1px solid #e0d3b4;border-radius:10px}.mail input[readonly]{background:#faf5ea}'
+    .'.mail button{font:inherit;font-weight:600;padding:9px 18px;border-radius:10px;border:0;background:#a57d18;color:#fff;cursor:pointer}.mail button:disabled{opacity:.6}'
+    .'.mail .msg{width:100%;font-size:13.5px;margin:0}.mail .ok{color:#1e7a3c}.mail .err{color:#b3261e}'
+    .'@media (max-width:600px){.pg{margin:12px;padding:22px 18px}.r{text-align:left}table .r{text-align:right}.bar{justify-content:stretch}.bar button{flex:1;padding:10px 8px}}'
+    .'@media print{body{background:#fff}.pg{box-shadow:none;margin:0;max-width:none;padding:0}.bar,.mail{display:none}}'
+    .'</style></head><body>'.($mail ? '' : '<div class="bar"><button onclick="print()">Print / Save as PDF</button>'.($send ? '<button class="alt" id="em" type="button">Email invoice</button>' : '').'</div>'.($send ? invoiceMailBox($p, $send) : '')).'<div class="pg">'
     .'<div class="top"><div><h1>'.($tax ? 'TAX INVOICE' : 'INVOICE').'</h1><div class="mut">Invoice No: <b>'.$e(invNo($p)).'</b><br>Date: '.$e(date('d M Y', strtotime($p['created']))).'</div><span class="paid">PAID</span></div>'
     .'<div class="r"><b style="font-size:17px">'.$e($I['name']).'</b><br><span class="mut">'.implode('<br>', $from).'</span></div></div>'
     .'<div class="two"><div><span class="mut">Bill to</span><br><b>'.$e($billName ?: '-').'</b><br><span class="mut">'.implode('<br>', $to).'</span></div>'
@@ -482,6 +488,21 @@ function invoiceHtml($p, $c, $mail = false){
     .'<tr class="grand"><td class="r">Total paid</td><td class="r" style="width:150px">'.$m($amt).'</td></tr></table>'
     .'<div class="foot">'.($I['note'] !== '' ? nl2br($e($I['note'])).'<br>' : '').'Thank you for choosing '.$e($I['name']).'. This is a computer-generated invoice.</div>'
     .'</div></body></html>';
+}
+// the "Email invoice" box on the invoice page (same rules as the Invoices page: a customer only to their own login email)
+function invoiceMailBox($p, $send){
+  [$csrf, $to, $fixed] = $send;
+  $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+  $j = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+  return '<div class="mail" id="mb" hidden><form id="mf"><label for="mt">'.($fixed ? 'The invoice will be sent to your login email' : 'Send this invoice to').'</label>'
+    .'<input type="email" id="mt" required maxlength="190" value="'.$e($to).'"'.($fixed ? ' readonly' : '').' placeholder="name@example.com">'
+    .'<button id="ms">Send</button><p class="msg" id="mm" role="status"></p></form></div>'
+    .'<script>(function(){var b=document.getElementById("mb"),f=document.getElementById("mf"),t=document.getElementById("mt"),s=document.getElementById("ms"),m=document.getElementById("mm");'
+    .'document.getElementById("em").onclick=function(){b.hidden=!b.hidden;if(!b.hidden)t.focus()};'
+    .'f.onsubmit=function(ev){ev.preventDefault();s.disabled=true;m.className="msg";m.textContent="Sending...";'
+    .'fetch("?r=invMail",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF":'.$j($csrf).'},body:JSON.stringify({id:'.(int)$p['id'].',to:t.value})})'
+    .'.then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok)throw new Error(d.error||"Could not send the email. Please try again.");m.className="msg ok";m.textContent="Invoice sent to "+d.to})})'
+    .'.catch(function(x){m.className="msg err";m.textContent=x.message}).then(function(){s.disabled=false})}})()</script>';
 }
 // a received payment + its card, if this login may see it (Super Admin: any; a customer: only for their own card)
 function invoiceFor($id){
@@ -1213,9 +1234,10 @@ case 'invCfgSave':
 case 'invoice': // a printable invoice of a received payment: Super Admin any, a customer only for their own card
   needAdmin();
   [$p, $c] = invoiceFor($_GET['id'] ?? 0);
-  header('Content-Type: text/html; charset=utf-8'); header('X-Robots-Tag: noindex');
+  header('Content-Type: text/html; charset=utf-8'); header('X-Robots-Tag: noindex'); header('Cache-Control: no-store');
   if(!$p){ http_response_code(404); exit('Invoice not found'); }
-  echo invoiceHtml($p, $c);
+  $d = $c ? (json_decode($c['data'], true) ?: []) : [];
+  echo invoiceHtml($p, $c, false, [csrf(), isSuper() ? ($p['email'] ?: ($d['email'] ?? '')) : (string)($_SESSION['email'] ?? ''), !isSuper()]);
   exit;
 
 case 'invList': // the Invoices page: every received payment (Super Admin) or those of the customer's own cards, 30 a page
