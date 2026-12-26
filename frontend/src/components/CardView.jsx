@@ -2,7 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import * as F from 'react-icons/fa6'
 import { Icon } from '../icons'
 import { themeOf, themeVars } from '../themes'
-import { APP, apiUrl, digits, img, itemImg } from '../api'
+import { APP, apiUrl, digits, img, itemImg as photoOf } from '../api'
+
+// services show their icon, not a photo (set to true to show item photos again)
+const SERVICE_PHOTOS = false
+const itemImg = s => (SERVICE_PHOTOS ? photoOf(s) : '')
 import { useInstall } from './install'
 import Qr from './Qr'
 import EnquiryForm, { FORMS } from './EnquiryForm'
