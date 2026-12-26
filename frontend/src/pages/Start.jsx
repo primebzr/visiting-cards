@@ -127,13 +127,13 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
         </header>}
         <form ref={form} className="auth auth-page sf anim-up" onSubmit={next} noValidate>
           {!aside && title && <h1 className="sf-title">{title}</h1>}
-          {!aside && <p className="sf-lead">{full ? 'Fill in your details. Once we approve them, your digital visiting card is ready on its own link.' : 'Fill 5 quick details - we design your card and send it to you. Takes about 1 minute.'}</p>}
+          {!aside && !full && <p className="sf-lead">Fill 5 quick details - we design your card and send it to you. Takes about 1 minute.</p>}
           {aside && <h2 className="sf-ftitle">Your details</h2>}
 
           {/* live preview of the printed card, changes as they type (on wide screens it sits in the side panel) */}
           <div className="sf-preview sf-prev-in" aria-hidden="true"><NfcCard card={preview} url={APP.home || 'https://example.com'} /></div>
 
-          {full ? <h2 className="sf-sec"><span>1</span> Basic details</h2>
+          {full ? <h2 className="sf-sec"><span>1</span> Basic details <small>required</small></h2>
           : <div className="sf-tabs" role="tablist" aria-label="Your details">
             <button type="button" role="tab" id="sf-tab-basic" aria-selected={part === 'basic'} aria-controls="sf-basic" className={part === 'basic' ? 'on' : ''} onClick={() => setPart('basic')}><F.FaIdCard /> Basic details</button>
             <button type="button" role="tab" id="sf-tab-more" aria-selected={part === 'more'} aria-controls="sf-more" className={part === 'more' ? 'on' : ''} onClick={() => setPart('more')}><F.FaPlus /> More details <small>optional</small></button>
@@ -197,12 +197,17 @@ export default function Start() {
   useEffect(() => { document.title = APP.titles?.create || `Create My Card - ${APP.siteName}` }, [])
   return (
     <div className="site lp start solo">
-      <header className="solo-top"><img src="brand/emblem-sm.png" width="34" height="34" alt="" /><span className="gold-text">{APP.siteName}</span></header>
-      <main className="wrap start-in">
+      <header className="solo-hero">
+        <div className="solo-brand"><img src="brand/emblem-sm.png" width="34" height="34" alt="" /><span className="gold-text">{APP.siteName}</span></div>
+        <span className="solo-kicker"><F.FaClock /> Takes about 2 minutes</span>
+        <h1>Create your digital visiting card</h1>
+        <p>Fill in your details below. We design your card and, once we approve it, it goes live on its own link.</p>
         <ol className="solo-steps" aria-label="How it works">
-          {STEPS.slice(0, 3).map(([I, t], i) => <li key={t}><span>{i + 1}</span>{t}</li>)}
+          {STEPS.slice(0, 3).map(([I, t], i) => <li key={t}><span className="solo-ic"><I /><i>{i + 1}</i></span>{t}</li>)}
         </ol>
-        <CardForm full />
+      </header>
+      <main className="wrap start-in">
+        <CardForm full title="" />
       </main>
       <p className="solo-foot">© {new Date().getFullYear()} {APP.siteName} · <a href={`${APP.base}privacy-policy`}>Privacy</a></p>
     </div>

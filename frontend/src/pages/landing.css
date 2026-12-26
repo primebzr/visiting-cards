@@ -562,19 +562,32 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 @media (max-width:380px){.pay-bank-row span{min-width:70px}}
 
 /* ---------- Create My Card share page (no menu, footer or tabs) ---------- */
-.solo .solo-top{display:flex;align-items:center;justify-content:center;gap:10px;padding:16px 12px;border-bottom:1px solid var(--line);background:#fffdf8}
-.solo .solo-top .gold-text{font-family:Cinzel,'Playfair Display',Georgia,serif;font-weight:700;font-size:20px}
-.solo .start-in{gap:18px;padding-block:20px 28px}
-.solo .auth.sf,.solo .sf-done{max-width:560px;width:100%}
-.solo-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;max-width:560px;font-size:13.5px;font-weight:600;color:var(--head)}
-.solo-steps li{display:flex;align-items:center;gap:7px}
-.solo-steps span{width:22px;height:22px;border-radius:50%;background:var(--btn-grad);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
-.sf-sec{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0 -2px;padding-top:12px;border-top:1px solid var(--line);font-size:16px;color:var(--head)}
-.sf-sec:first-of-type{border-top:0;padding-top:0}
-.sf-sec span{width:24px;height:24px;border-radius:50%;background:var(--ink-800);color:var(--gold-500);font-size:13px;font-weight:800;display:grid;place-items:center}
-.sf-sec small{flex-basis:100%;margin-left:32px;font-weight:500;font-size:12.5px;color:var(--muted)}
-.solo .sf-lead{font-size:14px;margin:0}
+/* /create-my-card: dark-gold hero on top, the form card overlaps its bottom edge */
+.solo{background:#f6f1e7}
+.solo-hero{position:relative;overflow:hidden;text-align:center;padding:22px 18px 64px;color:#f3ead6;
+  background:radial-gradient(120% 80% at 50% 0%,#3a2c10 0%,#1d160a 60%,#140f07 100%)}
+.solo-hero::after{content:"";position:absolute;inset:auto -20% -60px;height:120px;background:radial-gradient(closest-side,rgba(212,175,55,.28),transparent);pointer-events:none}
+.solo-brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:22px}
+.solo-brand .gold-text{font-family:Cinzel,'Playfair Display',Georgia,serif;font-weight:700;font-size:20px;background:linear-gradient(135deg,#f6dc8a,#d4af37 50%,#b8862b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.solo-kicker{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;font-size:12.5px;font-weight:600;color:#f0d98c;background:rgba(212,175,55,.14);border:1px solid rgba(212,175,55,.35)}
+.solo-hero h1{margin:12px auto 8px;max-width:620px;font-family:'Playfair Display',Georgia,serif;font-size:clamp(26px,6.4vw,40px);line-height:1.15;color:#fff}
+.solo-hero p{margin:0 auto;max-width:520px;font-size:15px;line-height:1.55;color:#d9ceb6}
+.solo-steps{list-style:none;margin:22px auto 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:560px}
+.solo-steps li{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.22);font-size:12.5px;font-weight:600;line-height:1.3;color:#f3ead6}
+.solo-ic{position:relative;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:16px;color:#1d160a;background:linear-gradient(135deg,#f6dc8a,#d4af37 55%,#b8862b)}
+.solo-ic i{position:absolute;top:-6px;right:-7px;width:19px;height:19px;border-radius:50%;background:#fff;color:#7d6116;font-size:10.5px;font-style:normal;font-weight:800;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.solo .start-in{position:relative;z-index:1;margin-top:-44px;gap:18px;padding-block:0 28px}
+.solo .auth.sf,.solo .sf-done{max-width:600px;width:100%;border-radius:22px;border:0;box-shadow:0 18px 50px rgba(40,28,6,.16),0 2px 6px rgba(40,28,6,.06)}
+.solo .auth.sf{gap:14px;padding:20px 18px 18px}
+.solo .sf-preview{margin-bottom:6px}
+.solo .f>span{font-weight:600;color:var(--head)}
+.solo .f input,.solo .f textarea{padding:12px 14px;border-radius:12px;font-size:15px}
+.sf-sec{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px -18px 0;padding:12px 18px;background:#faf6ec;border-block:1px solid var(--line);font-size:16px;color:var(--head)}
+.sf-sec span{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#d4af37,#a57d18);color:#fff;font-size:13.5px;font-weight:800;display:grid;place-items:center}
+.sf-sec small{margin-left:auto;font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--gold-400)}
+.solo .sf>.btn.big{position:sticky;bottom:10px;z-index:2;min-height:52px;font-size:16px;box-shadow:0 10px 24px rgba(125,97,22,.35)}
 .solo-foot{margin:0;padding:0 12px 26px;text-align:center;font-size:12.5px;color:var(--muted)}
 .solo-foot a{color:var(--muted)}
-/* the share page shows no festival bar, snow or offer pop-up (also when opened from another page of the site) */
+@media (max-width:420px){.solo-steps li{font-size:11.5px}.sf-sec small{flex-basis:100%;margin-left:38px;margin-top:-8px}}
+@media (min-width:700px){.solo-hero{padding:28px 24px 84px}.solo .start-in{margin-top:-60px}.solo .auth.sf{padding:28px 32px 24px}.sf-sec{margin-inline:-32px;padding-inline:32px}}
 body:has(.solo) :is(.fx-fest,.fx-fall,.fx-pop,.fx-ride){display:none!important}
