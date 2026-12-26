@@ -61,7 +61,7 @@ export const SAMPLES = {
   legal: {
     name: 'Adv. Aman Sharma', title: 'Lawyer & Legal Consultant', qualification: 'LL.B, LL.M', business: 'Adv. Aman Sharma',
     tagline: 'Justice. Support. Solution.', headline: 'Your Legal Partner for a Better Tomorrow', footer: 'Law · Trust · Support',
-    phone: '+91 98765 43210', whatsapp: '919876543210', email: 'aman@example.com', address: 'District Court, Delhi',
+    phone: '+91 73030 96921', whatsapp: '917303096921', email: 'aman@example.com', address: 'District Court, Delhi',
     about: 'Experienced advocate with a commitment to justice. 10+ years of practice in civil, criminal, family and corporate matters.',
     actions: ['call', 'whatsapp', 'email', 'location'], ctaLabel: 'Consult Now', ctaType: 'contact',
     promoTitle: 'Get Expert Legal Advice', promoButton: 'Contact Now',
@@ -69,7 +69,7 @@ export const SAMPLES = {
   },
   blood: {
     name: 'Priya Verma', title: 'Blood Bank Technician', business: 'City Blood Bank', tagline: 'Donate Blood. Save Lives.',
-    footer: 'Together, we can save lives', phone: '+91 98765 43210', whatsapp: '919876543210', email: 'info@citybloodbank.com',
+    footer: 'Together, we can save lives', phone: '+91 73030 96921', whatsapp: '917303096921', email: 'info@citybloodbank.com',
     address: 'Rohini, Delhi', about: 'Dedicated to safe blood and better healthcare. Available 24x7 for emergency blood requirements.',
     actions: ['call', 'booking', 'whatsapp', 'location'], ctaLabel: 'Donate Blood Now', ctaType: 'contact',
     promoTitle: 'Be a Life Saver - Donate Blood', promoButton: 'Donate Now',
@@ -78,7 +78,7 @@ export const SAMPLES = {
   dental: {
     name: 'Dr. Neha Sharma', title: 'Dental Surgeon', qualification: 'BDS, MDS (Orthodontics)', business: 'Smile Care Dental Clinic',
     tagline: 'Healthy Smile. Happy You.', headline: 'Your Smile Our Priority', footer: 'Smile Brighter, Live Healthier',
-    phone: '+91 98765 43210', whatsapp: '919876543210', email: 'care@smilecare.com', address: 'Uttam Nagar, Delhi',
+    phone: '+91 73030 96921', whatsapp: '917303096921', email: 'care@smilecare.com', address: 'Uttam Nagar, Delhi',
     about: 'Painless, modern dental care for the whole family with the latest equipment and sterilisation standards.',
     actions: ['call', 'whatsapp', 'booking', 'location'], ctaLabel: 'Book Appointment', ctaType: 'contact', rating: '4.9', reviewCount: '120+',
     promoTitle: 'Free Dental Check-up This Month', promoButton: 'Book Now',
@@ -86,7 +86,7 @@ export const SAMPLES = {
   },
   tech: {
     name: 'Vikas Kumar', title: 'PC & Laptop Repair Technician', business: 'Vikas Kumar', tagline: 'Repair · Upgrade · Support',
-    footer: 'Your Tech, Our Support', phone: '+91 98765 43210', whatsapp: '919876543210', email: 'vikas@example.com',
+    footer: 'Your Tech, Our Support', phone: '+91 73030 96921', whatsapp: '917303096921', email: 'vikas@example.com',
     address: 'Vikas Nagar, Delhi', about: 'Expert in laptop & PC repair with 5+ years of experience. Chip level & card level repair, upgrades and maintenance.',
     actions: ['call', 'whatsapp', 'email', 'location'], ctaLabel: 'Book Repair Service', ctaType: 'contact',
     promoTitle: 'Fast Repair. Better Performance.', promoButton: 'Contact Now',
@@ -94,14 +94,14 @@ export const SAMPLES = {
   },
   gym: {
     name: 'Rohit Singh', title: 'Certified Fitness Trainer', business: 'Iron Core Gym', tagline: 'Train Hard. Stay Strong.',
-    headline: 'Transform Your Body in 90 Days', footer: 'Fitness · Strength · Discipline', phone: '+91 98765 43210', whatsapp: '919876543210',
+    headline: 'Transform Your Body in 90 Days', footer: 'Fitness · Strength · Discipline', phone: '+91 73030 96921', whatsapp: '917303096921',
     email: 'join@ironcore.com', address: 'Dwarka, Delhi', about: 'Certified trainer with 8+ years of experience in strength training, fat loss and body transformation.',
     actions: ['call', 'whatsapp', 'booking', 'location'], ctaLabel: 'Join Now', ctaType: 'contact', promoTitle: 'First Week Free Trial', promoButton: 'Start Today',
     services: [['dumbbell', 'Weight Training'], ['bolt', 'HIIT Workouts'], ['heart-pulse', 'Cardio'], ['utensils', 'Diet Plans'], ['users', 'Group Classes'], ['star', 'Personal Training']],
   },
   salon: {
     name: 'Anjali Mehra', title: 'Beauty & Hair Expert', business: 'Glow Beauty Salon', tagline: 'Look Good. Feel Great.',
-    headline: 'Your Beauty, Our Passion', footer: 'Beauty · Care · Confidence', phone: '+91 98765 43210', whatsapp: '919876543210',
+    headline: 'Your Beauty, Our Passion', footer: 'Beauty · Care · Confidence', phone: '+91 73030 96921', whatsapp: '917303096921',
     email: 'hello@glowsalon.com', address: 'Lajpat Nagar, Delhi', about: 'Professional hair, skin and bridal makeup services with premium products in a hygienic space.',
     actions: ['call', 'whatsapp', 'booking', 'location'], ctaLabel: 'Book Appointment', ctaType: 'contact', rating: '4.8', reviewCount: '200+',
     promoTitle: 'Bridal Packages Available', promoButton: 'Enquire Now',
@@ -109,21 +109,21 @@ export const SAMPLES = {
   },
   food: {
     name: 'Chef Arjun Rao', title: 'Head Chef & Owner', business: 'Spice Garden', tagline: 'Taste the Tradition',
-    footer: 'Fresh · Tasty · Homemade', phone: '+91 98765 43210', whatsapp: '919876543210', email: 'order@spicegarden.com',
+    footer: 'Fresh · Tasty · Homemade', phone: '+91 73030 96921', whatsapp: '917303096921', email: 'order@spicegarden.com',
     address: 'Connaught Place, Delhi', about: 'Authentic North & South Indian food made fresh every day. Dine in, take away or get it delivered hot.',
     actions: ['call', 'whatsapp', 'booking', 'location'], ctaLabel: 'Order Now', ctaType: 'contact', promoTitle: 'Flat 20% Off on First Order', promoButton: 'Order Now',
     services: [['utensils', 'Dine In'], ['truck', 'Home Delivery'], ['calendar', 'Party Orders'], ['star', "Chef's Special"]],
   },
   green: {
     name: 'Sanjay Gupta', title: 'Property Consultant', business: 'Gupta Estates', tagline: 'Find Your Dream Home',
-    footer: 'Trust · Transparency · Home', phone: '+91 98765 43210', whatsapp: '919876543210', email: 'sanjay@guptaestates.com',
+    footer: 'Trust · Transparency · Home', phone: '+91 73030 96921', whatsapp: '917303096921', email: 'sanjay@guptaestates.com',
     address: 'Noida Sector 62', about: '15+ years helping families buy, sell and rent the right property with complete paperwork support.',
     actions: ['call', 'whatsapp', 'email', 'location'], ctaLabel: 'Schedule a Site Visit', ctaType: 'contact', promoTitle: 'New Launch: 2 & 3 BHK Flats', promoButton: 'Know More',
     services: [['house', 'Buy Property'], ['key', 'Rent / Lease'], ['building', 'Commercial'], ['chart', 'Investment Advice']],
   },
   edu: {
     name: 'Prof. Meera Iyer', title: 'Maths & Science Tutor', business: 'Bright Minds Academy', tagline: 'Learn. Grow. Succeed.',
-    headline: 'Shaping Bright Futures', footer: 'Learn · Grow · Succeed', phone: '+91 98765 43210', whatsapp: '919876543210',
+    headline: 'Shaping Bright Futures', footer: 'Learn · Grow · Succeed', phone: '+91 73030 96921', whatsapp: '917303096921',
     email: 'admissions@brightminds.com', address: 'Rajouri Garden, Delhi', about: 'Small batches, personal attention and proven results for Class 6-12 and competitive exams.',
     actions: ['call', 'whatsapp', 'booking', 'location'], ctaLabel: 'Book Free Demo Class', ctaType: 'contact', rating: '4.9', reviewCount: '300+',
     promoTitle: 'Admissions Open 2027', promoButton: 'Enroll Now',

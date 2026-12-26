@@ -56,7 +56,7 @@ const FEST_LOOK = [
   'bhai_dooj' => ['#f97316', '#db2777', ['🪔', '💛', '✨'], []],
   'guru_nanak' => ['#f59e0b', '#1e3a8a', ['🪔', '✨', '🙏'], []],
   'childrens' => ['#22c55e', '#3b82f6', ['🎈', '🎨', '⭐'], []],
-  'christmas' => ['#b91c1c', '#15803d', ['❄', '🎄', '❄', '⭐', '❄'], ['#60a5fa', '', '#93c5fd', '', '#818cf8']],
+  'christmas' => ['#b91c1c', '#15803d', ['❄', '❅', '❄', '❆', '❄'], ['#93c5fd', '#60a5fa', '#7dd3fc', '#93c5fd', '#a5b4fc']], // only snow (light blue: shows on the red bar and the cream header)
 ];
 
 // the festival whose days include today (India time), or null
@@ -102,10 +102,10 @@ function festEmoji($slug){
   return ['new_year' => '🎉', 'lohri' => '🔥', 'sankranti' => '🪁', 'republic' => '🇮🇳', 'shivratri' => '🔱', 'womens_day' => '🌸', 'eid' => '🌙',
     'holi' => '🎨', 'baisakhi' => '🌾', 'ram_navami' => '🏹', 'independence' => '🇮🇳', 'raksha' => '🎀', 'janmashtami' => '🦚', 'ganesh' => '🌺',
     'teachers' => '📚', 'navratri' => '🪔', 'gandhi' => '🕊️', 'dussehra' => '🏹', 'karwa_chauth' => '🌕', 'diwali' => '🪔', 'bhai_dooj' => '🪔',
-    'guru_nanak' => '🙏', 'childrens' => '🎈', 'christmas' => '🎄'][$slug] ?? '🎉';
+    'guru_nanak' => '🙏', 'childrens' => '🎈', 'christmas' => '❄️'][$slug] ?? '🎉';
 }
 function festRide($slug){
-  return ['christmas' => '🦌🦌🛷🎅', 'new_year' => '🎈🎉🎈', 'sankranti' => '🪁 🪁', 'lohri' => '🔥🪁', 'diwali' => '🪔✨🪔', 'holi' => '🎨💦🎨',
+  return ['new_year' => '🎈🎉🎈', 'sankranti' => '🪁 🪁', 'lohri' => '🔥🪁', 'diwali' => '🪔✨🪔', 'holi' => '🎨💦🎨',
     'independence' => '🪁 🪁', 'republic' => '🎈🇮🇳🎈', 'eid' => '🌙⭐', 'raksha' => '🎀', 'ganesh' => '🌺🪔', 'navratri' => '🪔🌺',
     'dussehra' => '🏹🔥', 'childrens' => '🎈🎈🎈', 'janmashtami' => '🦚🪈'][$slug] ?? '';
 }
@@ -170,9 +170,9 @@ function festivalHtml(){
     .'<div class="fx-pop" role="dialog" aria-modal="true" aria-label="'.$h($f['greet']).'" style="--f1:'.$h($c1).';--f2:'.$h($c2).'"><div class="fx-card">'
     .'<div class="fx-top"><button type="button" class="fx-x" aria-label="Close">&times;</button><i aria-hidden="true">'.$h($em).'</i><b>'.$h($f['greet']).'</b><small>Warm wishes from '.$h($site).'</small></div>'
     .'<div class="fx-body">'
-    .($o ? '<span class="fx-pct">🎁 '.$o['pct'].'% OFF on your NFC card</span>'
+    .($o ? '<span class="fx-pct">'.$o['pct'].'% OFF on your NFC card</span>'
       .'<span class="fx-price"><s>'.$rs($pp['mrp']).'</s><b>'.$rs($pp['price']).'</b> only till '.$h($o['till']).'</span>'
-      .'<span class="fx-cd" data-fx-end>ends in …</span><a class="fx-go" href="'.$h($pay).'">🎁 Grab the offer</a>'
+      .'<span class="fx-cd" data-fx-end>ends in …</span><a class="fx-go" href="'.$h($pay).'">Grab the offer</a>'
       : '<span>May this festival bring joy and success to you and your business.</span>')
     .'<button type="button" class="fx-later">'.($o ? 'Maybe later' : 'Close').'</button></div></div></div>'
     .'<script>(function(F){var d=document,r=d.documentElement,k="fx-hide-"+F.s;'
@@ -191,7 +191,7 @@ function festivalHtml(){
     // falling items stay inside the top area only: the greeting bar + the site header under it (it follows when the page scrolls)
     .'function fit(){var b=bar.getBoundingClientRect().bottom,h=d.querySelector("header"),e=h?h.getBoundingClientRect().bottom:0;H=Math.max(0,Math.round(Math.max(b,e)));box.style.height=H+"px"}'
     .'fit();addEventListener("scroll",fit,{passive:true});addEventListener("resize",fit);'
-    .'function one(){if(made>=max*8)return;fit();if(live>=max||H<20){setTimeout(one,900);return}var s=d.createElement("span"),j=Math.floor(Math.random()*F.i.length),t=2.5+H/60+Math.random()*2;'
+    .'function one(){fit();if(live>=max||H<20){setTimeout(one,900);return}var s=d.createElement("span"),j=Math.floor(Math.random()*F.i.length),t=2.5+H/60+Math.random()*2;'
     .'s.textContent=F.i[j];if(F.c[j]){s.style.color=F.c[j]}s.style.left=(Math.random()*100)+"%";s.style.fontSize=(F.c[j]?8+Math.random()*8:12+Math.random()*8)+"px";'
     .'s.style.setProperty("--x",(Math.random()*60-30)+"px");s.style.setProperty("--y",(H+40)+"px");s.style.setProperty("--r",(Math.random()*360-180)+"deg");s.style.animationDuration=t+"s";'
     .'live++;made++;s.addEventListener("animationend",function(){s.remove();live--});box.appendChild(s);setTimeout(one,500+Math.random()*900)}'

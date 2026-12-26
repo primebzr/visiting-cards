@@ -551,10 +551,10 @@ function Edit({ onSaved }) {
               </div>
             </div>
             {sup ? <div className="box grid">
-              <label className="f full"><span>Customer (who owns this card)</span>
+              <label className="f full"><span>Card owner (Admin login)</span>
                 <Pick value={String(meta.owner || 0)} title="Customer" onChange={v => setMeta({ ...meta, owner: +v })}
-                  options={[['0', 'Nobody - only Super Admin'], ...owners.map(o => [String(o.id), o.name ? `${o.name} (${o.email})` : o.email])]} />
-                <small className="hint">This customer sees and edits this card when they log in. {!owners.length && 'Add the customer as an Admin login in Team first.'}</small></label>
+                  options={[['0', 'Not given yet - only Super Admin sees it'], ...owners.map(o => [String(o.id), o.name ? `${o.name} (${o.email})` : o.email])]} />
+                <small className="hint">The card belongs to this Admin (your customer): when they log in they see and edit only their own cards. Super Admin sees every card. A customer who makes an account and fills Create My Card gets their card here on their own. {!owners.length && 'No Admin logins yet - add one in Team.'}</small></label>
               <label className="f"><span>Status</span>
                 <Pick value={meta.status} title="Status" onChange={v => setMeta({ ...meta, status: v })} options={Object.entries(CARD_STATUS)} /></label>
               <label className="f"><span>Link name (slug)</span><input value={meta.slug} placeholder="auto from business name" onChange={e => setMeta({ ...meta, slug: e.target.value })} /></label>

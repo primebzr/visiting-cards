@@ -21,6 +21,8 @@ const STEPS = [
 const EMPTY = { step: 0, t: '', name: '', title: '', business: '', businessType: '', askType: '', phone: '', whatsapp: '', email: '', website: '', address: '', mapUrl: '',
   about: '', items: '', instagram: '', facebook: '', youtube: '', askNote: '', _photo: '', _logo: '', _photoUp: '', _logoUp: '' }
 // the details the owner typed (what autosave watches)
+// the demo card shows our own number until they type theirs (APP.whatsapp = 91XXXXXXXXXX)
+const DEMO_PHONE = (w => w.length === 12 ? `+${w.slice(0, 2)} ${w.slice(2, 7)} ${w.slice(7)}` : '+91 98765 43210')(String(APP.whatsapp || '').replace(/\D/g, ''))
 const typed = ({ t, step, _photoUp, _logoUp, ...v }) => JSON.stringify(v) // eslint-disable-line no-unused-vars
 
 // "Create My Card": the owner sends everything we need for the card, step by step; admin picks the design, adds item photos and approves.
@@ -106,7 +108,7 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
   // what the printed card would look like with what they typed so far
   const base = cardForBusiness(f.businessType)
   const preview = { ...emptyCard(base.theme || 'legal'), ...(f.businessType ? {} : { brandIcon: 'briefcase', primary: '' }), ...base, name: f.name || 'Your Name', business: f.business || 'Your Business',
-    title: f.title || base.title || '', phone: f.phone || '+91 98765 43210', email: f.email, address: f.address || 'Your city', website: f.website,
+    title: f.title || base.title || '', phone: f.phone || DEMO_PHONE, email: f.email, address: f.address || 'Your city', website: f.website,
     _blobs: f._logo ? { logo: f._logo } : {} }
 
   const photo = (k, label, Icon) => <label className="sf-file">
