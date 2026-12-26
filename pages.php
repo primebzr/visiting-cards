@@ -44,6 +44,7 @@ a.cbox:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(60,40,10,.12
 .cb-pin .cb-tx span{white-space:normal;overflow-wrap:break-word}
 .cb-tx small{color:var(--muted);font-size:13px}
 .cb-go{flex:none;font-style:normal;font-size:26px;line-height:1;color:#c9b27a}
+@media (min-width:760px){.cgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.cgrid .cbox{flex-direction:column;align-items:flex-start;gap:10px;position:relative}.cgrid .cb-tx{width:100%}.cgrid .cb-go{position:absolute;top:18px;right:16px}}
 .chelp{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .chelp>div{padding:16px 18px;border-radius:16px;background:#fbf6ea;border:1px solid var(--line)}
 .chelp b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}

@@ -16,7 +16,7 @@ export default function CardPage() {
     setS(v => v.card && v.card.slug === slug ? v : first(slug))
     api.get('card', { slug })
       .then(d => setS({ card: { ...emptyCard(d.card.theme), ...d.card }, stats: d.stats }))
-      .catch(e => setS(v => v.card && v.card.slug === slug && e.status !== 404 ? v : { error: e.status === 404 ? 'This card was not found or is not live yet.' : e.message }))
+      .catch(e => setS(v => v.card && v.card.slug === slug && e.status !== 404 ? v : { error: e.status === 404 ? 'This card was not found or is not live yet.' : e.message, code: e.status === 404 ? 404 : null }))
   }, [slug])
 
   useEffect(() => {
@@ -25,7 +25,7 @@ export default function CardPage() {
   }, [s.card])
 
   if (s.loading) return <div className="center-screen"><div className="spinner" /></div>
-  if (s.error) return <Lost title="Card not available" text={s.error} />
+  if (s.error) return <Lost title="Card not available" text={s.error} code={s.code} />
   return (
     <div className="card-page" style={themeVars(s.card)}>
       {s.card.status && s.card.status !== 'approved' && <div className="admin-flag">Admin preview - this card is {s.card.status}</div>}

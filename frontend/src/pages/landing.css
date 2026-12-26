@@ -173,7 +173,8 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 .sf-nav .btn{flex:1;justify-content:center;white-space:nowrap}
 .sf-nav .btn.big{font-size:15.5px;padding-inline:14px}
 .sf-nav .btn svg{flex:none;font-size:1.15em}
-.sf-nav .btn.light{flex:0 0 auto}
+.sf-nav .btn.light{flex:0 0 auto;width:auto}
+.sf-nav .btn{width:auto;min-width:0}
 .sf-saved{display:flex;align-items:flex-start;justify-content:center;gap:8px;margin:0;font-size:12.5px;line-height:1.5;color:var(--muted)}
 .sf-saved>svg{flex:none;margin-top:3px}
 .sf-saved a{color:var(--gold-500);text-decoration:underline}
@@ -641,3 +642,16 @@ body:has(.solo) :is(.fx-fest,.fx-fall,.fx-pop,.fx-ride){display:none!important}
 .sf-acct-pick{display:flex;flex-direction:column;gap:8px;margin-top:-2px}
 .sf-acct-pick .check{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
 .sf-acct{margin-bottom:6px}
+
+/* Create My Card tabs: Account / Basic details / More, with Back - Next at the bottom */
+.sf-tabs.three{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+.sf-tabs.three button{padding-inline:6px;font-size:14px}
+@media (max-width:440px){.sf-tabs.three button{flex-direction:column;gap:2px;font-size:12.5px;min-height:52px}.sf-tabs.three button small{display:none}}
+.sf-radios{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.sf-radios legend{font-weight:700;color:var(--head);font-size:15px;margin-bottom:10px;padding:0}
+.sf-radios label{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
+.sf-radios label.on{border-color:#c49a26;background:#fdf8ec}
+.sf-radios input{width:20px;height:20px;margin:1px 0 0;accent-color:#a57d18;flex:none}
+.sf-radios b{display:block;color:var(--head);font-size:15px}
+.sf-radios small{display:block;color:var(--muted);font-size:13px;margin-top:2px;line-height:1.4}
+.acc-box .acc-panel{max-width:none;width:100%;box-sizing:border-box;margin:0}

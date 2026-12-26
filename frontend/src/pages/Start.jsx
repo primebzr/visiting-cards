@@ -27,17 +27,19 @@ const typed = ({ t, step, _photoUp, _logoUp, ...v }) => JSON.stringify(v) // esl
 
 // "Create My Card": the owner sends everything we need for the card, step by step; admin picks the design, adds item photos and approves.
 // Saved on our server as they go (admin sees even a half-filled form) and kept as a draft on the phone until it is sent.
-// the form itself. `full` = the share page: every field on one page (no tabs), no jump to WhatsApp after sending
+// the form itself, in tabs (Account, Basic details, More). `full` = the share page: no jump to WhatsApp after sending
 export function CardForm({ title = 'Create My Card', aside = null, full = false }) {
   const [f, setF, clearDraft] = useDraft('create-card', EMPTY)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(null)
   // two tabs: the 5 needed details, and the optional ones
-  const [part, setPart] = useState('basic')
+  // three tabs: account (new / have an account), the needed details, the optional ones
+  const [part, setPart] = useState('acct')
+  const [acctChoice, setAcctChoice] = useState('new')
   // logged in to a customer account: the card goes into that account; the email field is the business email (prefilled with the login email)
   const [me, setMe] = useState('')
-  useEffect(() => { loadConfig().then(c => { if (c.admin && c.role === 'admin' && c.me?.email) { setMe(c.me.email); setF(v => ({ ...v, email: c.me.email })) } }).catch(() => {}) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadConfig().then(c => { if (c.admin && c.role === 'admin' && c.me?.email) { setMe(c.me.email); setF(v => ({ ...v, email: v.email || c.me.email })); setPart(p => p === 'acct' ? 'basic' : p) } }).catch(() => {}) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const form = useRef()
   const latest = useRef(f)
   latest.current = f
@@ -74,6 +76,7 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
     api.get('requestGet', { t }).then(d => setF(v => ({ ...EMPTY, ...Object.fromEntries(Object.entries(d).filter(([k]) => k in EMPTY)), t, step: 0,
       _photo: v.t === t ? v._photo : '', _logo: v.t === t ? v._logo : '', _photoUp: v.t === t ? v._photoUp : '', _logoUp: v.t === t ? v._logoUp : '' })))
       .catch(x => setErr(x.message))
+    setPart('basic') // coming back to finish: straight to the details
     history.replaceState(null, '', location.pathname)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // autosave a moment after they stop typing
@@ -91,15 +94,30 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
     setF(v => ({ ...v, [k]: url }))
   }
 
+  // what is missing on the Basic details tab ('' = all fine)
+  const basicError = () => {
+    if (!f.name.trim() || !f.business.trim()) return 'Please enter your name and business name.'
+    if (!f.businessType) return 'Please choose your type of business.'
+    if (f.phone.replace(/\D/g, '').length < 10) return 'Please enter a valid mobile number.'
+    if (!f.address.trim()) return 'Please enter your city or area.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return 'Please enter a valid email - we send your card link and payment receipt there.'
+    if (!me && !f.sameAcct && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.account.trim())) return 'Please enter a valid account (login) email, or tick "Use this email for my account too".'
+    return ''
+  }
+  const top = () => form.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const goTab = p => { setErr(''); setPart(p); top() }
+  // Next on each tab: Account -> (log in, or) Basic -> More
+  function step() {
+    if (part === 'acct') return acctChoice === 'login' ? nav('/account?next=/create-my-card') : goTab('basic')
+    const m = basicError(); if (m) return setErr(m)
+    goTab('more')
+  }
+
   async function next(e) {
     e.preventDefault() // checked here (not by the browser), so a missing detail on the other tab can be shown
+    if (part !== 'more') return step() // Enter on an earlier tab = Next
     const bad = (tab, msg) => { setPart(tab); setErr(msg) }
-    if (!f.name.trim() || !f.business.trim()) return bad('basic', 'Please enter your name and business name.')
-    if (!f.businessType) return bad('basic', 'Please choose your type of business.')
-    if (f.phone.replace(/\D/g, '').length < 10) return bad('basic', 'Please enter a valid mobile number.')
-    if (!f.address.trim()) return bad('basic', 'Please enter your city or area.')
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return bad('basic', 'Please enter a valid email - we send your card link and payment receipt there.')
-    if (!me && !f.sameAcct && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.account.trim())) return bad('basic', 'Please enter a valid account (login) email, or tick "Use this email for my account too".')
+    const m = basicError(); if (m) return bad('basic', m)
     setErr(''); setBusy(true)
     try {
       latest.current = { ...f, step: 0 }
@@ -155,17 +173,23 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
           {/* live preview of the printed card, changes as they type (on wide screens it sits in the side panel) */}
           <div className="sf-preview sf-prev-in" aria-hidden="true"><NfcCard card={preview} url={APP.home || 'https://example.com'} /></div>
 
-          {full ? <h2 className="sf-sec"><span>1</span> Basic details <small>required</small></h2>
-          : <div className="sf-tabs" role="tablist" aria-label="Your details">
-            <button type="button" role="tab" id="sf-tab-basic" aria-selected={part === 'basic'} aria-controls="sf-basic" className={part === 'basic' ? 'on' : ''} onClick={() => setPart('basic')}><F.FaIdCard /> Basic details</button>
-            <button type="button" role="tab" id="sf-tab-more" aria-selected={part === 'more'} aria-controls="sf-more" className={part === 'more' ? 'on' : ''} onClick={() => setPart('more')}><F.FaPlus /> More details <small>optional</small></button>
+          <div className="sf-tabs three" role="tablist" aria-label="Your details">
+            {!me && <button type="button" role="tab" id="sf-tab-acct" aria-selected={part === 'acct'} aria-controls="sf-acct" className={part === 'acct' ? 'on' : ''} onClick={() => goTab('acct')}><F.FaCircleUser /> Account</button>}
+            <button type="button" role="tab" id="sf-tab-basic" aria-selected={part === 'basic'} aria-controls="sf-basic" className={part === 'basic' ? 'on' : ''} onClick={() => goTab('basic')}><F.FaIdCard /> Basic details</button>
+            <button type="button" role="tab" id="sf-tab-more" aria-selected={part === 'more'} aria-controls="sf-more" className={part === 'more' ? 'on' : ''} onClick={() => { const m = basicError(); m ? (setPart('basic'), setErr(m)) : goTab('more') }}><F.FaPlus /> More <small>optional</small></button>
+          </div>
+          {!me && <div className="sf-body sf-pane" id="sf-acct" role="tabpanel" aria-labelledby="sf-tab-acct" hidden={part !== 'acct'}>
+            <fieldset className="sf-radios">
+              <legend>Do you already have an account with us?</legend>
+              <label className={acctChoice === 'new' ? 'on' : ''}><input type="radio" name="acct" value="new" checked={acctChoice === 'new'} onChange={() => setAcctChoice('new')} />
+                <span><b>I am new</b><small>Fill the form now. Your account email is asked on the next tab.</small></span></label>
+              <label className={acctChoice === 'login' ? 'on' : ''}><input type="radio" name="acct" value="login" checked={acctChoice === 'login'} onChange={() => setAcctChoice('login')} />
+                <span><b>I already have an account</b><small>Log in first - this card then goes straight into your account.</small></span></label>
+            </fieldset>
           </div>}
-          <div className="sf-body sf-pane" id="sf-basic" {...(full ? {} : { role: 'tabpanel', 'aria-labelledby': 'sf-tab-basic' })} hidden={!full && part !== 'basic'}>
-            {/* whose account this card goes into - always shown, so nobody wonders */}
-            {me ? <div className="sf-acct on"><F.FaCircleUser /><span>This card goes into your account <b>{me}</b>
-                <small>Not you? <button type="button" onClick={() => api.post('logout', {}).then(() => location.reload())}>Log out</button> and log in with your own account.</small></span></div>
-              : <div className="sf-acct"><F.FaCircleUser /><span>Already have an account? <Link to="/account?next=/create-my-card">Log in first</Link>
-                <small>Then this card goes straight into it. New here? Just fill the form - your account email is asked below.</small></span></div>}
+          <div className="sf-body sf-pane" id="sf-basic" role="tabpanel" aria-labelledby="sf-tab-basic" hidden={part !== 'basic'}>
+            {me && <div className="sf-acct on"><F.FaCircleUser /><span>This card goes into your account <b>{me}</b>
+                <small>Not you? <button type="button" onClick={() => api.post('logout', {}).then(() => location.reload())}>Log out</button> and log in with your own account.</small></span></div>}
             <label className="f"><span>Your name *</span><input required autoComplete="name" maxLength={80} placeholder="e.g. Rakesh Soni" value={f.name} onChange={set('name')} /></label>
             <label className="f"><span>Business name *</span><input required maxLength={120} placeholder="Your shop, clinic or company" value={f.business} onChange={set('business')} /></label>
             <div className="f"><span>Type of business *</span>
@@ -184,10 +208,8 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
                   <small className="hint">Your account email. All your cards stay together in this one account, even with different business emails.</small></label>}
               </div>}
 
-            {!full && <button type="button" className="sf-next" onClick={() => setPart('more')}>Add photo, services, email and more <small>(optional)</small> <F.FaArrowRight /></button>}
           </div>
-          {full && <h2 className="sf-sec"><span>2</span> Photo, services and more <small>optional - makes your card better</small></h2>}
-          <div className="sf-body sf-pane" id="sf-more" {...(full ? {} : { role: 'tabpanel', 'aria-labelledby': 'sf-tab-more' })} hidden={!full && part !== 'more'}>
+          <div className="sf-body sf-pane" id="sf-more" role="tabpanel" aria-labelledby="sf-tab-more" hidden={part !== 'more'}>
               <div className="sf-row">
                 <label className="f"><span>Your designation</span><input maxLength={80} placeholder="e.g. Owner, Doctor, Manager" value={f.title} onChange={set('title')} /></label>
                 <label className="f"><span>WhatsApp number</span><input type="tel" inputMode="tel" placeholder="If different from mobile" value={f.whatsapp} onChange={set('whatsapp')} /></label>
@@ -209,7 +231,11 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
           </div>
 
           {err && <div className="alert err">{err}</div>}
-          <button className="btn big full" disabled={busy}>{busy ? 'Sending...' : <>Next: Payment <F.FaArrowRight /></>}</button>
+          <div className="sf-nav">
+            {part !== (me ? 'basic' : 'acct') && <button type="button" className="btn big light" onClick={() => goTab(part === 'more' ? 'basic' : 'acct')}><F.FaArrowLeft /> Back</button>}
+            {part === 'more' ? <button className="btn big" disabled={busy}>{busy ? 'Sending...' : <>Next: Payment <F.FaArrowRight /></>}</button>
+              : <button type="button" className="btn big" onClick={step}>{part === 'acct' && acctChoice === 'login' ? <>Log in <F.FaArrowRight /></> : <>Next <F.FaArrowRight /></>}</button>}
+          </div>
           <p className="sf-saved"><F.FaLock /><span>Your details go only to our team, to make your card. See our <a href={`${APP.base}privacy-policy`}>privacy policy</a>.</span></p>
         </form>
         {aside && <aside className="sf-side">

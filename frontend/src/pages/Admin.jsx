@@ -349,8 +349,7 @@ function Cards({ onChange }) {
 
   return <>
     {!sup && <div className="my-new">
-      <p className="hint">Your cards. Edit the details any time - changes show on the card straight away. Need another card? Every card has the same price - fill the form and it comes into your account. To change a card link, message us.</p>
-      <Link className="btn sm" to="/create-my-card"><F.FaPlus /> New card</Link>
+      <p className="hint">Your cards. Edit the details any time - changes show on the card straight away. Need another card? Tap New card - every card has the same price and it comes into your account. To change a card link, message us.</p>
     </div>}
     {sup && q.o !== '' && <div className="alert ok">Cards of <b>{+q.o ? ownerName(+q.o) || 'this customer' : 'nobody (yours)'}</b> <button className="btn xs light" onClick={() => setQ({ o: '', p: 1 })}><F.FaXmark /> Show all</button></div>}
     {sup && <><div className="adm-chips">
@@ -397,8 +396,7 @@ function Cards({ onChange }) {
           {isSuper() && <button className="btn xs light bad" onClick={() => act([c.id], 'delete')} title="Delete this card for ever"><F.FaTrash /><span className="lbl">Delete</span></button>}
         </div>
       </div>)}
-      {!d.items.length && <div className="empty">{sup ? 'No cards found' : <>No cards yet. Fill your details and your card shows here once we approve it.
-        <p><Link className="btn" to="/create-my-card"><F.FaPlus /> Create My Card</Link></p></>}</div>}
+      {!d.items.length && <div className="empty">{sup ? 'No cards found' : 'No cards yet. Tap New card to fill your details - your card shows here once we approve it.'}</div>}
     </div>
     {d.pages > 1 && <Pager page={q.p} pages={d.pages} go={p => setQ({ p })} />}
 
