@@ -230,7 +230,6 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
                 <label className="f"><span>Facebook</span><input maxLength={200} placeholder="Page link" value={f.facebook} onChange={set('facebook')} /></label>
                 <label className="f"><span>YouTube</span><input maxLength={200} placeholder="Channel link" value={f.youtube} onChange={set('youtube')} /></label>
               </div>
-              <label className="f"><span>Anything else?</span><textarea rows={2} maxLength={300} placeholder="e.g. card colour you like, timings" value={f.askNote} onChange={set('askNote')} /></label>
           </div>
 
           {err && <div className="alert err">{err}</div>}

@@ -791,3 +791,9 @@ html,body{overflow-x:clip}
 .cv-rate{min-height:40px}
 }
 .lost-box .lost-code{display:block;margin:14px 0 -8px;font-size:72px;line-height:1;font-weight:800;letter-spacing:-.02em;background:linear-gradient(135deg,#d4af37,#7d6116);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* NFC card: the text never runs into the top band (dark designs) - the brand block keeps its size, title / tagline stay on one line,
+   and the contact lines sit low (dark designs have no band at the bottom) */
+.nfc-brand,.nfc-title,.nfc-tag{flex:none}
+.nfc-title,.nfc-tag{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nfc.m-dark .nfc-title{margin-top:1.2cqw}
+.nfc.m-dark ul,.nfc.m-dark ul:has(li:nth-child(3)),.nfc.m-dark ul:has(li:nth-child(4)){margin-bottom:4cqw}
