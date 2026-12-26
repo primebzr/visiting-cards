@@ -338,6 +338,12 @@
   .ed-head{flex-wrap:wrap}
   .ed-print-btn{order:5}
 }
+/* phone: the card name gets its own line (it was cut to "Smile Car..."), status + Print card go below it */
+@media (max-width:560px){
+  .ed-head>div{flex:1 1 calc(100% - 52px)}
+  .ed-head h2{white-space:normal;font-size:20px;line-height:1.25}
+  .ed-head .tag{margin-left:52px}
+}
 
 /* ===== roles: hello bar, Team, Claude Help ===== */
 .dash-hello{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 6px}
@@ -356,6 +362,8 @@
 .ch-form textarea{font-size:15px}
 .ch-send{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .ch-file-in{max-width:360px;font-size:13.5px;border:1px solid rgba(125,97,22,.25);border-radius:10px;padding:7px;background:#fff}
+.ch-file-in::file-selector-button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:7px 14px;margin-right:10px;background:#f3ead6;color:#7d6116;cursor:pointer}
+.ch-file-in::file-selector-button:hover{background:#ecdfc1}
 .ch-send .btn{margin-left:auto}
 .ch-help{color:#6b6b6b;font-size:12.5px}
 .ch-list{margin-top:14px;padding-top:4px;padding-bottom:4px}
