@@ -29,7 +29,7 @@ foreach ([
 ] as $k => $v) { defined($k) || define($k, $v); }
 // ====================
 
-const SCHEMA = 19; // bump when migrate() gets new steps
+const SCHEMA = 20; // bump when migrate() gets new steps
 
 function db(){
   static $db;
@@ -123,6 +123,8 @@ function migrate($db){
   // which "Create My Card" request a payment is for, and which reminder emails a request already got (1 = form not finished, 2 = payment pending)
   $alter("ALTER TABLE payments ADD card_id INT NULL, ADD INDEX card(card_id)");
   $alter("ALTER TABLE cards ADD remind TINYINT NOT NULL DEFAULT 0");
+  // card views per day (for the dashboard charts); one row per card per day
+  $db->exec("CREATE TABLE IF NOT EXISTS views_daily(card_id INT NOT NULL, day DATE NOT NULL, n INT NOT NULL DEFAULT 0, PRIMARY KEY(card_id, day), INDEX day(day))");
   $db->prepare("REPLACE INTO settings VALUES('schema', ?)")->execute([SCHEMA]);
 }
 

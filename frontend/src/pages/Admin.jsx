@@ -21,6 +21,7 @@ import { ClaudeHelp, Team, isSuper, me } from './AdminTeam'
 import './admin.css'
 import { MSG, waUrl } from '../messages'
 import Pick from '../components/Pick'
+import { Breakdown, TrendChart } from '../components/DashCharts'
 
 const STATUS = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' } // reviews
 // cards: request = sent by the owner from "Create My Card", draft = waiting for the owner to fill in details from their link,
@@ -43,6 +44,14 @@ export default function Admin() {
   useAppManifest('admin')
   const [st, setSt] = useState({ loading: true })
   const [dash, setDash] = useState(null)
+  const [drawer, setDrawer] = useState(false) // phone: the side menu from the top-right burger
+  useEffect(() => { setDrawer(false) }, [loc.pathname, loc.search])
+  useEffect(() => {
+    if (!drawer) return
+    const k = e => e.key === 'Escape' && setDrawer(false)
+    document.addEventListener('keydown', k); document.documentElement.classList.add('adm-lock')
+    return () => { document.removeEventListener('keydown', k); document.documentElement.classList.remove('adm-lock') }
+  }, [drawer])
   useEffect(() => { loadConfig().then(c => { Object.assign(me, { role: c.role, ...c.me }); setSt({ admin: c.admin }) }).catch(e => setSt({ error: e.message })) }, [])
   const loadDash = useCallback(() => api.get('dash').then(setDash).catch(e => setDash(v => v && !v.error ? v : { error: e.message })), [])
   useEffect(() => {
@@ -96,7 +105,7 @@ export default function Admin() {
           </form>
           <Link className="btn sm adm-new" to={newCard}><F.FaPlus /> New card</Link>
           {/* phones: the "More" menu (settings, pages, website, logout) sits here, top right */}
-          <NavLink className="adm-top-ic" to="/admin/settings" aria-label="More"><F.FaBars /></NavLink>
+          <button type="button" className={`adm-top-ic ${drawer ? 'active' : ''}`} onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer}><F.FaBars /></button>
         </header>
         <main className="adm-body">
           <Routes>
@@ -128,7 +137,27 @@ export default function Admin() {
         <NavLink to={newCard} className="adm-plus"><F.FaPlus /><span>New</span></NavLink>
         {sup ? <Link to="/admin/cards?f=request" className={reqTab ? 'active' : ''}><F.FaUserPlus /><span>Requests</span>{badge(dash?.cards?.request || 0)}</Link>
           : <NavLink to="/admin/reviews"><F.FaStar /><span>Reviews</span></NavLink>}
+        {sup ? <NavLink to="/admin/payments"><F.FaIndianRupeeSign /><span>Payments</span>{badge(dash?.super?.payPending || 0)}</NavLink>
+          : <NavLink to="/admin/settings"><F.FaCircleUser /><span>Account</span></NavLink>}
       </nav>
+
+      {/* phone side menu: slides in from the right over the page, like an app menu */}
+      <div className={`adm-drawer-bg ${drawer ? 'open' : ''}`} onClick={() => setDrawer(false)} aria-hidden="true" />
+      <aside className={`adm-drawer ${drawer ? 'open' : ''}`} aria-label="Menu" aria-hidden={!drawer} inert={drawer ? undefined : ''}>
+        <div className="adm-drawer-me">
+          <span className="st-av">{(me.name || me.email || '?')[0].toUpperCase()}</span>
+          <span className="who"><b>{me.name || 'You'}</b><small>{me.email}</small><em>{sup ? 'Super Admin' : 'Admin'}</em></span>
+          <button type="button" className="adm-drawer-x" onClick={() => setDrawer(false)} aria-label="Close menu"><F.FaXmark /></button>
+        </div>
+        <nav className="adm-drawer-nav">
+          {links.map(([to, l, I, n]) => <NavLink key={to} to={to} end={to === '/admin'}><I /> {l}{badge(n)}</NavLink>)}
+        </nav>
+        <div className="adm-drawer-foot">
+          <InstallButton className="btn sm full" />
+          <a href={APP.base}><F.FaGlobe /> View website</a>
+          <button type="button" onClick={logout}><F.FaRightFromBracket /> Logout</button>
+        </div>
+      </aside>
     </div>
   )
 }
@@ -215,6 +244,11 @@ function Dashboard({ d }) {
       {stats.map(([l, n, sub, to, I, tone], i) => <Link key={l} to={`/admin/${to}`} className={`dh-stat ${tone}`} style={{ animationDelay: `${i * 50}ms` }}>
         <i><I /></i><span>{l}</span><b>{n}</b><small>{sub}</small>
       </Link>)}
+    </div>
+
+    <div className="dh-charts">
+      <TrendChart chart={d.chart} sup={!!s} />
+      <Breakdown cards={c} statusNames={CARD_STATUS} chart={d.chart} enqTypes={ENQ_TYPE} />
     </div>
 
     <div className="dh-grid">

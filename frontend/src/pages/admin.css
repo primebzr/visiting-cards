@@ -138,7 +138,7 @@
   .adm-top-ic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#fff;border:1px solid var(--a-line);color:var(--a-gold-dk)!important;font-size:17px}
   .adm-top-ic.active{background:var(--a-grad);color:#fff!important;border-color:transparent}
   .adm-body{padding:14px 12px calc(96px + env(safe-area-inset-bottom,0px))}
-  .adm-tabs{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--a-line);box-shadow:0 -8px 24px rgba(60,40,10,.08)}
+  .adm-tabs{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:60;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--a-line);box-shadow:0 -8px 24px rgba(60,40,10,.08)}
   .adm-tabs a{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;padding:4px 0;font-size:11px;font-weight:600;color:var(--a-muted)!important;text-decoration:none}
   .adm-tabs a>svg{font-size:20px}
   .adm-tabs a.active{color:var(--a-gold-dk)!important}
@@ -624,3 +624,61 @@
 .my-new{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .my-new .hint{flex:1 1 260px;margin:0}
 .acts .btn.bad{color:#b91c1c;border-color:#f3c4c4}.acts .btn.bad:hover{background:#fde8e8;color:#991b1b}
+
+/* phone side menu (top-right burger): slides in from the right, dark like the laptop sidebar */
+.adm-drawer,.adm-drawer-bg{display:none}
+@media (max-width:900px){
+  .adm-drawer-bg{display:block;position:fixed;inset:0;z-index:90;background:rgba(20,14,4,.45);opacity:0;pointer-events:none;transition:opacity .25s}
+  .adm-drawer-bg.open{opacity:1;pointer-events:auto}
+  .adm-drawer{display:flex;flex-direction:column;gap:10px;position:fixed;top:0;right:0;bottom:0;z-index:91;width:min(82vw,320px);padding:calc(14px + env(safe-area-inset-top,0px)) 12px calc(14px + env(safe-area-inset-bottom,0px));
+    background:var(--a-ink);color:#d9ceb6;box-shadow:-12px 0 32px rgba(0,0,0,.3);transform:translateX(102%);transition:transform .28s cubic-bezier(.2,.8,.2,1);overflow-y:auto;overscroll-behavior:contain}
+  .adm-drawer.open{transform:none}
+  .adm-drawer-me{display:flex;align-items:center;gap:10px;padding:6px 4px 14px;border-bottom:1px solid rgba(255,255,255,.1)}
+  .adm-drawer-me .st-av{width:44px;height:44px;font-size:18px}
+  .adm-drawer-me .who{display:flex;flex-direction:column;min-width:0;flex:1}
+  .adm-drawer-me .who b{color:#fff;font-size:15px}
+  .adm-drawer-me .who small{color:#a99d85;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .adm-drawer-me .who em{font-style:normal;font-size:11px;font-weight:700;color:var(--a-gold);margin-top:2px}
+  .adm-drawer-x{flex:none;width:36px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;font-size:16px;cursor:pointer}
+  .adm-drawer-nav{display:flex;flex-direction:column;gap:2px}
+  .adm-drawer-nav a,.adm-drawer-foot a,.adm-drawer-foot button{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;color:#d9ceb6;text-decoration:none;font:inherit;font-weight:500;font-size:15px;background:none;border:0;cursor:pointer;text-align:left;width:100%}
+  .adm-drawer-nav a.active{background:var(--a-grad);color:#fff}
+  .adm-drawer-nav svg,.adm-drawer-foot svg{font-size:17px;flex:none}
+  .adm-drawer-foot{margin-top:auto;display:flex;flex-direction:column;gap:2px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)}
+  .adm-drawer-foot .app-inst{margin-bottom:6px}
+  html.adm-lock,html.adm-lock body{overflow:hidden}
+}
+
+/* dashboard charts */
+.dh-charts{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
+@media (max-width:1100px){.dh-charts{grid-template-columns:minmax(0,1fr)}}
+.dc-tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--a-soft);align-self:flex-start;max-width:100%;overflow-x:auto}
+.dc-tabs button{border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--a-muted);padding:7px 12px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.dc-tabs button.on{background:#fff;color:var(--a-txt);box-shadow:0 1px 3px rgba(60,40,10,.12)}
+.dc-total{font-size:13px;color:var(--a-muted);margin-top:4px}
+.dc-total b{font-size:24px;color:var(--a-txt);margin-right:2px}
+.dc-plot{position:relative}
+.dc-plot svg{display:block;width:100%;height:auto;overflow:visible}
+.dc-grid{stroke:#efe8da;stroke-width:1}
+.dc-base{stroke:#d9cdb4;stroke-width:1}
+.dc-ax{font-size:10px;fill:var(--a-muted)}
+.dc-bar{fill:#a57d18;transition:opacity .15s}
+.dc-plot:hover .dc-bar:not(.on){opacity:.55}
+.dc-bar.on{fill:#7d6116}
+.dc-plot rect{cursor:pointer;outline:none}
+.dc-tip{position:absolute;top:-6px;transform:translate(-50%,-100%);background:var(--a-ink);color:#fff;font-size:12px;padding:6px 10px;border-radius:9px;white-space:nowrap;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+.dc-tip small{display:block;color:#cfc4ab;font-size:11px}
+.dc-tip b{font-size:15px}
+.dc-note{margin:4px 0 0;font-size:12px}
+.dc-h2{margin-top:14px!important}
+.dc-h2 small{margin-left:auto;font-size:12px;font-weight:500;color:var(--a-muted)}
+.dc-list{display:flex;flex-direction:column;gap:9px}
+.dc-row{display:grid;grid-template-columns:minmax(96px,38%) minmax(0,1fr) auto;align-items:center;gap:10px;font-size:13px}
+.dc-l{display:flex;align-items:center;gap:6px;color:var(--a-txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-l svg{color:var(--a-gold);flex:none}
+.dc-track{height:10px;border-radius:5px;background:#f3eddf;overflow:hidden}
+.dc-track i{display:block;height:100%;border-radius:0 5px 5px 0;background:#a57d18}
+.dc-row b{min-width:24px;text-align:right;font-variant-numeric:tabular-nums}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:900px){.adm-drawer-me .who{text-align:left;align-items:flex-start}}
+.dc-plot svg{max-height:230px;margin:0 auto}

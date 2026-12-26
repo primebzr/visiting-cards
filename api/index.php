@@ -438,6 +438,22 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['r'] ?? '') !== 'enqAct' && !
 $in = json_decode(file_get_contents('php://input'), true) ?: [];
 
 try {
+// dashboard charts: the last 14 days, one number per day (views, enquiries, new cards, reviews) + enquiry types (30 days)
+function dashChart($O, $sup){
+  $days = []; for($i = 13; $i >= 0; $i--) $days[] = date('Y-m-d', strtotime("-$i day"));
+  $series = function($sql) use ($days){ $m = db()->query($sql)->fetchAll(PDO::FETCH_KEY_PAIR); return array_map(fn($d) => (int)($m[$d] ?? 0), $days); };
+  $since = "'".$days[0]."'";
+  $rv = $sup ? 'testimonials t WHERE 1=1' : "testimonials t JOIN cards c ON c.id=t.card_id WHERE $O";
+  return ['days' => $days,
+    'views' => $series("SELECT v.day, SUM(v.n) FROM views_daily v JOIN cards c ON c.id=v.card_id WHERE $O AND v.day >= $since GROUP BY v.day"),
+    'enquiries' => $series("SELECT DATE(e.created) d, COUNT(*) FROM enquiries e JOIN cards c ON c.id=e.card_id WHERE $O AND e.created >= $since GROUP BY d"),
+    'cards' => $series("SELECT DATE(c.created) d, COUNT(*) FROM cards c WHERE $O AND c.created >= $since GROUP BY d"),
+    'reviews' => $series("SELECT DATE(t.created) d, COUNT(*) FROM $rv AND t.created >= $since GROUP BY d"),
+    'viewsFrom' => (string)(db()->query('SELECT MIN(day) FROM views_daily')->fetchColumn() ?: ''),
+    'enqTypes' => array_map('intval', db()->query("SELECT e.type, COUNT(*) FROM enquiries e JOIN cards c ON c.id=e.card_id WHERE $O AND e.created > NOW() - INTERVAL 30 DAY GROUP BY e.type")->fetchAll(PDO::FETCH_KEY_PAIR)),
+  ];
+}
+
 switch($_GET['r'] ?? ''){
 
 // ---------- public ----------
@@ -672,6 +688,7 @@ case 'card':
   if(!$c) fail('Card not found or not approved yet', 404);
   if(empty($_SESSION['admin']) && empty($_SESSION['seen'][$c['id']])){
     db()->prepare('UPDATE cards SET views=views+1 WHERE id=?')->execute([$c['id']]);
+    try { db()->prepare('INSERT INTO views_daily(card_id, day, n) VALUES(?, CURDATE(), 1) ON DUPLICATE KEY UPDATE n=n+1')->execute([$c['id']]); } catch(PDOException $x) {}
     $_SESSION['seen'][$c['id']] = 1;
   }
   $q = db()->prepare("SELECT COUNT(*) n, AVG(rating) a FROM testimonials WHERE card_id=? AND status='approved'"); $q->execute([$c['id']]);
@@ -766,6 +783,7 @@ case 'dash': // admin home: counts for the badges + what needs attention (an Adm
     'today' => $one('SELECT COUNT(*) FROM activity WHERE created > CURDATE()'),
     'activity' => array_map(fn($r) => ['type' => $r['type'], 'text' => $r['text'], 'created' => $r['created'], 'card' => (($c = json_decode($r['data'] ?? '{}', true) ?: [])['business'] ?? '') ?: ($c['name'] ?? '')],
       db()->query("SELECT a.*, c.data FROM activity a ".($sup ? 'LEFT JOIN cards c ON c.id=a.card_id WHERE 1=1' : "JOIN cards c ON c.id=a.card_id WHERE $O")." AND a.type NOT IN ('login','payment','blog','claude') ORDER BY a.id DESC LIMIT 6")->fetchAll()), // logins are in Team
+    'chart' => dashChart($O, $sup),
     'top' => array_map($brief, db()->query("SELECT * FROM cards c WHERE $O AND status='approved' ORDER BY views DESC LIMIT 5")->fetchAll()),
   ] + (isSuper() ? ['super' => [
     'team' => array_map(fn($r) => ['email' => $r['email'], 'name' => $r['name'], 'role' => $r['role'], 'active' => (int)$r['active'], 'lastLogin' => $r['last_login']],
@@ -926,6 +944,7 @@ case 'bulk':
       if($gone = $sq->fetchColumn()) db()->prepare('REPLACE INTO slug_history(slug, card_id) VALUES(?, 0)')->execute([$gone]); // never given to another card
       db()->prepare('UPDATE slug_history SET card_id=0 WHERE card_id=?')->execute([$id]);
       db()->prepare('DELETE FROM cards WHERE id=?')->execute([$id]);
+      db()->prepare('DELETE FROM views_daily WHERE card_id=?')->execute([$id]);
       $r = db()->prepare('SELECT photos FROM testimonials WHERE card_id=?'); $r->execute([$id]);
       foreach($r->fetchAll(PDO::FETCH_COLUMN) as $p) foreach(json_decode($p ?? '[]', true) ?: [] as $f) delFile($f);
       db()->prepare('DELETE FROM testimonials WHERE card_id=?')->execute([$id]);
