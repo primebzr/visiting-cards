@@ -336,6 +336,10 @@ function spamScore($name, $email, $message){
   if(preg_match('~^\s*(hi|hello|dear|hey)\s+(https?://|www\.)~i', $message)) $score += 3; // "Hi http://site.com," - written to a web address, not a person
   if(($links = preg_match_all('~https?://|www\.~i', $message)) >= 2) $score += $links;
   if(preg_match('/[\x{0400}-\x{04FF}\x{4E00}-\x{9FFF}]/u', $message)) $score += 3; // Cyrillic / Chinese text
+  // "include / submit your site in Google's search index" offers, link-only addresses, and emails copying our name on another domain
+  if(preg_match('/search index|search results|search engines?\b|submit (your|[a-z0-9.-]+\.[a-z]{2,}) (site |website )?(here|to)|indexing|domainindex/', $t)) $score += 3;
+  if(preg_match('/\b[a-z0-9-]+\.(live|xyz|top|click|online|site|icu|buzz|shop|store|info)\b/', mb_strtolower($message))) $score += 1;
+  if(preg_match('/@[^@\s]*(primebzr|tiptop)[^@\s]*$/', mb_strtolower(trim($email))) && !preg_match('/@primebzr\.com$/', mb_strtolower(trim($email)))) $score += 3;
   return $score;
 }
 
