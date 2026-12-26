@@ -321,6 +321,24 @@ function cardOut($row){
 }
 function postedData(){ return cleanData(json_decode($_POST['data'] ?? '', true) ?: []); }
 
+// how much a Contact message looks like sales spam (SEO / marketing / link offers, crypto...): 3 or more = spam
+function spamScore($name, $email, $message){
+  $t = mb_strtolower("$name $email $message"); $score = 0;
+  foreach(['backlink', 'guest post', 'link building', 'domain authority', 'first page of google', 'top of google', 'rank your website', 'ranking on google',
+    'google ranking', 'seo services', 'seo expert', 'seo package', 'local seo', 'ai search optimization', 'organic traffic', 'organic inquiries', 'organic leads',
+    'increase your traffic', 'white label', 'lead generation', 'crypto', 'bitcoin', 'forex', 'casino', 'betting', 'loan offer', 'viagra', 'cialis', 'work report',
+    'closing the loop', 'reply "stop"', 'reply stop', 'unsubscribe', 'opt out', 'website redesign', 'redesign your website', 'mobile app development',
+    'virtual assistant', 'social media marketing', 'digital marketing agency', 'ppc campaign'] as $w) if(str_contains($t, $w)) $score += 2;
+  foreach(['pricing, information', 'share you pricing', 'our agency', 'our team of experts', 'boost your', 'marketing', 'portfolio', 'can i send you',
+    'following up', 'one last time', 'affordable price'] as $w) if(str_contains($t, $w)) $score += 1;
+  if(preg_match('/\bseo\b/', $t)) $score += 1;
+  if(preg_match('/\b(aeo|geo)\b.{0,40}\b(aeo|geo|seo)\b/', $t)) $score += 2;
+  if(preg_match('~^\s*(hi|hello|dear|hey)\s+(https?://|www\.)~i', $message)) $score += 3; // "Hi http://site.com," - written to a web address, not a person
+  if(($links = preg_match_all('~https?://|www\.~i', $message)) >= 2) $score += $links;
+  if(preg_match('/[\x{0400}-\x{04FF}\x{4E00}-\x{9FFF}]/u', $message)) $score += 3; // Cyrillic / Chinese text
+  return $score;
+}
+
 // ---------- "Create My Card" -> payment -> emails ----------
 // the request a payment / email link belongs to (its private token, made on the first save of the form)
 function requestByToken($t){
@@ -455,6 +473,13 @@ case 'contact':
   if(!filter_var($f['email'], FILTER_VALIDATE_EMAIL)) fail('Please enter a valid email.');
   if(strlen(preg_replace('/\D/', '', $f['phone'])) < 10) fail('Please enter a valid phone number.');
   if(mb_strlen($f['message']) < 2) fail('Please write your message.');
+  // bots fill the hidden "website" box or send within 3 seconds; sales spam (SEO / marketing offers) is caught by its words.
+  // Both get the same "sent" answer (so they do not try another way), but no email - spam is kept in the Activity log only.
+  if(trim((string)($in['website'] ?? '')) !== '' || (isset($in['secs']) && (int)$in['secs'] < 3)) out(['ok' => 1]);
+  if(spamScore($f['name'], $f['email'], $f['message']) >= 3){
+    logAct('contact', 'Spam blocked (not mailed): '.$f['name'].' ('.$f['email'].') - '.mb_substr(preg_replace('/\s+/', ' ', $f['message']), 0, 300));
+    out(['ok' => 1]);
+  }
   $wa = preg_replace('/\D/', '', $f['phone']); if(strlen($wa) === 10) $wa = '91'.$wa;
   logAct('contact', 'Contact form: '.$f['name'].' ('.$f['email'].')');
   $ok = sendMail(teamEmail(), '✉️ Contact form - '.$f['name'], mailLayout(['sub' => SITE_NAME.' website', 'title' => '✉️ New message from the Contact page',

@@ -51,6 +51,7 @@ a.cbox:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(60,40,10,.12
 .cf-head b{display:block;color:var(--ink);font-size:17px}
 .cf-head small{color:var(--muted);font-size:13.5px}
 .cf-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cf-hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
 .cform label{display:grid;gap:6px;font-weight:600;font-size:14.5px;color:var(--ink)}
 .cform input:not([type=radio]),.cform textarea{font:inherit;font-weight:400;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#fffdf8;width:100%;transition:border-color .15s,box-shadow .15s}
 .cform input:focus,.cform textarea:focus{outline:0;border-color:#c9a54a;box-shadow:0 0 0 3px rgba(201,165,74,.2)}
@@ -155,14 +156,15 @@ case 'contact':
     .'<label>Email *<input name="email" type="email" required maxlength="120" autocomplete="email" placeholder="you@example.com"></label></div>'
     .'<label>Phone number *<input name="phone" type="tel" required maxlength="30" autocomplete="tel" inputmode="tel" placeholder="98765 43210"></label>'
     .'<label>Message *<textarea name="message" rows="4" maxlength="2000" required placeholder="Write your question or the change you need"></textarea></label>'
+    .'<label class="cf-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>'
     .'<p class="cf-err" id="cf-err" role="alert" hidden></p>'
     .'<button class="btn cf-send" type="submit">'.$icMail.' Send message</button>'
     .'<small class="cf-note">Your details are used only to reply to you.</small></form>'
     .'<div class="cform cf-ok" id="cf-ok" hidden><span class="cb-ic">✓</span><b>Thank you! Your message is sent.</b><p>Our team will reply to you soon.</p></div>'
-    .'<script>(function(){var f=document.getElementById("cform"),er=document.getElementById("cf-err"),api='.json_encode($base.'api/').';'
+    .'<script>(function(){var f=document.getElementById("cform"),er=document.getElementById("cf-err"),api='.json_encode($base.'api/').',t0=Date.now();'
     .'function bad(m,w){er.hidden=false;er.innerHTML="";er.appendChild(document.createTextNode(m));if(w){var a=document.createElement("a");a.href='.json_encode($wa).';a.target="_blank";a.rel="noopener";a.textContent=" Message us on WhatsApp";er.appendChild(a)}}'
     .'f.addEventListener("submit",function(e){e.preventDefault();er.hidden=true;'
-    .'var x=f.elements,d={name:x.name.value.trim(),email:x.email.value.trim(),phone:x.phone.value.trim(),message:x.message.value.trim()};'
+    .'var x=f.elements,d={name:x.name.value.trim(),email:x.email.value.trim(),phone:x.phone.value.trim(),message:x.message.value.trim(),website:x.website.value,secs:Math.round((Date.now()-t0)/1000)};'
     .'if(!d.name)return bad("Please enter your name.");if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email))return bad("Please enter a valid email.");'
     .'if(d.phone.replace(/\D/g,"").length<10)return bad("Please enter a valid phone number.");if(d.message.length<2)return bad("Please write your message.");'
     .'var b=f.querySelector("button");b.disabled=true;b.lastChild.textContent=" Sending...";'
