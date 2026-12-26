@@ -15,7 +15,7 @@ import { downloadCard } from '../cardImage'
 import Qr from '../components/Qr'
 import InstallButton, { useAppManifest } from '../components/AppInstall'
 import AdminSeo from './AdminSeo'
-import AdminPay from './AdminPay'
+import AdminPay, { PaySettings } from './AdminPay'
 import { BlogEdit, BlogList } from './AdminBlog'
 import { ClaudeHelp, Team, isSuper, me } from './AdminTeam'
 import './admin.css'
@@ -752,6 +752,8 @@ function Settings({ logout }) {
       <div className="st-link"><input readOnly value={createLink()} onFocus={e => e.target.select()} aria-label="Form link" /><CopyBtn text={createLink()} /></div>
       <a className="btn sm st-wa" target="_blank" rel="noopener" href={waUrl('', MSG.formInvite(createLink()))}><F.FaWhatsapp /> Share on WhatsApp</a>
     </section>}
+
+    {sup && <PaySettings />}
 
     <section className="panel">
       <h3><F.FaTableCellsLarge /> Pages</h3>

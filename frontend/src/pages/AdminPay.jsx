@@ -52,7 +52,8 @@ export default function AdminPay() {
   </>
 }
 
-function PaySettings() {
+// also shown on Settings (burger menu), so the UPI ID is easy to find and change
+export function PaySettings() {
   const [c, setC] = useState(null)
   const [msg, setMsg] = useState(null)
   useEffect(() => { api.get('payCfgGet').then(x => setC({ ...x, rzpSecret: '' })).catch(e => setMsg({ err: e.message })) }, [])

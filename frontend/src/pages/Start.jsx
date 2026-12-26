@@ -116,6 +116,7 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
   async function next(e) {
     e.preventDefault() // checked here (not by the browser), so a missing detail on the other tab can be shown
     if (part !== 'more') return step() // Enter on an earlier tab = Next
+    if (!e.nativeEvent?.submitter?.dataset?.send) return // only the "Next: Payment" button sends
     const bad = (tab, msg) => { setPart(tab); setErr(msg) }
     const m = basicError(); if (m) return bad('basic', m)
     setErr(''); setBusy(true)
@@ -165,7 +166,9 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
             <li><F.FaWhatsapp /> We contact you</li>
           </ul>
         </header>}
-        <form ref={form} className="auth auth-page sf anim-up" onSubmit={next} noValidate>
+        {/* Enter / the phone Go key in a field never sends the form: on the first tabs it means Next, on the last nothing */}
+        <form ref={form} className="auth auth-page sf anim-up" onSubmit={next} noValidate
+          onKeyDown={e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); if (part !== 'more') step() } }}>
           {!aside && title && <h1 className="sf-title">{title}</h1>}
           {!aside && !full && <p className="sf-lead">Fill 5 quick details - we design your card and send it to you. Takes about 1 minute.</p>}
           {aside && <h2 className="sf-ftitle">Your details</h2>}
@@ -233,8 +236,8 @@ export function CardForm({ title = 'Create My Card', aside = null, full = false 
           {err && <div className="alert err">{err}</div>}
           <div className="sf-nav">
             {part !== (me ? 'basic' : 'acct') && <button type="button" className="btn big light" onClick={() => goTab(part === 'more' ? 'basic' : 'acct')}><F.FaArrowLeft /> Back</button>}
-            {part === 'more' ? <button className="btn big" disabled={busy}>{busy ? 'Sending...' : <>Next: Payment <F.FaArrowRight /></>}</button>
-              : <button type="button" className="btn big" onClick={step}>{part === 'acct' && acctChoice === 'login' ? <>Log in <F.FaArrowRight /></> : <>Next <F.FaArrowRight /></>}</button>}
+            {part === 'more' ? <button key="send" type="submit" data-send="1" className="btn big" disabled={busy}>{busy ? 'Sending...' : <>Next: Payment <F.FaArrowRight /></>}</button>
+              : <button key="next" type="button" className="btn big" onClick={step}>{part === 'acct' && acctChoice === 'login' ? <>Log in <F.FaArrowRight /></> : <>Next <F.FaArrowRight /></>}</button>}
           </div>
           <p className="sf-saved"><F.FaLock /><span>Your details go only to our team, to make your card. See our <a href={`${APP.base}privacy-policy`}>privacy policy</a>.</span></p>
         </form>
