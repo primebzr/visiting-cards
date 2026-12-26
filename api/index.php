@@ -374,7 +374,7 @@ function siteWa($text){ return 'https://wa.me/'.waOf(SITE_WHATSAPP).'?text='.raw
 function payMailCustomer($p, $title, $intro, $buttons = []){
   if(!filter_var($p['email'] ?? '', FILTER_VALIDATE_EMAIL)) return;
   sendMail($p['email'], $title.' - '.SITE_NAME, mailLayout(['sub' => SITE_NAME, 'title' => $title, 'hello' => 'Hello'.(firstName($p['name'] ?? '') ? ' '.firstName($p['name']) : '').',',
-    'intro' => $intro, 'rows' => ['Amount' => rs($p['amount']), 'Paid by' => ['razorpay' => 'Online', 'upi' => 'UPI', 'bank' => 'Bank transfer'][$p['method']] ?? $p['method'],
+    'intro' => $intro, 'rows' => ['Amount' => rs($p['amount']), 'Paid by' => ['razorpay' => 'Online', 'upi' => 'UPI', 'bank' => 'Bank transfer', 'cash' => 'Cash'][$p['method']] ?? $p['method'],
       'Reference' => $p['utr'] ?: $p['payment_id'], 'Business' => $p['business']],
     'buttons' => $buttons ?: [['Message us on WhatsApp', siteWa('Hi '.SITE_NAME.', about my payment of '.rs($p['amount'])), '#25d366']]]));
 }
@@ -439,6 +439,12 @@ $in = json_decode(file_get_contents('php://input'), true) ?: [];
 
 try {
 // dashboard charts: the last 14 days, one number per day (views, enquiries, new cards, reviews) + enquiry types (30 days)
+// a payment as the Cards list shows it
+function payBrief($p){
+  return ['id' => (int)$p['id'], 'status' => $p['status'], 'method' => $p['method'], 'amount' => (int)$p['amount'],
+    'ref' => $p['method'] === 'razorpay' ? (string)$p['payment_id'] : (string)$p['utr'], 'created' => $p['created'], 'email' => (string)$p['email']];
+}
+
 function dashChart($O, $sup){
   $days = []; for($i = 13; $i >= 0; $i--) $days[] = date('Y-m-d', strtotime("-$i day"));
   $series = function($sql) use ($days){ $m = db()->query($sql)->fetchAll(PDO::FETCH_KEY_PAIR); return array_map(fn($d) => (int)($m[$d] ?? 0), $days); };
@@ -900,6 +906,12 @@ case 'list':
   $items = array_map(function($r){ $c = cardOut($r);
     return array_intersect_key($c, array_flip(['id','slug','status','views','created','url','name','business','phone','theme','photo','primary','askStep','sample','owner']))
       + (isSuper() ? ['account' => $r['account_email'] ?? ''] : []); }, $L->fetchAll());
+  if(isSuper() && $items){ // the latest payment of each card (Super Admin): shown and changed on the Cards list
+    $ids = array_map(fn($c) => (int)$c['id'], $items);
+    $pq = db()->query("SELECT * FROM payments WHERE status<>'created' AND card_id IN (".implode(',', $ids).") ORDER BY id DESC")->fetchAll();
+    $pays = []; foreach($pq as $p) if(!isset($pays[(int)$p['card_id']])) $pays[(int)$p['card_id']] = payBrief($p);
+    foreach($items as &$it) $it['pay'] = $pays[$it['id']] ?? null; unset($it);
+  }
   $stats = db()->query('SELECT status, COUNT(*) FROM cards WHERE '.own().' GROUP BY status')->fetchAll(PDO::FETCH_KEY_PAIR);
   $stats['views'] = (int)db()->query('SELECT SUM(views) FROM cards WHERE '.own())->fetchColumn();
   out(['items' => $items, 'total' => $total, 'pages' => max(1, (int)ceil($total / $pp)), 'stats' => $stats] + (isSuper() ? ['owners' => owners()] : []));
@@ -1087,6 +1099,34 @@ case 'payList': // admin: 30 per page, newest first
   $q = db()->prepare('SELECT * FROM payments WHERE status<>? ORDER BY id DESC LIMIT 31 OFFSET '.(($pg - 1) * 30)); $q->execute(['created']);
   $rows = $q->fetchAll();
   out(['items' => array_slice($rows, 0, 30), 'more' => count($rows) > 30, 'toCheck' => (int)db()->query("SELECT COUNT(*) FROM payments WHERE status='claimed'")->fetchColumn()]);
+
+case 'payEdit': // Super Admin, from the Cards list: change a payment's reference (UTR / payment ID) and status, or add one by hand
+  needSuper();
+  $id = (int)($in['id'] ?? 0); $cid = (int)($in['cardId'] ?? 0);
+  $st = (string)($in['status'] ?? '');
+  if(!in_array($st, ['claimed', 'verified', 'failed', 'paid'], true)) fail('Pick a status');
+  $ref = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($in['ref'] ?? '')); // as typed (Razorpay IDs are case-sensitive)
+  if(strlen($ref) > 40) fail('Reference is too long');
+  if($id){
+    $q = db()->prepare('SELECT * FROM payments WHERE id=?'); $q->execute([$id]); $p = $q->fetch();
+    if(!$p) fail('Payment not found', 404);
+    if($p['method'] === 'razorpay') db()->prepare('UPDATE payments SET payment_id=?, status=? WHERE id=?')->execute([$ref ?: $p['payment_id'], $st, $id]);
+    else db()->prepare('UPDATE payments SET utr=?, status=? WHERE id=?')->execute([$ref, $st, $id]);
+    logAct('payment', 'Payment #'.$id.' changed by '.($_SESSION['email'] ?? 'Super Admin').': '.$st.($ref ? ', ref '.$ref : ''), $p['card_id'] ? (int)$p['card_id'] : null, $id);
+  } else { // no payment yet: add one (paid by UPI / bank / cash outside the website)
+    $q = db()->prepare('SELECT * FROM cards WHERE id=?'); $q->execute([$cid]); $c = $q->fetch();
+    if(!$c) fail('Card not found', 404);
+    $d = json_decode($c['data'], true) ?: [];
+    $how = in_array($in['method'] ?? '', ['upi', 'bank', 'cash'], true) ? $in['method'] : 'upi';
+    $amt = max(1, min(100000, (int)($in['amount'] ?? 0) ?: payPrice()['price']));
+    if($st === 'paid') $st = 'verified';
+    db()->prepare('INSERT INTO payments(name,email,phone,business,amount,method,utr,status,card_id) VALUES(?,?,?,?,?,?,?,?,?)')
+      ->execute([mb_substr($d['name'] ?? '', 0, 80), mb_substr($d['email'] ?? '', 0, 190), mb_substr($d['phone'] ?? '', 0, 30), mb_substr($d['business'] ?? '', 0, 120), $amt, $how, $ref, $st, $cid]);
+    $id = (int)db()->lastInsertId();
+    logAct('payment', 'Payment added by '.($_SESSION['email'] ?? 'Super Admin').': Rs '.$amt.' ('.$how.', '.$st.')'.($ref ? ', ref '.$ref : ''), $cid, $id);
+  }
+  $q = db()->prepare('SELECT * FROM payments WHERE id=?'); $q->execute([$id]);
+  out(['ok' => 1, 'pay' => payBrief($q->fetch())]);
 
 case 'paySet': // admin: a UPI payment checked in the bank -> verified, or not received -> failed
   needSuper();

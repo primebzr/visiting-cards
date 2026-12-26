@@ -333,6 +333,7 @@ function Cards({ onChange }) {
   const [sel, setSel] = useState([])
   const [msg, setMsg] = useState('')
   const [bulk, setBulk] = useState('approved')
+  const [payOpen, setPayOpen] = useState(0) // card whose payment box is open
 
   const load = useCallback(() => api.get('list', { f: q.f, q: q.q, p: q.p, s: q.s, o: q.o }).then(r => { setD(r); setSel([]) }).catch(e => setMsg(e.message)), [q.f, q.q, q.p, q.s, q.o])
   useEffect(() => { load() }, [load])
@@ -379,6 +380,7 @@ function Cards({ onChange }) {
         <Link to={`/admin/edit/${c.id}`} className="who"><Avatar c={c} /><span><b>{c.business || c.name || 'No name yet'}</b><small>{c.name}{c.phone && ` · ${c.phone}`} · /{c.slug}</small></span></Link>
         <div className="adm-meta">
           <span className={`tag t-${c.status}`}>{CARD_STATUS[c.status]}</span>{c.sample && <span className="tag t-draft">Sample</span>}
+          {sup && <button type="button" className={`tag t-pay ${payTag(c.pay)[1]}`} onClick={() => setPayOpen(payOpen === c.id ? 0 : c.id)} aria-expanded={payOpen === c.id} title="Payment details"><F.FaIndianRupeeSign /> {payTag(c.pay)[0]}</button>}
           {sup && !c.owner && c.account && <span className="tag t-acct" title="Account email given in the form - not given to a login yet"><F.FaCircleUser /> {c.account}</span>}
           {sup && c.owner > 0 && <button type="button" className="tag t-owner" onClick={() => setQ({ o: String(c.owner), p: 1 })} title="Show this customer's cards"><F.FaUser /> {ownerName(c.owner)}</button>}
           {c.status === 'request' && c.askStep !== 'done' && <small className="warn-txt">Form not finished ({c.askStep || 1}/4)</small>}
@@ -395,6 +397,7 @@ function Cards({ onChange }) {
           {sup && c.status !== 'rejected' && <button className="btn xs light bad" onClick={() => window.confirm(`Reject "${c.business || c.name || c.slug}"? The card goes offline. You can make it live again later.`) && act([c.id], 'rejected')} title="Reject - hide this card"><F.FaBan /><span className="lbl">Reject</span></button>}
           {isSuper() && <button className="btn xs light bad" onClick={() => act([c.id], 'delete')} title="Delete this card for ever"><F.FaTrash /><span className="lbl">Delete</span></button>}
         </div>
+        {sup && payOpen === c.id && <PayBox c={c} onDone={pay => setD(v => ({ ...v, items: v.items.map(x => x.id === c.id ? { ...x, pay } : x) }))} />}
       </div>)}
       {!d.items.length && <div className="empty">{sup ? 'No cards found' : 'No cards yet. Tap New card to fill your details - your card shows here once we approve it.'}</div>}
     </div>
@@ -413,6 +416,47 @@ function Cards({ onChange }) {
 // a business type picked for an owner's request: design, buttons and starter items come from the type, the owner's own details stay
 const OWNER_KEYS = ['name', 'title', 'business', 'phone', 'whatsapp', 'email', 'website', 'address', 'mapUrl', 'about', 'instagram', 'facebook', 'youtube',
   'photo', 'logo', 'icon', 'askType', 'askNote', 'askStep', '_files', '_blobs']
+// payment of a card on the Cards list: [label, colour class]
+const PAY_ST = { claimed: 'To check', verified: 'Received', paid: 'Paid online', failed: 'Not received' }
+const PAY_HOW = { razorpay: 'Online (Razorpay)', upi: 'UPI', bank: 'Bank transfer', cash: 'Cash' }
+function payTag(p) {
+  if (!p) return ['Not paid', 't-draft']
+  if (p.status === 'claimed') return ['Payment to check', 't-pending']
+  if (p.status === 'failed') return ['Not received', 't-rejected']
+  return [`Paid ₹${(p.amount || 0).toLocaleString('en-IN')}`, 't-approved']
+}
+// Super Admin: see the payment of a card, change its reference (UTR / payment ID) and status - or add a payment taken outside the website
+function PayBox({ c, onDone }) {
+  const p = c.pay
+  const [f, setF] = useState({ ref: p?.ref || '', status: p ? p.status : 'verified', method: 'upi', amount: '' })
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+  async function save(e) {
+    e.preventDefault(); setBusy(true); setMsg(null)
+    try { const r = await api.post('payEdit', { id: p?.id || 0, cardId: c.id, ...f }); onDone(r.pay); setF(v => ({ ...v, ref: r.pay.ref, status: r.pay.status })); setMsg({ ok: 'Saved' }) } catch (x) { setMsg({ err: x.message }) }
+    setBusy(false)
+  }
+  const sts = p?.method === 'razorpay' ? ['paid', 'failed'] : ['claimed', 'verified', 'failed']
+  return <form className="pay-box" onSubmit={save}>
+    {p ? <div className="pay-info">
+      <span><small>Amount</small><b>₹{(p.amount || 0).toLocaleString('en-IN')}</b></span>
+      <span><small>Paid by</small><b>{PAY_HOW[p.method] || p.method}</b></span>
+      <span><small>Date</small><b>{when(p.created)}</b></span>
+      <span><small>Status</small><b>{PAY_ST[p.status] || p.status}</b></span>
+      {p.email && <span className="wide"><small>Payer email</small><b>{p.email}</b></span>}
+    </div> : <p className="hint">No payment for this card yet. Paid by UPI, bank or cash outside the website? Add it here.</p>}
+    <div className="pay-edit">
+      {!p && <label className="f"><span>Paid by</span><Pick value={f.method} title="Paid by" onChange={v => setF({ ...f, method: v })} options={[['upi', 'UPI'], ['bank', 'Bank transfer'], ['cash', 'Cash']]} /></label>}
+      {!p && <label className="f"><span>Amount (₹)</span><input type="number" min={1} max={100000} placeholder="Card price" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} /></label>}
+      <label className="f"><span>{p?.method === 'razorpay' ? 'Razorpay payment ID' : 'UTR / reference no.'}</span><input maxLength={40} placeholder={p?.method === 'razorpay' ? 'pay_...' : 'from the bank / UPI app'} value={f.ref} onChange={e => setF({ ...f, ref: e.target.value })} /></label>
+      <label className="f"><span>Status</span><Pick value={f.status} title="Status" onChange={v => setF({ ...f, status: v })} options={sts.map(s => [s, PAY_ST[s]])} /></label>
+    </div>
+    {msg && <div className={`alert ${msg.ok ? 'ok' : 'err'}`}>{msg.ok || msg.err}</div>}
+    <div className="acts"><button className="btn xs" disabled={busy}><F.FaCheck /> {p ? 'Save payment' : 'Add payment'}</button>
+      <Link className="btn xs light" to="/admin/payments"><F.FaListUl /> All payments</Link></div>
+  </form>
+}
+
 function applyBusiness(card, key) {
   const t = cardForBusiness(key)
   const own = Object.fromEntries(OWNER_KEYS.filter(k => card[k]).map(k => [k, card[k]]))

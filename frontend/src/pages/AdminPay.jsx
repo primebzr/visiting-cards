@@ -33,7 +33,7 @@ export default function AdminPay() {
           {d.items.map(p => <div key={p.id} className="adm-row pay-row">
             <span className="who"><span><b>{p.email || p.name} · ₹{Number(p.amount).toLocaleString('en-IN')}</b>
               <small>{[!p.email && p.phone, p.business, when(p.created)].filter(Boolean).join(' · ')}</small>
-              <small>{p.method === 'upi' ? <>UPI · UTR <code>{p.utr}</code></> : p.method === 'bank' ? <>Bank transfer · UTR <code>{p.utr}</code></> : <>Online · {p.payment_id}</>}</small></span></span>
+              <small>{p.method === 'upi' ? <>UPI · UTR <code>{p.utr}</code></> : p.method === 'bank' ? <>Bank transfer · UTR <code>{p.utr}</code></> : p.method === 'cash' ? <>Cash{p.utr && <> · Ref <code>{p.utr}</code></>}</> : <>Online · {p.payment_id}</>}</small></span></span>
             <div className="adm-meta">
               <span className={`tag ${ST[p.status]?.[1] || ''}`}>{ST[p.status]?.[0] || p.status}</span>
               {(p.method === 'upi' || p.method === 'bank') && p.status === 'claimed' && <>
