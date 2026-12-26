@@ -564,10 +564,12 @@ case 'request': // "Create My Card": the owner's details become a card request -
   saveUploads($d, $old);
   $slug = uniqueSlug($d['business'] ?: $d['name'], $row['id'] ?? 0, cityOf($d['address']));
   $json = json_encode($d, JSON_UNESCAPED_UNICODE);
-  if($row) db()->prepare('UPDATE cards SET slug=?, data=?, account_email=? WHERE id=?')->execute([$slug, $json, $acct, $row['id']]);
+  // the account the card goes into: the login, or else an existing customer account with the account email typed
+  // (so a card sent without logging in still shows in that account's "My cards")
+  $owner = (!empty($_SESSION['admin']) && ($_SESSION['role'] ?? '') === 'admin') ? (int)$_SESSION['admin'] : 0;
+  if(!$owner && $acct !== ''){ $q = db()->prepare("SELECT id FROM admins WHERE role='admin' AND LOWER(email)=? LIMIT 1"); $q->execute([$acct]); $owner = (int)$q->fetchColumn(); }
+  if($row) db()->prepare('UPDATE cards SET slug=?, data=?, account_email=?, owner=IF(owner=0, ?, owner) WHERE id=?')->execute([$slug, $json, $acct, $owner, $row['id']]);
   else { $t = bin2hex(random_bytes(16));
-    // a customer logged in to their account: the card is theirs (shows in their "My cards" once made)
-    $owner = (!empty($_SESSION['admin']) && ($_SESSION['role'] ?? '') === 'admin') ? (int)$_SESSION['admin'] : 0;
     db()->prepare("INSERT INTO cards(slug,status,data,invite,owner,account_email) VALUES(?,'request',?,?,?,?)")->execute([$slug, $json, $t, $owner, $acct]);
     logAct('request', 'Started the "Create My Card" form', (int)db()->lastInsertId()); }
   if($final) logAct('request', 'Sent the "Create My Card" form', $row['id'] ?? (int)db()->query("SELECT id FROM cards WHERE invite=".db()->quote($t))->fetchColumn());
