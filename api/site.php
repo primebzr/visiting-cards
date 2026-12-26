@@ -43,7 +43,10 @@ function siteHeader(){
   echo '<header class="top"><div class="wrap"><a class="brand" href="'.$e($site).'" aria-label="'.$e(SITE_NAME).' home"><img src="'.$e(basePath()).'dist/brand/emblem-sm.png" alt="" width="36" height="36"><span>'.$e(SITE_NAME).'</span></a>'
     .'<nav class="menu" id="menu" aria-label="Main menu">'.implode('', array_map(fn($m) => '<a href="'.$e($site.$m[0]).'"'.(($c = trim(($m[0] === 'create-my-card' ? 'acc ' : ($m[0] === 'account' ? 'acc2 ' : '')).($here === $m[0] ? 'on' : ''))) ? ' class="'.$c.'"' : '').($here === $m[0] ? ' aria-current="page"' : '').'>'.'<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'.$m[2].'"/></svg>'.$m[1].'</a>', SITE_MENU))
     .'</nav>'
-    .'<button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu" onclick="var o=document.body.classList.toggle(\'menu-open\');this.setAttribute(\'aria-expanded\',o)">'
+    .'<button class="burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu" onclick="var o=document.body.classList.toggle(\'menu-open\');this.setAttribute(\'aria-expanded\',o);'
+    // the phone menu fits the space between the header (below the festival bar) and the bottom tab bar, and scrolls inside
+    .'var h=this.closest(\'header\'),t=document.querySelector(\'.tabbar\'),b=t&&getComputedStyle(t).display!=\'none\'?t.offsetHeight:0;'
+    .'var y=h.getBoundingClientRect().bottom,s=document.documentElement.style;s.setProperty(\'--menu-top\',y+\'px\');s.setProperty(\'--menu-room\',Math.max(220,innerHeight-y-b-8)+\'px\')">'
     .'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></header>';
 }
 
@@ -245,8 +248,8 @@ const NAV_CSS = <<<'CSS'
   .menu a.acc .mi{background:rgba(255,255,255,.2);fill:#fff}
   .menu a.acc2{margin:8px 0 0;border-radius:12px!important;padding:11px 12px!important}
   .menu-cta{width:100%;justify-content:center}
-  .menu{border-radius:0 0 20px 20px;max-height:calc(100dvh - 64px);overflow-y:auto;z-index:2}
-  .menu-open::after{content:"";position:fixed;inset:64px 0 0;background:rgba(31,23,8,.45);z-index:19}
+  .menu{border-radius:0 0 20px 20px;max-height:var(--menu-room,calc(100dvh - 64px));overscroll-behavior:contain;overflow-y:auto;z-index:2}
+  .menu-open::after{content:"";position:fixed;inset:var(--menu-top,64px) 0 0;background:rgba(31,23,8,.45);z-index:19}
   .menu-open{overflow:hidden}
   .menu a:not(.btn){padding:13px 12px;font-size:16px}
   .menu-cta{display:inline-flex!important;margin-top:8px;padding:13px}

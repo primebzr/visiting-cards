@@ -306,12 +306,12 @@ h1.kicker{margin:0 0 6px;font-size:12.5px;line-height:1.5}
 /* phone menu: icon rows, dimmed page behind */
 .s-mi,.s-backdrop{display:none}
 @media (max-width:960px){
-  .s-menu{max-height:calc(100dvh - 64px);overflow-y:auto;gap:4px;padding:12px 16px 18px;border-radius:0 0 20px 20px;z-index:2}
+  .s-menu{max-height:var(--menu-room,calc(100dvh - 64px));overflow-y:auto;gap:4px;padding:12px 16px 18px;border-radius:0 0 20px 20px;z-index:2}
   .s-menu a:not(.btn){display:flex;align-items:center;gap:14px;padding:11px 12px;border-radius:12px;font-weight:600}
   .s-mi{display:grid;place-items:center;width:36px;height:36px;padding:9px;border-radius:10px;background:var(--ink-900);color:var(--gold-500);flex:none;box-sizing:border-box}
   .s-menu a.on .s-mi{background:var(--btn-grad);color:#fff}
   .s-menu-cta{width:100%}
-  .s-backdrop{display:block;position:fixed;inset:64px 0 0;z-index:1;border:0;padding:0;background:rgba(31,23,8,.45);animation:fadeIn .2s ease-out;cursor:pointer;touch-action:none}
+  .s-backdrop{display:block;position:fixed;inset:var(--menu-top,64px) 0 0;z-index:1;border:0;padding:0;background:rgba(31,23,8,.45);animation:fadeIn .2s ease-out;cursor:pointer;touch-action:none}
   .s-menu{overscroll-behavior:contain}
 }
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}

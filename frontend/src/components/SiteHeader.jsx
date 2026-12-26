@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import * as F from 'react-icons/fa6'
 import { APP } from '../api'
@@ -13,20 +13,30 @@ export const MENU = [
 // Website header: logo, menu (a slide-down list on phones) and the main button
 export default function SiteHeader() {
   const [open, setOpen] = useState(false)
+  const hdr = useRef(null)
   const { pathname } = useLocation()
   useEffect(() => setOpen(false), [pathname])
   useEffect(() => {
     if (!open) return
+    // the phone menu fits the space left between the header (below the festival bar) and the bottom tab bar, and scrolls inside
+    const fit = () => {
+      const h = hdr.current, tb = document.querySelector('.tabbar')
+      const tbH = tb && getComputedStyle(tb).display !== 'none' ? tb.getBoundingClientRect().height : 0
+      if (!h) return
+      const top = h.getBoundingClientRect().bottom, s = document.documentElement.style
+      s.setProperty('--menu-top', top + 'px'); s.setProperty('--menu-room', Math.max(220, innerHeight - top - tbH - 8) + 'px')
+    }
+    fit(); addEventListener('resize', fit)
     const esc = e => e.key === 'Escape' && setOpen(false)
     addEventListener('keydown', esc)
     // no overflow lock (it breaks the sticky header on Android); close the menu if the page scrolls instead
     const y0 = scrollY, sc = () => Math.abs(scrollY - y0) > 30 && setOpen(false)
     addEventListener('scroll', sc, { passive: true })
-    return () => { removeEventListener('keydown', esc); removeEventListener('scroll', sc) }
+    return () => { removeEventListener('keydown', esc); removeEventListener('scroll', sc); removeEventListener('resize', fit) }
   }, [open])
   const here = p => pathname.replace(/^\/|\/$/g, '') === p
   return (
-    <header className={`s-nav ${open ? 'open' : ''}`}>
+    <header ref={hdr} className={`s-nav ${open ? 'open' : ''}`}>
       <div className="wrap">
         <Brand />
         <nav className="s-menu" id="site-menu" aria-label="Main menu">
