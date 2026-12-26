@@ -81,6 +81,12 @@ function schemaType($key, $group){
     'professional' => 'ProfessionalService', 'home' => 'HomeAndConstructionBusiness', 'auto' => 'AutomotiveBusiness', 'food' => 'FoodEstablishment', 'shop' => 'Store'];
   return $byKey[$key] ?? $byGroup[$group] ?? 'LocalBusiness';
 }
+
+// how people may type our name (Tip-Top-NFC, Tip Top NFC, TipTopNFC) - helps Google match brand searches
+function brandNames(){
+  $n = SITE_NAME; $a = [str_replace('-', ' ', $n), str_replace(['-', ' '], '', $n)];
+  return array_values(array_unique(array_filter($a, fn($x) => $x !== $n)));
+}
 // social profile links (a bare "instagram.com" is not a profile)
 $sameAs = fn($a) => array_values(array_filter([$a['instagram'] ?? '', $a['facebook'] ?? '', $a['youtube'] ?? '', $a['linkedin'] ?? '', $a['twitter'] ?? ''],
   fn($u) => preg_match('#^https?://[^/]+/[^/?\#]+#', $u)));
@@ -119,6 +125,10 @@ if($card){
     'aggregateRating' => $r['n'] > 0 ? ['@type' => 'AggregateRating', 'ratingValue' => round($r['a'], 1), 'reviewCount' => (int)$r['n'], 'bestRating' => 5] : null,
     'makesOffer' => $items ? array_map(fn($t) => ['@type' => 'Offer', 'itemOffered' => ['@type' => $products ? 'Product' : 'Service', 'name' => $t]], array_slice($items, 0, 20)) : null,
   ]);
+  // the card page belongs to our website and brand (Google ties every card back to Tip-Top-NFC)
+  $ld[] = ['@context' => 'https://schema.org', '@type' => 'ProfilePage', 'url' => $canon, 'name' => $d['business'] ?: $d['name'],
+    'isPartOf' => ['@type' => 'WebSite', '@id' => $site.'#website', 'name' => SITE_NAME, 'url' => $site],
+    'publisher' => ['@type' => 'Organization', '@id' => $site.'#org', 'name' => $org['name'], 'url' => $site, 'logo' => $site.'dist/brand/app-icon.png']];
   // Home > Cards > profession (in city) > this card: links the card into our site
   $citySlug = slugify(cityOf($d['address']));
   $crumbs = array_filter([['Home', $site], ['Cards', dirUrl()], $type ? [$type['label'], dirUrl($d['businessType'])] : null,
@@ -143,12 +153,12 @@ if($card){
   $canon = $found && !$private ? $site.SEO_PAGES[$pageKey ?: 'home'][0] : '';
   $img = $seo['ogImage'] ? $site.'uploads/'.$seo['ogImage'] : $site.'dist/brand/app-icon.png';
   if($pageKey === 'home'){
-    $ld[] = array_filter(['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => $org['name'], 'url' => $site, 'logo' => $site.'dist/brand/app-icon.png',
+    $ld[] = array_filter(['@context' => 'https://schema.org', '@type' => 'Organization', '@id' => $site.'#org', 'name' => $org['name'], 'alternateName' => brandNames(), 'url' => $site, 'logo' => $site.'dist/brand/app-icon.png',
       'telephone' => $org['phone'] ?: null, 'email' => $org['email'] ?: null, 'sameAs' => $sameAs($org) ?: null,
       'address' => $org['address'] || $org['city'] ? array_filter(['@type' => 'PostalAddress', 'streetAddress' => $org['address'] ?: null, 'addressLocality' => $org['city'] ?: null,
         'addressRegion' => $org['state'] ?: null, 'postalCode' => $org['pincode'] ?: null, 'addressCountry' => 'IN']) : null,
       'contactPoint' => ['@type' => 'ContactPoint', 'telephone' => '+'.SITE_WHATSAPP, 'contactType' => 'customer service', 'areaServed' => 'IN', 'availableLanguage' => ['en', 'hi']]]);
-    $ld[] = ['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => SITE_NAME, 'url' => $site];
+    $ld[] = ['@context' => 'https://schema.org', '@type' => 'WebSite', '@id' => $site.'#website', 'name' => SITE_NAME, 'alternateName' => brandNames(), 'url' => $site, 'publisher' => ['@id' => $site.'#org']];
     if($seo['faq']) $ld[] = ['@context' => 'https://schema.org', '@type' => 'FAQPage',
       'mainEntity' => array_map(fn($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $seo['faq'])];
     $cards = '';
@@ -175,7 +185,7 @@ if($card){
 }
 
 $color = ($d['primary'] ?? '') ?: ($appKey ? '#f6f2ea' : '#f5ecd9');
-$icon = !empty($d['icon']) ? $base.'uploads/'.$d['icon'] : $base.'dist/brand/app-icon.png';
+// site icon: always the Tip-Top-NFC logo (a card's own icon is used only by its install manifest)
 $robots = $seo['noindex'] || $private || !$found || $sample ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1';
 $app = ($card ? ['card' => array_merge($d, ['id' => (int)$card['id'], 'slug' => $card['slug'], 'status' => $card['status'], 'views' => (int)$card['views'], 'url' => cardUrl($card['slug']), 'created' => $card['created']]),
   'cardStats' => ['count' => (int)$r['n'], 'avg' => round((float)$r['a'], 1)]] : []) + ['base' => $base, 'home' => BASE_DOMAIN ? 'https://'.BASE_DOMAIN.'/' : $site, 'slug' => subdomainSlug(), 'siteName' => SITE_NAME, 'whatsapp' => SITE_WHATSAPP,
@@ -196,7 +206,7 @@ $head = '<base href="'.$e($base).'dist/">'
   .'<meta name="twitter:card" content="'.($img && !$card ? 'summary_large_image' : 'summary').'"><meta name="twitter:title" content="'.$e($title).'"><meta name="twitter:description" content="'.$e($desc).'">'
   .($installable ? '<link rel="manifest" href="'.$e($base.'api/?r=manifest'.($card ? '&slug='.$card['slug'] : '&app='.$appKey)).'">' : '')
   .'<meta name="theme-color" content="'.$e($color).'">'
-  .'<link rel="icon" href="'.$e($d && !empty($d['icon']) ? $icon : $base.'dist/brand/favicon.png').'"><link rel="apple-touch-icon" href="'.$e($icon).'">'
+  .'<link rel="icon" href="'.$e($base.'dist/brand/favicon.png').'"><link rel="apple-touch-icon" href="'.$e($base.'dist/brand/app-icon.png').'">'
   .($installable ? '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">' : '')
   .'<meta name="apple-mobile-web-app-title" content="'.$e($d ? ($d['business'] ?: $d['name']) : ($appKey ? 'Admin' : SITE_NAME)).'">'
   .implode('', array_map(fn($j) => '<script type="application/ld+json">'.json_encode($j, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG).'</script>', $ld))

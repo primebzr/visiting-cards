@@ -137,7 +137,7 @@ export default function Admin() {
         <NavLink to={newCard} className="adm-plus"><F.FaPlus /><span>New</span></NavLink>
         {sup ? <Link to="/admin/cards?f=request" className={reqTab ? 'active' : ''}><F.FaUserPlus /><span>Requests</span>{badge(dash?.cards?.request || 0)}</Link>
           : <NavLink to="/admin/reviews"><F.FaStar /><span>Reviews</span></NavLink>}
-        {sup ? <NavLink to="/admin/payments"><F.FaIndianRupeeSign /><span>Payments</span>{badge(dash?.super?.payPending || 0)}</NavLink>
+        {sup ? <NavLink to="/admin/claude"><F.FaRobot /><span>Claude Help</span>{badge(dash?.super?.claudeOpen || 0)}</NavLink>
           : <NavLink to="/admin/settings"><F.FaCircleUser /><span>Account</span></NavLink>}
       </nav>
 
