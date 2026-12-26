@@ -494,7 +494,7 @@ const ED_STEPS = [
   ['details', 'Details', F.FaIdCard, 'Name, designation and the short lines shown on the card.', ['basic']],
   ['contact', 'Contact', F.FaPhone, 'How customers reach this business.', ['contact']],
   ['buttons', 'Buttons', F.FaHandPointer, 'The 4 big buttons under the name and the main button.', ['buttons']],
-  ['items', 'Services', F.FaBriefcase, 'Services or products - each one gets its own page on the card.', ['offer']],
+  ['items', 'Services', F.FaBriefcase, 'Your services - each one gets its own page on the card.', ['offer']],
   ['extras', 'Extras', F.FaBullhorn, 'Promo banner, social links and Google (SEO) text - all optional.', ['promo', 'social', 'seo']],
   ['publish', 'Publish', F.FaPaperPlane, 'Status, card link, owner link and reviews. Press Save Card to apply.'],
 ]
